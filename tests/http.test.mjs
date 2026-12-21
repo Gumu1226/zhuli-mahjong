@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { once } from "node:events";
+import { server,chooseHost } from "../server.mjs";
+import { fixture } from "./fixture.mjs";
+
+async function serve(run,controlled=true,clock=Date.now) {
+ const app=controlled?server(fixture,()=>1,clock):server();
+ app.listen(0,"127.0.0.1");
+ await once(app,"listening");
+ try{
+  const base="http://127.0.0.1:"+app.address().port;
+  const call=async(body,headers={})=>{
+   const res=await fetch(base+"/api",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+   assert.equal(res.headers.get("Cache-Control"),"no-store");
+   const q=await res.json();
+   assert.equal(res.status,q.error?400:200);
+   return q;
+  };
+  await run(base,call);
+ }finally{app.closeAllConnections();app.close()}
+}
+test("默认本机与显式同一 Wi-Fi 模式",()=>{
+ const ipv4=address=>({family:'IPv4',address,internal:false});
+ const cards={'Wi-Fi':[ipv4('192.168.3.9')],bridge:[ipv4('172.29.4.6')],other:[ipv4('8.8.8.8')]};
+ assert.equal(chooseHost([],cards),'127.0.0.1');
+ assert.equal(chooseHost(['--phone'],cards),'192.168.3.9');
+ assert.equal(chooseHost(['--host=172.29.4.6'],cards),'172.29.4.6');
+ for(const ip of ['0.0.0.0','8.8.8.8','172.32.4.8','172.29.4.7','255.1.1.1'])assert.throws(()=>chooseHost(['--host='+ip],cards));
+ assert.throws(()=>chooseHost(['--phone'],{}));
+})
+test("入口、同源与昵称、离席、恢复、房间寿命",async()=>{
+ let now=0;
+ await serve(async(base,call)=>{
+  for(const path of ['/','/app.js','/style.css','/rules.txt','/phone','/phone.js','/phone.css','/practice','/practice.js']){
+   const res=await fetch(base+path);
+   assert.equal(res.status,200);
+   const body=await res.text();
+   assert(body.length>100);
+   if(path==='/practice.js')assert(!body.includes('fetch('));
+   if(path==='/phone.js')assert(body.includes('function qrMatrix('));
+  }
+  for(const url of ['/game.mjs','/server.mjs','/tests/fixture.mjs','/api'])assert(!(await fetch(base+url)).ok);
+  const user={op:'create',name:'四喜'};
+  assert((await call(user,{origin:'https://example.invalid'})).error);
+  for(const name of ['',null,'#nick','有 空 格','<script>','01234567890'])assert((await call({...user,name})).error);
+  const a=await call(user);
+  const who={code:a.code,token:a.token};
+  assert((await call({op:'join',code:a.code,name:user.name})).error)
+  const b=await call({op:'join',code:a.code,name:'二白'});
+  assert.equal(b.me,1);
+  now+=10001;
+  const presence=await call({...who,op:'state'})
+  assert.equal(presence.players[1].online,false)
+  const resumed=await call({op:'state',code:b.code,token:b.token})
+  assert.equal(resumed.me,1);assert.equal(resumed.players[1].online,true)
+  assert(!resumed.players[1].token);assert(!resumed.token)
+  assert((await call({op:'join',code:a.code,name:'二白'})).error)
+  const old=await call({...who,op:'state'})
+  assert.equal(old.players[1].online,true)
+  assert((await call({...who,op:'leave',version:a.version})).leftRoom);
+  assert((await call({...who,op:'state'})).error);
+  const state={op:'state',code:b.code,token:b.token};
+  assert.equal((await call(state)).me,0)
+  now+=3600001;assert((await call(state)).error)
+  const again=await call(user);
+  for(let i=0;i<13;i++){
+    now+=1800000;
+    const r=await call({op:'state',code:again.code,token:again.token});
+    assert.equal(!!r.error,i>=11)
+  }
+ },true,()=>now)
+})
+test("四个隔离客户端同时确认，刷新不重复，观战、续局、计分与身份校验",async()=>{
+ await serve(async(base,call)=>{
+  const seats=[];
+  for(let i=0;i<4;i++){
+   const name='竹'+i;
+   const s=await call({op:i?'join':'create',code:seats[0]?.code,name});
+   assert.equal(s.me,i);assert.match(s.token,/^[a-f0-9]{64}$/);
+   seats.push({code:s.code,token:s.token})
+  }
+  const one=(i,x={})=>call({...seats[i],op:'state',...x});
+  const act=async(i,action)=>one(i,{op:'act',version:(await one(i)).version,action});
+  const all=()=>Promise.all(seats.map((_,i)=>one(i)));
+  const everyone=async names=>{
+   const data=await all();
+   const res=await Promise.all(data.map((s,i)=>one(i,{op:'act',version:s.version,action:names[i]})))
+   assert(res.every(s=>!s.error))
+  }
+  assert.equal(new Set(seats.map(s=>s.token)).size,4);
+  assert((await one(2,{token:'0'.repeat(64)})).error)
+  await everyone(['准备','准备','准备','准备'])
+  const start=await all();
+  assert(start.every(s=>s.phase==='swap'&&s.left===55));
+  assert((await act(0,'换0,0,0')).error)
+  assert((await one(0,{op:'leave',version:start[0].version})).error);
+  await act(2,'换0,1,2');
+  assert((await act(2,'换0,1,2')).error);
+  assert.deepEqual((await one(2)).offer,[0,1,2]);
+  assert.deepEqual((await one(0)).offer,[]);
+  for(const i of [0,3,1])await act(i,'换0,1,2');
+  const deal=await all();
+  for(const [i,s] of deal.entries()){
+   assert.equal(s.direction,1)
+   assert.deepEqual(s.hand.slice(-3),start[(i+3)%4].hand.slice(0,3))
+   assert(!('wall'in s)&&!('token'in s));
+   for(const q of s.players)for(const key of ['hand','offer','wall','seen','token','reply'])assert(!(key in q))
+  }
+  await everyone(['缺1','缺2','缺2','缺2'])
+  const [a,b]=await all()
+  assert((await one(1,{me:0,op:'act',version:b.version,action:'打0'})).error)
+  assert((await one(0,{op:'act',version:a.version-1,action:'打0'})).error)
+  assert.deepEqual((await one(0)).hand,a.hand)
+  assert.equal((await act(0,'打0')).phase,'ask')
+  const win=await act(1,'胡')
+  assert(win.players[1].won);assert.deepEqual(win.actions,[])
+  assert((await act(1,'自摸')).error)
+  await act(2,'自摸');assert((await one(1)).players[2].won)
+  await act(3,'自摸')
+  const end=await all()
+  for(const q of end){
+   assert.equal(q.phase,'end');assert.equal(q.ledger.length,3)
+   assert.deepEqual(q.players.map(p=>p.points),[-11,1,10,0])
+  }
+  await Promise.all(seats.map((_,i)=>one(i,{op:'vote',version:end[i].version,yes:true})))
+  for(const [i,q]of(await all()).entries()){
+   assert.equal(q.round,2);assert.equal(q.phase,'swap');assert.equal(q.me,i);
+   assert(q.players.every(p=>p.points===0&&!p.won));assert.equal(q.ledger.length,0)
+  }
+  assert((await one(0,{op:'vote',version:end[0].version,yes:true})).error)
+ })
+})
+test("常规服务器随机牌序完整终局，四人逐轮查看各自视图",async()=>{
+ await serve(async(base,call)=>{
+  const creds=[]
+  for(let i=0;i<4;i++){
+    const s=await call({op:i?'join':'create',code:creds[0]?.code,name:'牌友'+i})
+    creds.push({code:s.code,token:s.token})
+  }
+  let n=0
+  for(;;){
+   assert(++n<400)
+   const states=await Promise.all(creds.map(s=>call({...s,op:'state'})))
+   for(const [i,s] of states.entries()){
+    assert.equal(s.me,i);assert.equal(s.hand.length,s.players[i].n)
+    assert(!s.wall&&s.players.every(q=>!q.hand&&!q.token&&!q.offer))
+    assert.equal(s.players.reduce((sum,p)=>sum+p.points,0),0)
+   }
+   if(states[0].phase==='end')break
+   const p=states.find(s=>s.actions.length&&!s.actions.includes('取消准备'))
+   const a=p.actions.find(x=>!x.startsWith('打'))||p.actions.at(-1)
+   const r=await call({...creds[p.me],op:'act',action:a,version:p.version})
+   assert(!r.error)
+  }
+ },false)
+})
+
+test('资料只可凭本人席位修改，重名、旧版本、篡位和非法头像均不生效',async()=>{
+ await serve(async(_,call)=>{
+  const badFaces=[false,null,-1,4,0.5,'2',[],{}]
+  for(const avatar of badFaces)assert((await call({op:'create',name:'青',avatar})).error)
+  const a=await call({op:'create',name:'竹',avatar:3}),code=a.code
+  const b=await call({op:'join',name:'竹子',code,avatar:3})
+  assert.deepEqual(b.players.map(p=>p.avatar),[3,3])
+  const read=token=>call({op:'state',code,token})
+  const body={op:'profile',token:b.token,code,name:'春风',avatar:2,profileVersion:0}
+  for(const v of [{token:null},{token:'0'.repeat(64)},{seat:0},{me:0},{i:0},{profileVersion:'0'},{profileVersion:null},{name:'竹'},...['','a b','<img>','01234567890',null].map(name=>({name})),...badFaces.map(avatar=>({avatar}))])assert((await call({...body,...v})).error)
+  const before=await read(b.token)
+  assert.equal(before.profileVersion,0)
+  assert.equal(before.players[1].name,'竹子')
+  const update=await call(body)
+  assert.equal(update.me,1);assert.equal(update.version,before.version);assert.equal(update.profileVersion,1)
+  assert.deepEqual(update.players.map(p=>p.name),['竹','春风'])
+  assert.deepEqual(update.players.map(p=>p.avatar),[3,2])
+  assert((await call({...body,name:'过期资料'})).error)
+  const other=await read(a.token)
+  assert.equal(other.profileVersion,0);assert.deepEqual(other.players,update.players)
+  assert(!other.players.some(p=>'profileVersion'in p||'token'in p||'hand'in p))
+  const both=await Promise.all([call({...body,token:a.token,name:'小雪'}),call({...body,profileVersion:1,name:'小雪'})])
+  assert.equal(both.filter(v=>v.error).length,1)
+  assert((await call({op:'leave',token:a.token,code,version:a.version})).leftRoom)
+  assert((await call({...body,token:a.token})).error)
+  const back=await read(b.token)
+  assert.equal(back.me,0);assert.equal(back.players[0].avatar,2)
+ })
+})
+test('胡后改名，点炮、胡牌记录跟随座位，已胡者仍然只能观战',async()=>{
+ await serve(async(_,call)=>{
+  const seats=[]
+  for(const name of ['换三张','换三张甲','雪','雪乙']){
+   const {code,token}=await call({op:seats.length?'join':'create',name,code:seats[0]?.code})
+   seats.push({code,token})
+  }
+  const one=(i,x={})=>call({...seats[i],op:'state',...x})
+  const move=async(i,action)=>one(i,{op:'act',action,version:(await one(i)).version})
+  for(const act of ['准备','换0,1,2','缺2'])for(let i=0;i<4;i++)await move(i,act==='缺2'&&!i?'缺1':act)
+  await move(0,'打0')
+  const win=await move(1,'胡')
+  const set=(i,name)=>one(i,{op:'profile',name,avatar:0,profileVersion:0})
+  await set(0,'东风');const updated=await set(1,'春雨')
+  assert.equal(updated.version,win.version)
+  assert.deepEqual(updated.hand,win.hand);assert.deepEqual(updated.ledger,win.ledger)
+  assert.deepEqual(updated.actions,[]);assert.deepEqual(updated.players.map(p=>p.points),win.players.map(p=>p.points))
+  assert.equal(updated.log[0],'换三张 · 换给下家')
+  assert.equal(updated.log[1],'东风 打出 1万')
+  assert(updated.players[1].won.startsWith('东风点炮 · '))
+  assert(updated.log[2].startsWith('春雨 胡了 · 东风点炮 · '))
+  assert((await move(1,'自摸')).error)
+  await move(2,'自摸');const end=await move(3,'自摸')
+  assert.equal(end.phase,'end');assert.equal(end.players[1].name,'春雨')
+  assert.deepEqual(end.players.map(p=>p.points),[-11,1,10,0])
+ })
+})
+
+test("网站模式限定反向代理、来源、健康检查和独立访客的建房上限",async()=>{
+ const svc=server(undefined,undefined,Date.now,true)
+ svc.listen(0,'127.0.0.1');await once(svc,'listening')
+ try{
+  const {request}=await import('node:http')
+  const post=(path,payload,custom={})=>new Promise((ok,no)=>{
+   const headers={host:'mahjong.acgncards.com',origin:'https://mahjong.acgncards.com','x-real-ip':'192.0.2.3','content-type':'application/json',...custom}
+   const r=request({host:'127.0.0.1',port:svc.address().port,path,method:payload?'POST':'GET',headers},res=>{
+    let data='';res.setEncoding('utf8');res.on('data',s=>data+=s)
+    res.on('end',()=>ok({status:res.statusCode,data}))
+   })
+   r.on('error',no);r.end(payload?JSON.stringify(payload):undefined)
+  })
+  assert.equal((await post('/healthz')).data,'zhuli-mahjong ready')
+  assert.equal((await post('/phone')).status,302)
+  assert.equal((await post('/')).status,200)
+  assert.equal((await post('/',null,{host:'other.invalid'})).status,421)
+  const body={op:'create',name:'秋叶',avatar:1}
+  for(const origin of ['https://other.invalid','http://mahjong.acgncards.com','null'])assert.equal((await post('/api',body,{origin})).status,400)
+  for(let i=0;i<8;i++)assert.equal((await post('/api',body)).status,200)
+  assert.equal((await post('/api',body)).status,400)
+  assert.equal((await post('/api',body,{'x-real-ip':'2001:db8::23'})).status,200)
+ }finally{svc.closeAllConnections();svc.close()}
+})

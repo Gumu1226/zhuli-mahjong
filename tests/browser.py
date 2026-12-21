@@ -1,0 +1,182 @@
+"""Run from project root. Requires Playwright and Chromium."""
+import subprocess, os
+from playwright.sync_api import sync_playwright, expect
+
+def click(p,name):
+    p.get_by_role("button",name=name,exact=True).first.tap(timeout=6500)
+
+def state(p, **fields):
+    return p.evaluate("""async fields => {
+       let code=location.hash.slice(1)
+       return (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'state',code,token:localStorage.getItem('bamboo-'+code),...fields})})).json()
+    }""",fields)
+
+def game(browser,fixture):
+    errors=[]
+    with subprocess.Popen(['node','tests/fixture.mjs' if fixture else 'server.mjs'],env=dict(os.environ,HOST='127.0.0.1',PORT='18788'),stdout=subprocess.PIPE,text=True) as proc:
+        try:
+            url=proc.stdout.readline().strip()
+            if fixture: url='http://127.0.0.1:'+url
+            pages=[browser.new_page(viewport={'width':w,'height':h},has_touch=True,is_mobile=True) for w,h in [(568,320),(667,375),(844,390),(932,430)]]
+            a,b,c,d=pages
+            if fixture:
+                solo=browser.new_page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
+                solo.on("pageerror",lambda e: errors.append(str(e)))
+                solo.goto(url+"/practice")
+                expect(solo.locator('.brand')).to_be_visible()
+                click(solo,'入座试一局')
+                click(solo,'准备')
+                for k in [11,12,13]:
+                    solo.locator('[data-pick="'+str(k)+'"]').tap()
+                click(solo,'确认换牌')
+                click(solo,'缺条')
+                solo.locator('[data-pick="10"]').tap()
+                click(solo,'打出 8筒')
+                click(solo,'胡')
+                click(solo,'观战 · 下一手')
+                click(solo,'观战 · 下一手')
+                click(solo,'得分明细')
+                expect(solo.locator('.bill')).to_have_count(3)
+                click(solo,'返回')
+                click(solo,'再来一局')
+                expect(solo.locator('.handKey')).to_have_count(14)
+                for w,h in [(1024,768),(1133,744),(1180,820),(1194,834),(1366,1024),(1376,1032)]:
+                    solo.set_viewport_size({'width':w,'height':h})
+                    solo.wait_for_function("""() => {
+                      const rect=document.querySelector('.floor').getBoundingClientRect()
+                      const vb=document.querySelector('.art').viewBox.baseVal
+                      return vb.height>750 && Math.abs(rect.height-vb.height*rect.width/1600)<1
+                    }""")
+                    assert solo.evaluate("""() => {
+                      const floor=document.querySelector('.floor').getBoundingClientRect()
+                      const keys=Array.from(document.querySelectorAll('.handKey'),n=>n.getBoundingClientRect())
+                      const moves=Array.from(document.querySelectorAll('.move button'),n=>n.getBoundingClientRect())
+                      return floor.height>=innerHeight*.82 && floor.bottom<=innerHeight &&
+                       moves.every(r=>r.height>=44&&r.bottom<=keys[0].top) &&
+                       keys.every(r=>r.width>=44 && r.bottom<floor.bottom && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).classList.contains('handKey'))
+                    }""")
+                solo.set_viewport_size({'width':390,'height':844})
+                expect(solo.locator('.rotate')).to_be_visible()
+                solo.context.close()
+            for i,p in enumerate(pages):
+                p.on('pageerror',lambda e: errors.append(str(e)))
+                p.goto(url if i in (0,2) else a.url)
+                p.locator('.profileTag').tap()
+                expect(p.locator('.avatarChoice')).to_have_count(4)
+                p.locator('#profileName').fill('竹'+str(i))
+                p.locator('.avatarChoice').nth((i+2)%4).tap()
+                expect(p.locator('.avatarChoice[aria-pressed=true]')).to_have_count(1)
+                assert p.evaluate("""() => {
+                  const box=document.querySelector('.floor').getBoundingClientRect()
+                  const dialog=document.querySelector('.profileBox')
+                  const faces=[...dialog.querySelectorAll('.avatarChoice')].map(el=>el.getBoundingClientRect())
+                  const save=dialog.querySelector('[data-ui=saveProfile]').getBoundingClientRect()
+                  return dialog.scrollWidth<=dialog.clientWidth+1 && dialog.scrollHeight<=dialog.clientHeight+1 && save.bottom<box.bottom && faces.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=box.left&&r.right<=box.right&&(!i||r.left>faces[i-1].right))
+                }""")
+                click(p,'保存')
+                expect(p.locator('#name')).to_have_value('竹'+str(i))
+                if i==2:p.locator('#code').fill(a.url.split('#')[1])
+                click(p,'加入' if i else '创建房间')
+                expect(p.locator('h2')).to_be_visible()
+                assert state(p)['me']==i
+                assert state(p)['players'][i]['avatar']==(i+2)%4
+                if i==0:
+                    click(p,'邀请好友')
+                    expect(p.locator('.invitation')).to_contain_text(a.url.split('#')[1])
+                    click(p,'返回')
+                    click(p,'准备')
+                    click(p,'取消准备')
+                    expect(p.locator('.seat').first).to_contain_text('未准备')
+                click(p,'准备')
+                expect(p.locator('.seat').nth(i)).to_contain_text('已准备' if i<3 else '换牌中')
+            for i,p in enumerate(pages):
+                expect(p.locator('.handKey')).to_have_count(13+(i==0))
+                assert p.evaluate("""() => {
+                  const f=document.querySelector('.floor').getBoundingClientRect()
+                  const keys=[...document.querySelectorAll('.handKey')].map(v=>v.getBoundingClientRect()).sort((a,b)=>a.left-b.left)
+                  return f.left>=-1 && f.right<=innerWidth+1 && f.bottom<=innerHeight+1 && keys.every((v,i)=>v.width>=28 && v.height>=40 && v.bottom<=f.bottom+1 && (!i || v.left>=keys[i-1].right-0.2))
+                }""")
+                s=state(p)
+                assert s['phase']=='swap' and s['offer']==[]
+                if i==0:
+                    p.locator('.selfEdit').tap()
+                    p.locator('#profileName').fill('白露')
+                    p.locator('.avatarChoice').nth(3).tap()
+                    click(p,'保存')
+                    expect(p.locator('.profileBox')).to_have_count(0)
+                    expect(b.locator('.seat').first).to_contain_text('白露')
+                    expect(b.locator('.portrait.banker.p3')).to_have_count(1)
+                    assert state(p)['hand']==s['hand']
+                assert all('offer' not in q and 'hand' not in q for q in s['players'])
+                assert 'error' in state(p,op='act',version=s['version'],action='换0,0,1')
+                ids=[0,1,2] if fixture else list(map(int,s['actions'][0][1:].split(',')))
+                for k in ids:p.locator('[data-pick="'+str(k)+'"]').click()
+                click(p,'确认换牌')
+                if i<3:
+                    expect(p.locator('.seat').nth(i)).to_contain_text('已确认')
+                    p.reload()
+                    expect(p.locator('.seat').nth(i)).to_contain_text('已确认')
+                    assert state(p)['offer']==ids and state(p)['actions']==[]
+                    assert state(d)['offer']==[]
+            for i,p in enumerate(pages):
+                expect(p.locator('.seat').nth(i)).to_contain_text('定缺中')
+                expect(p.locator('.handKey')).to_have_count(13+(i==0))
+                s=state(p)
+                assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round'.split())
+                assert all(set(q)<=set('name avatar ready online points won river n chosen missing meld'.split()) for q in s['players'])
+                assert 'error' in state(p,token='0'*64)
+                assert 'error' in state(p,op='join',name='竹0')
+                assert 'error' in state(p,op='join',name='新客')
+                click(p,'缺筒' if not i else '缺条')
+                expect(p.locator('.seat').nth(i)).to_contain_text('缺筒' if not i else '缺条')
+            s=state(b)
+            assert 'error' in state(b,op='act',action='打0',version=s['version'],me=0)
+            assert state(b)==s
+            s_before=state(a)
+            if fixture:
+                a.context.set_offline(True)
+                expect(b.locator('.seat').first).to_contain_text('离线',timeout=14000)
+                a.context.set_offline(False)
+            a.reload()
+            expect(a.locator('.handKey')).to_have_count(14)
+            current=state(a)
+            assert current["hand"]==s_before["hand"]
+            assert "error" in state(a,op="act",version=current["version"]-1,action=current["actions"][0])
+            assert current['me']==0
+            if fixture:
+                assert 'error' in state(a,op='act',action='打9',version=current['version'])
+            a.locator('.handKey:enabled').first.click()
+            a.locator('[data-a^="打"]').click()
+            expect(a.locator('.handKey')).to_have_count(13)
+            if fixture:
+                click(b,'胡')
+                expect(b.locator('h2')).to_contain_text('观战')
+                assert state(b)['actions']==[]
+                assert 'error' in state(b,op='act',action='自摸',version=state(b)['version'])
+                click(c,'自摸')
+                expect(b.locator('.seat').nth(2)).to_contain_text('自摸')
+                click(d,'自摸')
+                for p in pages:
+                    expect(p.locator('h2')).to_contain_text('本局结算')
+                    assert [q['points'] for q in state(p)['players']]==[-11,1,10,0]
+                for p in pages:
+                    click(p,'得分明细')
+                    expect(p.locator('.bill')).to_have_count(3)
+                    click(p,'返回')
+                    click(p,'再来一局')
+                for i,p in enumerate(pages):
+                    expect(p.locator('.handKey')).to_have_count(14 if i==0 else 13)
+                    assert state(p)['round']==2
+            for p in pages:
+                assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                p.context.close()
+            assert not errors, errors
+            print('PASS', 'controlled' if fixture else 'random')
+        finally:
+            proc.terminate()
+
+with sync_playwright() as pw:
+    engine=os.getenv('BROWSER','chromium')
+    browser=getattr(pw,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
+    game(browser,True)
+    game(browser,False)

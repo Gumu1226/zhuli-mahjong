@@ -1,0 +1,820 @@
+const suit = t => Math.floor(t/9)
+const label = t => t == null ? '暗牌' : (t%9+1)+'万筒条'[suit(t)]
+const range = (n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+const rect = (x,y,w,h,r,c,more='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" ${more}/>`
+const disk = (x,y,r,c,more='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${more}/>`
+const path = (d,c,more='')=>`<path d="${d}" fill="${c}" ${more}/>`
+const group = (tf,s,att='')=>`<g transform="${tf}" ${att}>${s}</g>`
+const use = (id,tf,att='')=>`<use href="#${id}" xlink:href="#${id}" transform="${tf}" ${att}/>`
+const edge = (s,w=2)=>`stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`
+const ink='#17243c',blue='#15458d',green='#007354',red='#c52526',gold='#ffdf9d'
+const serif='KaiTi, STKaiti, Kaiti SC, Noto Serif CJK SC, SimSun, serif'
+const txt=(x,y,s,size,c='#fffbec',font='sans-serif',w=600,anchor='middle',more='')=>`<text x="${x}" y="${y}" font-size="${size}" font-family="${font}" font-weight="${w}" text-anchor="${anchor}" fill="${c}" ${more}>${s}</text>`
+const grad=(id,colors,radial=false,angle=false)=>{
+ let tag=radial?'radialGradient':'linearGradient'
+ return `<${tag} id="${id}" ${radial?'':angle?'x2="1" y2="1"':'x2="0" y2="1"'}>${colors.split(' ').map((c,i,a)=>`<stop offset="${i/(a.length-1)}" stop-color="${c}"/>`).join('')}</${tag}>`
+}
+function pip(x,y,r,c){
+ let d=disk(0,0,11,c)+disk(0,0,8.1,'none',edge('#ffffed',1.1))+disk(0,0,4.1,'none',edge('#fffad9',1.35))+disk(0,0,1.25,'#fff9da')
+ if(r>15)d+=range(12,i=>group('rotate('+i*30+')',disk(0,6.1,0.71,'#fff9d2')))
+ return group(`translate(${x} ${y}) scale(${r/11})`,d)
+}
+function dotFace(n){
+ if(n===1)return group('translate(40 51)',disk(0,0,33,blue)+disk(0,0,30,'#fff8de')+disk(0,0,29,green)+range(12,i=>group(`rotate(${i*30})`,path('M0 -28 Q8 -21 0 -15 Q-8 -21 0 -28','#ffecaf')+disk(0,-22,2,blue)))+disk(0,0,16,'#fff5cb')+pip(0,0,14,red))
+ if(n===2)return pip(40,29,20,green)+pip(40,74,20,blue)
+ if(n===3)return pip(21,21,15,blue)+pip(40,51,15,red)+pip(59,81,15,green)
+ if(n<6)return [[21,23],[59,23],[21,79],[59,79]].map(([x,y],i)=>pip(x,y,15.6,i===0||i===3?green:blue)).join('')+(n===5?pip(40,51,15,red):'')
+ if(n===7)return pip(16,15,10,green)+pip(40,25,10,green)+pip(64,35,10,green)+range(4,i=>pip(24+32*(i%2),57+27*(i>>1),12.5,red))
+ const cols=n===6?2:n===8?2:3
+ return range(n,i=>pip(cols===3?16+24*(i%3):24+32*(i%2),n===8?15+24*(i>>1):20+31*Math.floor(i/cols),n===6?14:11,n===8?blue:n===6?(i<2?green:red):[blue,red,green][Math.floor(i/3)]))
+}
+function stem(x,y,z,c,angle=0){
+ return group(`translate(${x} ${y}) rotate(${angle}) scale(${z})`,path('M-4 -18H4L3 -2L4 18H-4L-3 1Z',c)+[-17,0,17].map(v=>rect(-6,v-2,12,4,1.9,c)).join('')+path('M-1 -14V-4 M-1 3V14','none',edge('#fffae5',1.3)))
+}
+function bamboo(n){
+ if(n===1)return path('M32 60 Q20 67 7 93 L25 81 L20 94 Q40 82 48 63',blue)+path('M18 32 Q9 21 22 17 Q40 9 46 27 L67 32 L47 37 Q41 44 56 62 Q28 84 16 57 Q11 44 24 32',green)+path('M42 29 L71 34 L43 37 M21 17 Q20 10 12 4 Q31 7 33 17',red)+path('M21 23 Q38 12 43 31 Q34 35 33 49 Q30 62 52 63 Q29 77 22 57 Q15 45 29 33', '#fff6d7')+disk(31,25,4.5,ink)+disk(32,24,1.2,'white')+path('M26 38Q10 53 6 76 Q20 71 30 57 Q22 74 14 79 Q41 75 39 55',green)+path('M40 66 l14 18h13 M34 70l9 15h9','none',edge(red,3))+path('M13 68L28 47 M22 73L33 55','none',edge('#e4df9a',2))
+ if(n===2)return stem(40,27,1.05,blue)+stem(40,76,1.05,green)
+ if(n===3)return stem(40,29,1.15,green)+stem(21,73,1.08,blue)+stem(59,73,1.08,green)
+ if(n===8)return range(8,i=>stem(13+i%4*18,i<4?29:74,.94,(i%4===0||i%4===3)?green:blue,[0,-21,21,0,0,21,-21,0][i]))
+ if(n===7)return stem(40,18,.7,red)+range(6,i=>stem(18+i%3*22,50+32*(i>2),.75,i%3===1?blue:green))
+ if(n===9)return range(9,i=>stem(18+i%3*22,19+32*Math.floor(i/3),.74,i%3===1?red:green))
+ const m=n===6?3:2
+ return range(2*m,i=>stem(m===3?18+i%3*22:17+i%2*46,i<m?28:75,1.04,i%m===1?blue:green))+(n===5?stem(40,51,1.08,red):'')
+}
+function tiles(){
+ return range(27,t=>{
+ const n=t%9+1
+ const pic=t<9?txt(40,43,'一二三四五六七八九'[t],49,ink,serif,900,'middle',edge(ink,1.5))+txt(40,94,'萬',51,red,serif,900,'middle',edge(red,1)):t<18?dotFace(n):bamboo(n)
+ return `<g id="z${t}">${rect(0,6,80,105,9,'#03292b')+rect(0,3,80,106,9,'url(#base)')+rect(1,0,78,102,8,'url(#bone)',edge('#d0c39d',1.5))+rect(3,2,74,97,7,'none',edge('#fffdf4',2))+pic}</g>`
+ })
+}
+function faceAt(t,x,y,w=40,h=w*1.3,a=0){
+ return use(t==null?'back':'z'+t,`translate(${x} ${y}) rotate(${a}) scale(${w/80} ${h/110}) translate(-40 -55)`)
+}
+function defs(){
+ return '<defs>'+grad('felt',night?'#426087 #2a4367 #182e50 #101831':'#35988a #207970 #105555 #062e37',true)+grad('bone','#ffffff #fffef3 #f7efd7 #f2e5c6',false,true)+grad('base','#faf5dc #edd9ab #bbaa84')+grad('gilt','#ffefb1 #c2833b #ffdd8f #8f5f34',false,true)+grad('backFill',night?'#b1b2f7 #6260bf #423c85':'#86ebca #20bb9c #097b75')+grad('metal','#314246 #162836 #101a29')+grad('glass','#0b1728 #1b3445')+grad('aura','#faf7a8 #7cf0af')+
+ '<pattern id="grain" width="6" height="6" patternUnits="userSpaceOnUse">'+path('M0 0L6 6M0 6L6 0','none',edge('#f9ffe6',.6))+'</pattern>'+
+ '<clipPath id="portrait">'+disk(0,0,42,'white')+'</clipPath><g id="petal">'+range(5,i=>group('rotate('+72*i+')',path('M0 0 Q-12 -18 -3 -18 L0 -15 L3 -18 Q12 -18 0 0','#ffada5',edge('#ffe2be',1.4))))+disk(0,0,4,gold)+'</g>'+
+ '<g id="back">'+rect(0,2,80,108,9,'#0e2933')+rect(1,0,78,103,8,'url(#base)')+rect(2,0,76,82,8,'url(#backFill)',edge('#b4f5d6',2))+rect(9,6,62,67,5,'none',edge('#ebfdd5',1.3))+
+ path('M40 14L58 39L40 64L22 39Z','none',edge('#ddffe9',2))+path('M40 22 Q58 38 40 56 Q22 38 40 22','#edffeb','opacity=".72"')+'</g>'+
+ '<g id="branch">'+path('M-10 0 Q75 143 268 280 M100 144 Q122 226 113 335 M30 60 Q100 100 215 96','none',edge('#011e29',6))+[[32,57],[95,97],[135,98],[190,97],[227,247],[128,186],[117,226],[113,304]].map(([x,y],i)=>group('translate('+x+' '+y+') rotate('+(i*27%83)+')',range(4,k=>group('rotate('+(k*33-41)+')',path('M0 0 Q48 -24 102 9 Q62 1 0 0','#021928'))))).join('')+'</g>'+
+ tiles()+'</defs>'
+}
+// The playfield gains depth on landscape tablets. Tile proportions are unchanged.
+let tableH=750
+const gapY=()=>tableH-750
+const centerY=()=>310+gapY()*.46
+const seatY=d=>[505+gapY(),263+gapY()*.44,61+gapY()*.05,263+gapY()*.44][d]
+function boardHeight(width,height){
+ if(!width||!height)return 750
+ return Math.min(1200,Math.max(750,Math.round(1600*height/width)))
+}
+function fitTable(){
+ const box=$('.floor')?.getBoundingClientRect?.()
+ if(!box?.width||!box?.height)return
+ const next=boardHeight(box.width,box.height)
+ if(next===tableH)return
+ tableH=next
+ root.toggleAttribute('data-roomy',next>750)
+ for(let i=0;i<4;i++)root.style.setProperty('--seat'+i,(seatY(i)*100/tableH)+'%')
+ if(state&&!['wait','end'].includes(state.phase))render()
+}
+function watchTable(){
+ if(!globalThis.ResizeObserver)return
+ fitTable()
+ new ResizeObserver(fitTable).observe($('.floor'))
+}
+
+function felt(){
+ const table='M332 -70 H1268 L1598 748 H2Z'
+ return rect(0,0,1600,750,0,night?'#091033':'#04151a','opacity=".62"')+
+ path(table,'url(#felt)',edge('#2e1715',51))+path(table,'none',edge('#9a502c',39))+
+ path(table,'none',edge('url(#gilt)',26))+path(table,'none',edge('#602e21',21))+
+ path(table,'none',edge('#1b2825',7))+path(table,'url(#grain)','opacity=".07"')+
+ group('translate(800 310) scale(1 .8)',disk(0,0,356,'none',edge('#eef9c7',2))+disk(0,0,348,'none',edge('#eef9c7',1))+range(48,i=>group('rotate('+i*7.5+')',path('M0 -345 C-38 -300 -15 -266 0 -245 C15 -266 38 -300 0 -345 M0 -327 L0 -263 M-17 -296 L0 -276 L17 -296','none',edge('#dbf9cf',1.7)))),'opacity=".12"')+
+ range(2,k=>group(k?'translate(1600 0) scale(-1 1)':'translate(0 0)',
+ path('M0 272 L120 364L237 315 L314 381L422 317L570 497L833 545V750H0Z','#a4e6c8','opacity=".07"')+
+ path('M0 349L80 311L207 425 L390 367L464 420L538 418L807 607V750H0Z','#052d45','opacity=".28"')+
+ range(12,i=>path(`M0 ${473+12*i} C290 ${381+i*5} 327 ${629-i*6} 670 ${465+16*i}`,'none',edge('#ffdb8e',1.5)+' opacity=".22"'))+
+ use('branch','scale(1.35 1.2)','opacity=".23"')+use('branch','translate(0 590) scale(.9 -.7)','opacity=".42"')+
+ range(16,i=>group(`translate(${(i*173+59)%460} ${(i*179+39)%560}) rotate(${i*19}) scale(${.4+(i%3)*.36})`,i%4===0?use('petal',''):path('M0 0 Q14 -19 27 -4Q14 10 0 0','#ffd2b6'),'opacity=".65"'))))+
+ range(59,i=>disk((i*129)%1590,(i*193)%572,i%4+.5,'#ffdfa1','opacity=".41"'))+
+ rect(0,0,1600,750,0,'none',edge('#071c2e',19))+rect(10,10,1580,730,14,'none',edge('#caac65',2))
+}
+function seat(p,side,i,active){
+ const x=[98,1408,1109,81][side],y=seatY(side)
+ let status=p.won?'已胡':p.online?('locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'): '离线'
+ const nm=[...p.name]
+ return group(`translate(${x} ${y})`,rect(-5,-39,152,82,12,'#03191d','opacity=".58"')+rect(-5,-42,152,81,11,'url(#metal)',edge(active?'#fff19e':'#a18c62',active?4:2))+
+ txt(50,-11,nm.slice(0,4).join('')+(nm.length>4?'…':''),nm.length>4?19:22,'#fffce8','sans-serif',600,'start')+txt(51,23,status,21,p.won?'#fff299':'#89e7d6','sans-serif',500,'start')+
+ txt(138,23,(p.points>0?'+':'')+p.points,22,gold,'sans-serif',700,'end')+(active?disk(0,0,51,'#ffe989'):'')+disk(0,0,46,'url(#gilt)'))
+}
+function compass(d,left,ask=false){
+ return group('translate(800 '+centerY()+') scale('+(1+gapY()*.0003)+')',rect(-109,-96,218,196,24,'#04191c')+rect(-109,-100,218,192,24,'url(#metal)',edge('url(#gilt)',5))+rect(-90,-81,180,156,14,'url(#glass)',edge('#947b52',2))+
+ range(4,i=>group(`rotate(${-90*i}) translate(0 ${i%2?97:81})`,path('M-57 0L-47 -4H-11L0 1L11 -4H47L57 0H14L0 8L-14 0Z',i===d?'#fff15b':'#6b8582',edge(i===d?'#ffbe30':'#718883',2))))+
+ txt(0,-34,'血战到底',28,gold,serif)+txt(-47,27,'余',22,'#b7d7d3')+txt(0,29,left,52,'#faffea','Georgia,serif')+txt(49,27,'张',22,'#b7d7d3')+txt(0,61,ask?'等回应':d<0?'定 缺 中':['轮到你','下家','对家','上家'][d],21,'#89edd9'))
+}
+function river(p,d,s,last){
+ const n=p.river.length
+ const length=d%2?292:314
+ const u=Math.min(48,Math.floor((d%2?198:134+gapY()*.15)/Math.ceil(n/6)/1.15),length/6)
+ return p.river.map((t,j)=>{
+ const x=(j%6-2.5)*u, y=108+gapY()*.045+u*1.15*(Math.floor(j/6)+.5)
+ const mid=centerY(),[cx,cy]=[[800+x,mid+y],[840+y,mid-x],[800-x,mid-y],[760-y,mid+x]][d]
+ const recent=last&&j===n-1
+ return group('',faceAt(t,cx,cy,u-.8,u*1.17,-90*d),recent&&['discard','draw'].includes(motion)?'class="discarding toss'+d+'"':'')+(s===t||recent?group(`translate(${cx} ${cy}) rotate(${-90*d})`,rect(-u*.49,-u*.57,u*.98,u*1.14,5,recent?'#ff9c4733':'#ffdb4c66',edge(recent?'#ff9452':'#ffd444',3))):'')+
+ (recent?group(`translate(${cx} ${cy-u*.65})`,path('M-13 -20H13L0 0Z','#fb5333',edge('#fff2af',3))):'')
+ }).join('')
+}
+function racks(p,d){
+ let back=''
+ if(d!==0&&!p.won){
+ const n=p.n
+ back=range(n,j=>{
+ const i=j-(n-1)/2
+ if(d===2)return faceAt(null,800+i*39,35+gapY()*.05,39,60,180)
+ return faceAt(null,d===3?310-i*5.8:1290+i*5.8,268+gapY()*.44+i*(26.3+gapY()*.021),26+i*.36+gapY()*.013,58+i*.72+gapY()*.016,d===3?103:257)
+ })
+ }
+ return back+p.meld.map((m,j)=>{
+ const [x,y]=[[122+j*130,656+gapY()],[1198,151+gapY()*.35+j*70],[423+j*96,48+gapY()*.05],[402,151+gapY()*.35+j*70]][d]
+ const size=d===0?40:28
+ return group(`translate(${x} ${y})`,range(3,k=>faceAt(m.t,(k-1)*size,0,size,size*1.35))+(m.kind==='碰'?'':faceAt(m.t,0,-size*.72,size,size*1.35)))
+ }).join('')
+}
+function board(g,focus){
+ const swapping=g.phase==='swap'||(g.phase==='choose'&&g.direction)
+ const active=swapping||g.phase==='choose'?-1:(g.turn+4-g.me)%4
+ let art=defs()+group('scale(1 '+tableH/750+')',felt())
+ for(let i=0;i<4;i++){
+ const p=g.players[i],d=(i+4-g.me)%4
+ art+=racks(p,d)+river(p,d,focus,g.last?.i===i&&p.river.at(-1)===g.last.t&&g.log.at(-1)?.includes(' 打出 '))+seat(p,d,i,active===d)
+ }
+ art+=(swapping?swapBoard(g):compass(active,g.left,g.phase==='ask'))+rect(30,21,292,60,16,'#061c26','opacity=".8"')+txt(54,61,'竹里川麻',30,gold,serif,800,'start')+txt(246,60,g.code,24,'#d2e9da','sans-serif',500)
+ return art
+}
+function ordered(g){
+ let arr=g.hand.map((t,i)=>({t,i}))
+ const drawn=g.log.length>0&&!g.log.at(-1)?.startsWith('换三张 · ')&&g.turn===g.me&&g.phase==='play'&&g.hand.length%3===2&&!g.afterPung&&!g.log.at(-1)?.startsWith(g.players[g.me].name+' 碰')
+ const newTile=drawn?arr.pop():null
+ if(sortOn)arr.sort((a,b)=>a.t-b.t)
+ if(newTile)arr.push({...newTile,drawn:true})
+ return arr
+}
+function cardLayout(g){
+ let items=ordered(g),step=99
+ const w=items.length*step+(items.at(-1)?.drawn?30:0)
+ return items.map(({t,i,drawn},j)=>({i,t,x:(1600-w)/2+step*(j+.5)+(drawn?30:0),y:649+gapY()}))
+}
+function cards(g,chosen){
+ return cardLayout(g).map(({t,i,x,y},order)=>{
+ const on=g.phase==='swap'?picks.includes(i):g.phase==='choose'&&g.direction?i>=g.hand.length-3:i===chosen
+ const off=g.phase==='swap'?!on&&!selectable(g,i):g.phase==='play'&&g.turn===g.me&&g.actions.some(a=>a.startsWith('打'))&&!g.actions.includes('打'+t)
+ y-=on?22:0
+ const fx=motion==='deal'?'dealing deal'+order:motion==='swap'&&on?'swapping receive'+g.direction:motion==='draw'&&i===g.hand.length-1?'takeNew':''
+ return group('',rect(x-49,y-59,99,140,12,'#001a21','opacity=".82"')+faceAt(t,x,y,98,139)+(on?rect(x-47,y-68,94,132,10,'#ffd74720',edge('#ffba39',5)):off?rect(x-48,y-69,96,136,10,'#0e244a66'):''),fx?'class="'+fx+'"':'')
+ }).join('')
+}
+
+const count = (h, t) => h.filter((v) => v === t).length;
+function take(h, t, n = 1) {
+  while (n--) h.splice(h.indexOf(t), 1);
+}
+function groups(h) {
+  if (!h.length) return true;
+  const t = h[0],
+    rest = h.slice();
+  if (count(h, t) >= 3) {
+    take(rest, t, 3);
+    if (groups(rest)) return true;
+  }
+  if (t % 9 > 6 || !h.includes(t + 1) || !h.includes(t + 2)) return false;
+  const seq = h.slice(1);
+  take(seq, t + 1);
+  take(seq, t + 2);
+  return groups(seq);
+}
+function score(p, extra) {
+  const h = [...p.hand, ...(extra === undefined ? [] : [extra])].sort(
+    (a, b) => a - b,
+  );
+  if (
+    h.length + 3 * p.meld.length !== 14 ||
+    h.some((t) => suit(t) === p.missing)
+  )
+    return;
+  const types = [...new Set(h)];
+  const seven = h.length === 14 && types.every((t) => count(h, t) % 2 === 0);
+  const pung =
+    types.every((t) => [2, 3].includes(count(h, t))) &&
+    types.filter((t) => count(h, t) === 2).length === 1;
+  if (
+    !seven &&
+    !pung &&
+    !types.some((t) => {
+      if (count(h, t) < 2) return false;
+      const r = h.slice();
+      take(r, t, 2);
+      return groups(r);
+    })
+  )
+    return;
+  const pure = [...types, ...p.meld.map((m) => m.t)].every(
+    (t) => suit(t) === suit(h[0]),
+  );
+  return {
+    name: (pure ? "清一色·" : "") + (seven ? "七对" : pung ? "碰碰胡" : "平胡"),
+    points: 2 ** Math.min(3, (pure ? 2 : 0) + (seven ? 2 : pung ? 1 : 0)),
+  };
+}
+
+let audioCtx,master,musicBus,pulse,phr=0,motion='',lastView,fxTimeout,broken=false
+let sound=false,music=false,volume=65
+const stored=key=>{try{return globalThis.localStorage?.getItem(key)}catch{return null}}
+const persist=(key,value)=>{try{globalThis.localStorage?.setItem(key,value)}catch{}}
+function audioReady(){
+ try{
+  const Device=globalThis.AudioContext||globalThis.webkitAudioContext
+  if(!Device)return false
+  if(!audioCtx){
+   audioCtx=new Device()
+   master=audioCtx.createGain();master.gain.value=.64*volume/100;master.connect(audioCtx.destination)
+   musicBus=audioCtx.createGain();musicBus.gain.value=.28;musicBus.connect(master)
+  }
+  if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{})
+  return true
+ }catch{return false}
+}
+function pluck(f,duration,amp,delay=0,bus=master,tone='sine'){
+ if(!audioCtx||!bus||document.hidden)return
+ const start=audioCtx.currentTime+delay,env=audioCtx.createGain(),osc=audioCtx.createOscillator()
+ osc.type=tone;osc.frequency.value=f
+ env.gain.setValueAtTime(.0001,start)
+ env.gain.exponentialRampToValueAtTime(amp,start+.004)
+ env.gain.exponentialRampToValueAtTime(.0001,start+duration)
+ osc.connect(env);env.connect(bus);osc.start(start);osc.stop(start+duration+.01)
+}
+function clickTile(n=1,weight=1){
+ if(!sound||!audioCtx||document.hidden)return
+ for(let i=0;i<n;i++){
+  const jitter=Math.random()*70,delay=i*.079
+  pluck(715+jitter,.085,.34*weight,delay,master,'triangle')
+  pluck(1830+jitter,.066,.12*weight,delay+.008)
+  pluck(325+jitter,.115,.24*weight,delay+.017)
+  pluck(1250+jitter,.041,.14*weight,delay+.022)
+ }
+}
+function melody(){
+ if(!music||!audioCtx||document.hidden)return
+ const notes=[0,7,12,14,16,14,12,7,9,12,7,-1,4,7,9,-1,0,4,7,9,12,16,14,12,9,7,4,2,0,-1,-1,-1,12,9,7,4,2,7,4,-1,2,4,7,12,9,7,4,-1,9,12,14,19,16,12,7,4,7,4,2,-1,0,-1,-1,-1]
+ const k=phr++%notes.length
+ if(k%8===0){
+  const bass=[147,110,123.47,98,110,147,123.47,147][k/8]
+  pluck(bass,4.2,.35,0,musicBus);pluck(bass*1.5,3.1,.13,.34,musicBus)
+ }
+ if(notes[k]<0)return
+ const f=293.665*2**(notes[k]/12)
+ pluck(f,1.9,.26,0,musicBus);pluck(f*2.003,.81,.079,0,musicBus)
+ pluck(f,1.6,.07,.265,musicBus)
+}
+function toggle(id){
+ if(!audioReady())return toast('当前浏览器未提供音频')
+ if(id==='sound'){sound=!sound;clickTile(2)}
+ else if(id==='music'){
+  music=!music;clearInterval(pulse);musicBus.gain.value=music ? .28 : 0
+  if(music){melody();pulse=setInterval(melody,560)}
+ }else{
+  volume=Math.min(100,Math.max(0,volume+(id==='louder'?5:-5)))
+  master.gain.value=.64*volume/100
+  if(volume>0)pluck(587,.22,.22)
+ }
+ if(!demo)persist('bamboo-volume',String(volume))
+ if(layer)pop(layer)
+}
+document.addEventListener?.('visibilitychange',()=>{
+ if(document.hidden){if(audioCtx)audioCtx.suspend().catch(()=>{})}
+ else if(audioCtx&&(sound||music))audioReady()
+})
+function shout(s){
+ const f=$('.fx')
+ clearTimeout(fxTimeout)
+ f.textContent=s
+ fxTimeout=setTimeout(()=>{f.textContent=''},780)
+}
+function effects(g){
+ motion=''
+ const prev=lastView
+ const tail=g.log.at(-1)||''
+ const stamp=[g.round,g.left,g.log.length,tail.split(' ')[1]].join('|')
+ lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round}
+ if(g.phase==='wait')return
+ if(g.phase==='swap'&&prev?.phase!=='swap'){motion='deal';clickTile(5);return}
+ if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
+ if(g.phase==='play'&&prev?.phase==='choose')shout('开局')
+ if(g.phase==='play'&&(!prev||g.hand.length>prev.n)&&!g.afterPung){motion='draw';clickTile(1,.55)}
+ if(!prev||prev.stamp===stamp)return
+ const event=tail.includes(' 胡了 · ')?(tail.includes(' · 自摸 · ')?'自摸':'胡'):tail.match(/ (暗杠|补杠|碰|杠)/)?.[1]
+ if(event){
+  shout(event);clickTile(2)
+  const notes=event==='碰'?[440,660]:event.includes('杠')?[392,494,784]:[587,740,880,1174]
+  if(sound)notes.forEach((f,i)=>pluck(f,.48,.12,i*.086))
+ }else if(tail.includes(' 打出 ')&&g.last){
+  if(!motion)motion='discard'
+  clickTile()
+ }
+}
+
+const validNick=s=>typeof s==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(s)
+const validFace=a=>Number.isInteger(a)&&a>=0&&a<4
+let savedNick=stored('bamboo-nick'),savedAvatar=stored('bamboo-avatar')
+savedNick=validNick(savedNick)?savedNick:''
+savedAvatar=typeof savedAvatar==='string'&&/^[0-3]$/.test(savedAvatar)?+savedAvatar:undefined
+let draftFace=0,draftVersion=0,savingProfile=false
+const profileName=()=>savedNick||(demo?'阿竹':'')
+function rememberProfile(name,avatar){
+ if(!validNick(name)||!validFace(avatar))return
+ savedNick=name;savedAvatar=avatar
+ persist('bamboo-nick',name);persist('bamboo-avatar',String(avatar))
+}
+function badge(){
+ return portrait(savedAvatar??0)+'<span><b>我的资料</b><small>'+safe(profileName()||'选头像 · 改昵称')+'</small></span>'
+}
+function drawChoices(){
+ const names=['青衣女子','剑客','熊猫','银发姑娘']
+ $('#avatarOptions').innerHTML=names.map((n,i)=>'<button class="avatarChoice" data-ui="avatar'+i+'" aria-label="'+n+'" aria-pressed="'+(draftFace===i)+'">'+portrait(i)+'</button>').join('')
+}
+function profileDialog(panel){
+ const p=state?.players[state.me]
+ draftFace=p?.avatar??savedAvatar??0
+ draftVersion=state?.profileVersion??0
+ panel.innerHTML='<div class="menu profileBox" role="dialog" aria-modal="true" aria-label="我的资料"><h3>我的资料</h3>'+
+  '<label for="profileName">昵称<input id="profileName" placeholder="输入昵称" maxlength="10" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>'+
+  '<div id="avatarOptions" role="group" aria-label="选择头像"></div><small id="profileHint" role="status">昵称限 1–10 个字，同桌可选相同头像</small>'+
+  '<div class="navrow">'+btn('close','取消')+btn('saveProfile','保存','hot')+'</div></div>'
+ $('#profileName').value=p?.name??(demo?profileName():$('#name').value)
+ $('#profileName').oninput=()=>{
+  const hint=$('#profileHint')
+  if(hint.className==='problem'){
+   hint.className='';hint.textContent='昵称限 1–10 个字，同桌可选相同头像'
+  }
+ }
+ drawChoices()
+}
+function profileError(msg){
+ if(layer!=='profile')return toast(msg)
+ const hint=$('#profileHint')
+ hint.setAttribute?.('role','alert')
+ hint.textContent=msg;hint.className='problem'
+}
+function profileBusy(flag){
+ savingProfile=flag
+ if(layer==='profile'){
+  const save=$('[data-ui="saveProfile"]')
+  $('#profileName').disabled=flag
+  for(const b of $('#overlay').querySelectorAll?.('.avatarChoice,[data-ui="close"]')||[])b.disabled=flag
+  save.disabled=flag;save.textContent=flag?'保存中…':'保存'
+ }
+}
+function saveProfile(){
+ if(layer!=='profile'||savingProfile)return
+ const name=$('#profileName').value.trim(),avatar=draftFace
+ if(!validNick(name))return profileError('请填 1–10 个文字、数字、下划线或短横线')
+ if(!validFace(avatar))return profileError('请选择头像')
+ if(state?.players.some((p,i)=>i!==state.me&&p.name===name))return profileError('同桌昵称已被使用，请换一个')
+ if(state&&!demo){
+  if(broken)return profileError('正在重连，请稍后保存')
+  if(state.profileVersion!==draftVersion)return profileError('资料已更新，请取消后重新打开')
+  return api('profile',{name,avatar,profileVersion:draftVersion})
+ }
+ rememberProfile(name,avatar)
+ if(state)applyProfile(state,state.players[state.me],name,avatar)
+ pop('')
+ if(state)render()
+ else{
+  if(!demo)$('#name').value=name
+  $('.profileTag').innerHTML=badge()
+ }
+ toast('资料已保存')
+}
+
+function lobby(){
+ lastView=null
+ const entry=demo?
+  btn('wait','入座试一局','hot mainChoice')+
+  '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
+  `<input aria-label="昵称" placeholder="你的昵称" id="name" autocomplete="nickname" maxlength="10"><button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" inputmode="numeric"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
+ $('#desk').innerHTML=svg(defs())+`<div class="salon"><div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio','声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}</div><div class="brand"><div class="kicker">蜀中茶馆</div><h1>竹里川麻</h1><div class="smallline">四人好友房　·　血战到底</div>${entry}</div></div>`
+ if(!demo){
+  $('#name').value=profileName()
+  $('#name').oninput=()=>{$('.profileTag small').textContent=$('#name').value.trim()||'选头像 · 改昵称'}
+  $('#code').value=code
+  $('#create').onclick=()=>api('create')
+  $('#join').onclick=()=>{
+   code=$('#code').value.trim()
+   if(!/^[1-9]\d{7}$/.test(code))return toast('请输入 8 位房间码')
+   api(token()?'state':'join')
+  }
+  const recent=stored('recent')
+  if(recent&&!code&&stored('bamboo-'+recent)){
+   $('#resume').innerHTML='<button class="smallBtn">回桌</button>'
+   $('#resume button').onclick=()=>{code=recent;api('state')}
+  }
+ }
+}
+const portrait=(i,cls='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}"></i>`
+function roster(g,waiting,title,seats){
+ const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
+ const list=range(4,i=>{
+  const q=g.players[i]
+  const status=waiting?(q?(q.online?'':'离线 · ')+(q.ready?'已准备':'未准备'):'等人加入'):(q.again?'等待续局':q.won||'未胡')
+  const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
+  return `<div class="guest">${person}<span>${safe(q?.name||'空位')}${i===g.me?'（我）':''}</span><small class="${q?.ready&&waiting||!waiting&&q?.again?'good':''}">${safe(status)}</small>${waiting?'':`<strong class="${q.points<0?'neg':''}">${q.points>0?'+':''}${q.points}</strong>`}</div>`
+ })
+ const me=g.players[g.me]
+ const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
+ const actions=waiting?
+  (demo?btn('rules','玩法'):btn('invite','邀请好友'))+(me.ready?action('取消准备','取消准备'):action('准备','准备','hot')):
+  btn('ledger','得分明细')+btn('book','牌局记录')+btn(me.again?'noVote':'vote',me.again?'取消续局': '再来一局',me.again?'':'hot')
+ const stage=waiting?countReady+'/4 已准备':(countReady?countReady+'/4 续局':'第 '+(g.round||1)+' 局')
+ const sub=waiting?title:g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
+ return svg(defs())+`<div class="salon summary"><div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap"><h2>${sub}</h2><small>${stage}</small></div><div class="announce" aria-live="polite">${seats}</div>${list}<div class="navrow">${actions}</div></div></div>`
+}
+function ledgerView(g){
+ const me=g.me
+ const rows=(g.ledger||[]).map((e,i)=>{
+ const who=k=>safe(g.players[k].name)+(k===me?'（我）':'')
+ const delta=e.winner===me?e.payers.length*e.amount:e.payers.includes(me)?-e.amount:0
+ const item=e.self?'自摸':'点炮'
+ return '<div class="bill"><b>'+ (i+1)+'　'+who(e.winner)+' · '+safe(e.name)+' · '+item+'</b><span>我 '+(delta>0?'+':'')+delta+'</span><small>'+e.payers.map(who).join('、')+(e.payers.length>1?' 各':'')+'付 '+e.amount+' 分'+(e.self?'（牌型 '+e.base+' + 自摸 1）':'')+'</small></div>'
+ }).join('')
+ return '<div class="read">'+(rows||'本局无人胡牌，四家分数不变。')+'</div>'+line('本局我的得分',String(g.players[me].points))
+}
+
+function portraits(g){
+ return '<div class="boardFaces">'+range(4,i=>portrait(g.players[i].avatar??i,'at'+((i-g.me+4)%4)+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':'')))+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
+}
+let picks=[]
+const sameSuit=(hand,i,j)=>suit(hand[i])===suit(hand[j])
+const swapKey=indices=>'换'+[...indices].sort((a,b)=>a-b).join(',')
+const groupSize=(hand,i)=>hand.filter((_,j)=>sameSuit(hand,i,j)).length
+function selectable(g,i){
+ return !g.offer?.length && (picks.includes(i) || (picks.length<3 &&
+  (!picks.length||sameSuit(g.hand,i,picks[0]))&&groupSize(g.hand,i)>=3))
+}
+function selectOffer(i){
+ const g=state
+ if(g.offer?.length)return
+ if(picks.includes(i))picks=picks.filter(k=>k!==i)
+ else if(selectable(g,i))picks.push(i)
+ else return toast(picks.length===3?'已选满，点已选牌即可取消':groupSize(g.hand,i)<3?'这门不足三张':'请选择同一花色')
+ render()
+}
+function swapBoard(g){
+ const locked=g.offer?.length, waiting=g.phase==='swap'
+ const taken=waiting?picks.map(k=>g.hand[k]):g.hand.slice(-3)
+ const ready=g.players.filter(q=>q.locked).length
+ const target=['','下家','对家','上家'][g.direction]
+ const from=['','上家','对家','下家'][g.direction]
+ const head=waiting?'换三张':'换给'+target+'　·　来自'+from
+ const summary=waiting?(locked?'已确认　等待其他玩家 '+ready+'/4':'选择三张同花色的牌　'+picks.length+'/3'):(g.actions.length?'金边为新牌，请定缺':'已定缺，等待其他玩家')
+ return group('translate(800 '+(281+gapY()*.49)+') scale('+(1+gapY()*.0005)+')',rect(-304,-159,608,318,32,'#041925','opacity=".6"')+
+ rect(-299,-162,598,314,30,'url(#metal)',edge('url(#gilt)',3))+
+ txt(0,-98,head,waiting?46:37,gold,serif)+
+ range(3,j=>group(`translate(${(j-1)*112} -6)`,
+ rect(-48,-63,96,126,12,'#0a1c27',edge('#a78e59',2))+
+ (taken[j]==null?txt(0,7,'＋',38,'#6f948c'):faceAt(taken[j],0,0,87,117))))+
+ txt(0,118,summary,29,'#f2f2d6'))
+}
+
+const root=document.getElementById('jade')
+const $=q=>root.querySelector(q)
+const svg=content=>`<svg class="art" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 ${tableH}" role="img" aria-label="四人川麻牌桌，自己在下方，逆时针行牌">${content}</svg>`
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(a,text,cls='')=>`<button data-ui="${a}" class="${cls}">${text}</button>`
+const action=(a,text,cls='')=>`<button data-a="${a}" class="${cls}">${text}</button>`
+const line=(t,v)=>`<div class="line"><span>${t}</span><b>${v}</b></div>`
+const caption=a=>a.startsWith('缺')?'缺'+'万筒条'[a[1]]:a.length>2&&a.includes('杠')?a.slice(0,2)+' '+label(+a.slice(2)):a
+let night=false,sortOn=true,hints=true,state,selected,toastTimer,layer='',page=0,bookOrigin=''
+function toast(s){
+ $('.toast').textContent=s
+ clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>$('.toast').textContent='',2000)
+}
+function waits(g,idx){
+ const p=g.players[g.me],hand=g.hand.filter((t,i)=>i!==idx)
+ if(hand.length%3!==1||hand.some(t=>suit(t)===p.missing))return []
+ const known=[...g.hand,...g.players.flatMap(q=>q.river.concat(q.meld.flatMap(m=>m.t==null?[]:Array(m.kind==='碰'?3:4).fill(m.t))))]
+ const list=[]
+ for(let t=0;t<27;t++)if(score({...p,hand},t)&&count(known,t)<4)list.push(label(t)+'×'+(4-count(known,t)))
+ return list
+}
+
+function pop(k,keep=false){
+ const prior=layer
+ layer=k
+ const panel=$('#overlay');panel.hidden=!k
+ $('#desk').inert=!!k
+ if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
+ if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='profile'){
+  if(!keep||prior!==k)profileDialog(panel)
+  return
+ }
+ const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',rules:'试玩规则',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',leaveConfirm:'要离开房间吗？'}
+ let body=''
+ if(k==='menu')body=line('桌布',btn('theme',night?'月夜蓝':'竹影青'))+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>'
+ if(k==='audio'){
+  body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
+ }
+ if(k==='book')body='<div class="read">'+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分')).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
+ if(k==='rules')body='<div class="read">'+safe(rules)+'</div>'
+ if(k==='device'&&demo)body=deviceView()
+ if(k==='ledger')body=ledgerView(state)
+ if(k==='leaveConfirm')body='<div class="read">离开后会释放座位，重新加入需要有空位。</div><div class="navrow">'+btn('leave','确认离开','win')+'</div>'
+ if(k==='invite'&&!demo)body=inviteView()
+ if(k==='waiting')body='<div class="read">'+waits(state,selected).join('　')+'<br>只扣除了手牌和已公开的牌，未见的牌也可能在其他玩家手中。</div>'
+ if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
+ const scroll=keep&&prior===k?$('.read')?.scrollTop:0
+ panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true"><h3>${names[k]}</h3>${body}<div class="navrow">${btn('close','返回','hot')}</div></div>`
+ if(scroll&&$('.read'))$('.read').scrollTop=scroll
+}
+
+function render(){
+ const g=state,p=g.players[g.me],phase=g.phase
+
+ if(layer&&layer!=='profile'&&(
+    phase!=='wait'&&['invite','leaveConfirm'].includes(layer)||
+    phase!=='end'&&layer==='ledger'||
+    (phase==='end'&&lastView?.phase!=='end')||
+    (phase==='swap'&&lastView?.phase!=='swap')||
+    layer==='waiting'&&(!['play','ask'].includes(phase)||p.won||!waits(g,selected).length)
+ ))pop('')
+ effects(g)
+ const w=phase==='wait',end=phase==='end',can=g.actions.some(a=>a.startsWith('打'))
+ const swap=phase==='swap',locked=!!g.offer?.length
+ if(!swap)picks=[]
+ else if(locked)picks=g.offer.slice()
+ const title=swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+' 打出 '+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
+ const desc=q=>q?[q.name,q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
+ const seats=range(4,i=>`<div class="seat">${safe(desc(g.players[i]))}</div>`)
+ if(w||end){
+ $('#desk').innerHTML=roster(g,w,title,seats)
+ }else{
+ const art=board(g,g.hand[selected])+cards(g,selected)
+ const buttons=cardLayout(g).map(({i,t,x})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${swap?picks.includes(i):i===selected}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
+ let moves=swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):g.actions.filter(a=>!a.startsWith('打')).map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')
+ if(demo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
+ if(selected!=null&&can)moves=action('打'+g.hand[selected],'打出 '+label(g.hand[selected]),'hot')+btn('undo','重选')
+ const absent=g.players.filter(q=>!q.online&&!q.won)
+ const who=absent.length?absent.map(q=>q.name).join('、')+' 离线':''
+ const missing=can&&g.hand.some(t=>suit(t)===p.missing)
+ const info=safe(can?(missing?'先出缺门 · '+('万筒条'[p.missing]):'轻点选牌'):p.won?'已胡 · 观战':g.responded?'已回应，等待其他人':who||title)
+ const listen=hints&&!swap&&!p.won&&phase!=='choose'?waits(g,selected):[]
+ let tip=listen.length?`<button class="tips" data-ui="waiting">听　${listen.slice(0,2).join('　')}${listen.length>2?' …':''}</button>`:''
+ if(can&&missing&&!listen.length&&moves)tip='<div class="tips">先打完'+('万筒条'[p.missing])+'</div>'
+ if(phase==='ask'&&moves)tip=`<div class="tips">${safe(title)}</div>`
+ if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
+ $('#desk').innerHTML=svg(art)+portraits(g)+`<div class="announce" aria-live="polite"><h2>${safe(title)}</h2>${seats}</div><div class="controls">${btn('book','记录')+btn('menu','设置')}</div>${buttons}${tip}${moves?'<div class="move">'+moves+'</div>':'<div class="stat">'+info+'</div>'}`
+ cardLayout(g).forEach(({x,i})=>{$('[data-pick="'+i+'"]').style.left=(x-49.5)/16+'%'})
+ }
+ if(layer)pop(layer,true)
+ else if(demo&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(!layer)measureDemo()})
+}
+
+function pick(i){
+ if(state.phase==='swap')return selectOffer(i)
+ if(!state.actions.includes('打'+state.hand[i]))return
+ if(selected===i){send('打'+state.hand[i]);return}
+ selected=i;render()
+}
+root.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b||b.disabled)return
+ if(['sound','music','softer','louder'].includes(b.dataset.ui))return toggle(b.dataset.ui)
+ if(audioCtx&&audioCtx.state!=='running'&&(sound||music))audioReady()
+ if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
+ if(b.dataset.pick!=null)clickTile()
+ if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
+ if(b.dataset.a){send(b.dataset.a);return}
+ const id=b.dataset.ui
+ if(!id)return
+ if(savingProfile&&layer==='profile')return
+ if(layer==='profile'&&/^avatar[0-3]$/.test(id)){
+  draftFace=+id.at(-1)
+  const options=$('#avatarOptions')
+  if(options.children?.length===4)Array.from(options.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===draftFace)))
+  else drawChoices()
+  return
+ }
+ if(id==='saveProfile')return saveProfile()
+ if(id==='resetSwap'){picks=[];return render()}
+ if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
+ if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
+ if(layer==='invite'&&['copy','share'].includes(id))return change(id)
+ if(['rules','menu','book','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
+ if(id==='theme')night=!night
+ else if(id==='sort')sortOn=!sortOn
+ else if(id==='hint')hints=!hints
+ else if(id==='undo')selected=undefined
+ else return change(id)
+ if(!demo)persist('bamboo-prefs',JSON.stringify({night,sortOn,hints}))
+ render()
+})
+
+root.addEventListener('keydown',e=>{
+ if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
+ if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';pop('')}
+})
+
+const rules="竹里川麻 · 血战到底\n胡牌后可以观战，不再出牌或参与后续输赢。其余人继续，三人胡或摸完最后一张并处理完响应后结算。\n\n以下均为试玩默认\n108 张万筒条，首席坐庄 14 张，其余 13 张，按座号轮转。\n\n换三张 · 定缺前必换\n每人选三张同花色手牌，可选重复牌面。确认前可点牌取消或重选，确认后锁定。四人都确认后，系统随机统一换给下家、对家或上家。换入三张会高亮，再按新手牌定缺。\n\n各自定缺，齐选后公开，先打完缺门。可碰、直杠、暗杠、补杠，不吃，不碰杠缺门。碰后只能打牌。杠从墙尾补牌，暂不计杠分、不抢杠。墙空仅可胡。\n\n响应不限时，全员答复后胡优先，可一炮多响。过胡不锁。点炮后从点炮者下家起找未胡者，自摸后从胡者下家起找。离线保留座位，轮到离线者需等待回来。\n\n四组顺子或刻杠加一对，或门清七对（四张算两对），不能含缺门。平胡 0 番，碰碰胡 1 番，七对 2 番，清一色再加 2 番，最多 3 番。0 至 3 番分别计 1、2、4、8 分。点炮者分付，自摸由其余未胡者各付牌型分加 1。流局保留已得分，暂不查花猪、查大叫。仅记录本局分数。\n\n四人均同意「再来一局」后，原座续局，重新洗牌、换牌、定缺，分数清零。开局前可以离席，开局后刷新或切回原浏览器可回座。房间闲置 1 小时或创建满 6 小时后关闭。\n"
+const demo=false
+// QR Model 2, version 3-L, byte mode, mask 0. Enough for a LAN address and an eight-digit code.
+function qrMatrix(url){
+ if(url.length>53 || /[^\x20-\x7e]/.test(url))return null
+ const n=29, a=Array.from({length:n},()=>Array(n).fill(null))
+ const finder=(x,y)=>{
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+   if(x+j<0||x+j>=n||y+i<0||y+i>=n)continue
+   const d=Math.max(Math.abs(i),Math.abs(j))
+   a[y+i][x+j]=+(d<=1||d===3)
+  }
+ }
+ finder(3,3);finder(n-4,3);finder(3,n-4)
+ for(let i=8;i<n-8;i++)a[6][i]=a[i][6]=1-i%2
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)a[22+i][22+j]=+(Math.max(Math.abs(i),Math.abs(j))!==1)
+ const format=0x77c4
+ for(let i=0;i<15;i++){
+  const v=format>>i&1
+  a[i<6?i:i<8?i+1:n+i-15][8]=v
+  a[8][i<8?n-i-1:i===8?7:14-i]=v
+ }
+ a[n-8][8]=1
+ const stream=[]
+ const bits=(value,num)=>{for(let i=num-1;i>=0;i--)stream.push(value>>i&1)}
+ bits(4,4);bits(url.length,8)
+ for(const c of url)bits(c.charCodeAt(0),8)
+ bits(0,4)
+ let pad=0
+ while(stream.length<440)bits(pad++%2?17:236,8)
+ function mul(u,v){
+  let r=0
+  for(let i=0;i<8;i++){
+   if(v&1)r^=u
+   u=(u<<1)^(u&128?285:0);v>>=1
+  }
+  return r
+ }
+ let poly=[1],root=1
+ for(let i=0;i<15;i++){
+  const old=poly;poly=[...old,0]
+  old.forEach((v,j)=>{poly[j+1]^=mul(v,root)})
+  root=mul(root,2)
+ }
+ const parity=Array(15).fill(0)
+ for(let i=0;i<440;i+=8){
+  const data=stream.slice(i,i+8).reduce((v,bit)=>v*2+bit,0)
+  const factor=data^parity.shift();parity.push(0)
+  for(let j=0;j<15;j++)parity[j]^=mul(poly[j+1],factor)
+ }
+ parity.forEach(v=>bits(v,8))
+ let idx=0,up=true
+ for(let r=n-1;r>0;r-=2){
+  if(r===6)r--
+  for(let j=0;j<n;j++){
+   const y=up?n-j-1:j
+   for(let x=r;x>=r-1;x--)if(a[y][x]===null)a[y][x]=(stream[idx++]||0)^+((x+y)%2===0)
+  }
+  up=!up
+ }
+ return a
+}
+function qrImage(url){
+ const rows=qrMatrix(url)
+ if(!rows)return ''
+ const d=rows.map((row,y)=>row.map((b,x)=>b?'M'+x+' '+y+'h1v1h-1z':'').join('')).join('')
+ return '<svg role="img" aria-label="扫码进入房间" class="qr" viewBox="-4 -4 37 37" shape-rendering="crispEdges"><path fill="#fff" d="M-4 -4h37v37h-37z"/><path fill="#081d18" d="'+d+'"/></svg>'
+}
+let queued=null,code=location.hash.slice(1),busy=false,awaiting=false
+if(!/^[1-9]\d{7}$/.test(code))code=''
+const key=()=> 'bamboo-'+code
+const token=()=>stored(key())
+function connection(down){
+ if(broken===down)return
+ broken=down
+ const banner=$('.net')
+ banner.textContent=down?'网络中断 · 正在重连':''
+ if(!down)toast('已重新连接')
+}
+const link=()=>location.origin+'/#'+state.code
+function inviteView(){
+ const url=link()
+ const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+ const hint=local?'当前仅限本机。用局域网入口才能让手机加入。':location.protocol==='https:'?'扫码或打开邀请链接即可入座':'同一 Wi-Fi 下扫码或打开邀请链接'
+ return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div><b>'+state.code+'</b><small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
+}
+function change(id){
+ if(id==='home'){location.href='/';return}
+ if(id==='practice'){location.href='/practice';return}
+ if(id==='copy'){
+  const url=link()
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('邀请链接已复制'),()=>prompt('长按复制邀请链接',url))
+  else prompt('长按复制邀请链接',url)
+ }else if(id==='share'&&navigator.share)navigator.share({title:'竹里川麻',text:'血战到底 · 房间 '+state.code,url:link()}).catch(()=>{})
+ else if(id==='vote'||id==='noVote')api('vote',id==='vote')
+ else if(id==='leave')api('leave')
+}
+function send(action){api('act',action)}
+function home(){bookOrigin='';pop('');state=null;picks=[];selected=undefined;lobby()}
+function forget(){
+ try{
+  localStorage.removeItem(key())
+  if(stored('recent')===code)localStorage.removeItem('recent')
+ }catch{}
+ history.replaceState(null,'','/')
+ code='';awaiting=false;connection(false);home()
+}
+async function api(op,action) {
+ if(busy){
+  if(state&&['act','vote','leave','profile'].includes(op)&&busy==='state'&&!queued){
+    queued={op,action,version:state.version,code:state.code}
+    if(op==='profile')profileBusy(true)
+  }else if(op==='profile')profileError('正在同步牌局，请稍后保存')
+  return
+ }
+ const fresh=op==='create'||op==='join'
+ const edit=op==='profile'
+ const name=fresh?$('#name').value.trim():edit?action.name:undefined
+ const avatar=fresh?savedAvatar:edit?action.avatar:undefined
+ if(fresh){
+  if(!validNick(name))return toast('昵称填 1–10 个汉字、字母、数字、下划线或短横线')
+  try{localStorage.setItem('bamboo-nick',stored('bamboo-nick')||'')}catch{return toast('浏览器不能保存座位，请允许本站存储')}
+ }
+ if(edit)profileBusy(true)
+ busy=op
+ let done=false
+ try{
+  const r=await fetch('/api',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({op,code:op==='create'?undefined:code,name,avatar,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
+    action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version}),
+   signal:globalThis.AbortSignal?.timeout?.(6500)
+  })
+  const data=await r.json()
+  connection(false);awaiting=false
+  if(data.error){
+   if(op==='state'&&/过期|不存在|凭据无效/.test(data.error))forget()
+   if(edit)profileError(data.error)
+   else toast(data.error)
+   return
+  }
+  if(data.leftRoom){forget();toast('已离开房间');return}
+  if(data.token){
+   code=data.code
+   localStorage.setItem(key(),data.token);persist('recent',code)
+   delete data.token
+  }
+  if(!state){
+   pop('')
+   history.replaceState(null,'','#'+code)
+  }
+  if(!state||edit||state.profileVersion!==data.profileVersion){
+   const me=data.players[data.me]
+   rememberProfile(me.name,me.avatar)
+  }
+  if(edit){pop('');toast('资料已保存')}
+  if(JSON.stringify(state)!==JSON.stringify(data)){
+   if(state?.version!==data.version)selected=undefined
+   if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]
+   state=data
+   render()
+  }
+  done=true
+ }catch(e){
+  if(state||op==='state'){
+   awaiting=true;connection(true)
+   if(edit)profileError('网络中断，重连后请检查资料')
+  }else toast('未能连接牌桌，请检查网络后重试')
+ }finally{
+  busy=false
+  const n=queued;queued=null
+  if(edit)profileBusy(false)
+  if(done&&n&&state&&n.code===state.code&&(n.op==='profile'||n.version===state.version))api(n.op,n.action)
+  else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
+ }
+}
+try{
+ const p=JSON.parse(stored('bamboo-prefs')||'{}')
+ hints=p.hints!==false;sortOn=p.sortOn!==false;night=!!p.night
+ const val=Number(stored('bamboo-volume')??65)
+ volume=Number.isFinite(val)?Math.max(0,Math.min(val,100)):65
+}catch{}
+home()
+watchTable()
+if(code&&token())api('state')
+window.onhashchange=()=>location.reload()
+const sync=()=>{if((state||awaiting)&&!document.hidden)api('state')}
+setInterval(sync,850)
+document.addEventListener('visibilitychange',sync)
+window.addEventListener?.('pageshow',sync)
+window.addEventListener?.('online',sync)
+window.addEventListener?.('offline',()=>{if(state)connection(true)})

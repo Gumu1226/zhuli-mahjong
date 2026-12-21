@@ -1,0 +1,410 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import { readFileSync } from 'node:fs'
+import {server} from '../server.mjs'
+import {fixture} from './fixture.mjs'
+
+// Lightweight DOM event harness. tests/browser.py separately tests browser layout.
+function demoHarness(src,options={}) {
+ const nodes=new Map(),events={},timers=new Map()
+ let serial=0
+ const node=k=>{if(!nodes.has(k))nodes.set(k,{style:{},innerHTML:'',textContent:''});return nodes.get(k)}
+ const style={}
+ node('.floor').getBoundingClientRect=options.measure
+ const root={querySelector:node,addEventListener:(k,v)=>events[k]=v,insertAdjacentHTML(){},style:{setProperty:(k,v)=>style[k]=v},toggleAttribute:(k,v)=>style[k]=v}
+ const context=vm.createContext({
+  ...options,document:{getElementById:()=>root},setTimeout:(fn,n)=>{timers.set(++serial,{fn,n});return serial},clearTimeout:key=>timers.delete(key)
+ })
+ new vm.Script(src+'\n;globalThis.peek=()=>state;globalThis.dimensions=()=>cardLayout(state)').runInContext(context)
+ function flush(){
+   while(timers.size){
+    const [k,{fn}]=[...timers.entries()].sort((a,b)=>a[1].n-b[1].n)[0]
+    timers.delete(k);fn()
+   }
+ }
+ const tap=dataset=>{
+  const key=Object.keys(dataset)[0],val=dataset[key]
+  const all=node('#desk').innerHTML+node('#overlay').innerHTML+node('#avatarOptions').innerHTML+node('.scenes').innerHTML
+  assert(all.includes('data-'+key+'="'+val+'"'),'control missing '+val)
+  events.click({target:{closest:()=>({dataset})}})
+ }
+ return {tap,flush,node,style,state:context.peek,layout:context.dimensions}
+}
+function readDemo(){
+ const src=readFileSync(new URL('../public/app.js',import.meta.url),'utf8')
+ return src.slice(0,src.indexOf('const demo=false'))+readFileSync(new URL('../demo.js',import.meta.url),'utf8')
+}
+test('从入座、同花色换牌到出牌、两次观战和续局',()=>{
+ const js=readDemo()
+ assert(!js.includes('fetch('))
+ const {tap,flush,node,state,layout}=demoHarness(js)
+ tap({ui:'wait'});tap({a:'准备'})
+ tap({pick:'11'});tap({pick:'0'})
+ assert.equal((node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,1)
+ tap({ui:'resetSwap'})
+ for(const i of [13,12,11])tap({pick:String(i)})
+ tap({a:'换11,12,13'});flush()
+ assert.equal(state().phase,'choose')
+ tap({a:'缺2'});assert.equal(state().phase,'play')
+ let k=layout().at(-1)
+ assert.equal(k.t,16)
+ tap({pick:String(k.i)});tap({ui:'undo'})
+ tap({pick:String(k.i)});tap({pick:String(k.i)});flush()
+ assert.equal(state().last.t,4)
+ tap({a:'胡'});assert(state().players[0].won)
+ assert.equal(state().actions.length,0)
+ tap({ui:'step'});assert.equal(state().ledger.length,2)
+ tap({ui:'step'});assert.equal(state().phase,'end')
+ assert.equal(state().players.reduce((s,p)=>s+p.points,0),0)
+ tap({ui:'device'})
+ assert.equal((node('#overlay').innerHTML.match(/class="done"/g)||[]).length,7)
+ tap({ui:'close'})
+ tap({ui:'ledger'});assert(node('#overlay').innerHTML.includes('自摸'))
+ tap({ui:'close'});tap({ui:'vote'});assert.equal(state().round,2)
+ tap({ui:'kong'});tap({a:'杠'});tap({a:'自摸'})
+ assert.equal(state().players[0].points,6)
+ tap({ui:'ask'});tap({a:'碰'})
+ assert.equal(state().hand.length,11)
+ tap({ui:'ask'});tap({a:'过'});assert.equal(state().turn,2)
+})
+test('所有同门三张组合和三种定缺均可走到结算，手牌热区不重叠',()=>{
+ const {tap,flush,node,state,layout}=demoHarness(readDemo())
+ tap({ui:'swap'})
+ const h=state().hand
+ let cases=0
+ for(let a=0;a<h.length;a++)for(let b=a+1;b<h.length;b++)for(let c=b+1;c<h.length;c++){
+  const ids=[a,b,c]
+  if(new Set(ids.map(i=>Math.floor(h[i]/9))).size!==1)continue
+  for(let suit=0;suit<3;suit++){
+   tap({ui:'swap'});for(const i of ids)tap({pick:String(i)})
+   tap({a:'换'+ids.join(',')});flush()
+   tap({a:'缺'+suit})
+   for(let n=0;state().phase!=='end';n++){
+    assert(n<20)
+    const g=state(),cards=layout()
+    for(const [j,{x}] of cards.entries()){
+     assert(x>=49.5&&x<=1550.5)
+     if(j)assert(x-cards[j-1].x>=99)
+    }
+    if(g.actions.includes('胡'))tap({a:'胡'})
+    else if(g.actions.includes('自摸'))tap({a:'自摸'})
+    else if(g.turn!==0)tap({ui:'step'})
+    else{
+     const c=cards.findLast(v=>g.actions.includes('打'+v.t))
+     assert(c)
+     tap({pick:String(c.i)});tap({a:'打'+c.t})
+    }
+    flush()
+   }
+   assert.equal(state().ledger.length,3)
+   assert.equal(state().players.reduce((a,p)=>a+p.points,0),0)
+   cases++
+  }
+ }
+ assert.equal(cases,93)
+})
+
+import {request} from 'node:http'
+const proxyFetch=(path,options={})=>new Promise((ok,no)=>{
+ const u=new URL(path)
+ if(u.hostname!=='127.0.0.1')throw Error("Only local test")
+ const req=request(u,{method:options.method||'GET',headers:{host:'mahjong.acgncards.com',origin:'https://mahjong.acgncards.com','x-real-ip':'192.0.2.24',...options.headers}},res=>{
+  let data='';res.setEncoding('utf8')
+  res.on('data',t=>data+=t)
+  res.on('end',()=>ok({text:async()=>data,json:async()=>JSON.parse(data)}))
+ })
+ req.on('error',no);req.end(options.body)
+})
+for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与四套独立客户端，断线、凭据、续局',async()=>{
+ const fetch=site?proxyFetch:globalThis.fetch
+ const app=server(fixture,()=>1,Date.now,site)
+ await new Promise(done=>app.listen(0,'127.0.0.1',done))
+ const endpoint='http://127.0.0.1:'+app.address().port+'/api'
+ try{
+  const httpBase=endpoint.slice(0,-4)
+ const page=await (await fetch(httpBase+'/')).text()
+ assert(page.includes('id="jade"'))
+ const src=await (await fetch(httpBase+page.match(/src="(.*?)"/)[1])).text()
+ const css=await (await fetch(httpBase+page.match(/href="(.*?)"/)[1])).text()
+ assert(css.includes('#jade .floor'));assert(src.includes('function render()'));assert(page.includes('class="fx"'))
+ const storage=Array.from({length:4},()=>new Map())
+ const open=(i,hash='')=>{
+   const nodes=new Map(),ev={};let offline=false
+   const node=k=>{
+    if(k==='.fx')assert(page.includes('class="fx"'))
+    if(!nodes.has(k))nodes.set(k,{innerHTML:'',style:{},value:''});return nodes.get(k)
+   }
+   const style={}
+   const root={querySelector:node,addEventListener:(k,v)=>ev[k]=v,style:{setProperty:(k,v)=>style[k]=v},toggleAttribute:(k,v)=>style[k]=v}
+   const [width,height]=[[1366,1024],[1180,820],[1024,768],[844,395.625]][i]
+   node('.floor').getBoundingClientRect=()=>({width,height})
+   class ResizeObserver{constructor(f){this.f=f}observe(){this.f()}}
+   const document={getElementById:id=>{assert(page.includes('id="'+id+'"'));return root},addEventListener:(k,v)=>ev[k]=v}
+   const location={hash,href:httpBase+'/'+hash,protocol:site?'https:':'http:',hostname:site?'mahjong.acgncards.com':'127.0.0.1',origin:site?'https://mahjong.acgncards.com':httpBase}
+   const localStorage={getItem:k=>storage[i].get(k),setItem:(k,v)=>storage[i].set(k,v)}
+   const context=vm.createContext({document,navigator:{},ResizeObserver,window:{},location,localStorage,AbortSignal,setInterval(){},clearTimeout(){},setTimeout(){},history:{replaceState:(_,__,h)=>location.hash=h},fetch:(path,opts)=>{
+    if(offline)return Promise.reject(new Error('test disconnect'))
+    return fetch(httpBase+path,opts)
+   }})
+   new vm.Script(src+'\n;globalThis.read=()=>({state,busy});').runInContext(context)
+   const wait=async()=>{
+    for(let n=0;n<300&&context.read().busy;n++)await new Promise(r=>setTimeout(r,10))
+    assert(!context.read().busy);return context.read().state
+   }
+   const trigger=async data=>{
+     const k=Object.keys(data)[0]
+     const v=data[k]
+     if(k==='id')node('#'+v).onclick()
+     else{
+       assert((node('#desk').innerHTML+node('#overlay').innerHTML+node('#avatarOptions').innerHTML).includes('data-'+k+'="'+v+'"'),'not on screen: '+k+' '+v)
+       ev.click({target:{closest:()=>({dataset:data})}})
+     }
+     return await wait()
+   }
+   return {node,trigger,wait,location,offline(v){offline=v},sync:()=>{ev.visibilitychange();return wait()}}
+ }
+ const clientsUI=[]
+ for(let i=0;i<4;i++){
+   const u=open(i,i%2===1?clientsUI[0].location.hash:'')
+   clientsUI.push(u)
+   u.node('#name').value='竹'+i
+   if(i===2)u.node('#code').value=clientsUI[0].location.hash.slice(1)
+   if(i===2){
+    await u.trigger({ui:'profile'})
+    assert.equal(u.node('#profileName').value,'竹2')
+    await u.trigger({ui:'avatar3'});await u.trigger({ui:'saveProfile'})
+    assert.equal(u.node('#code').value,clientsUI[0].location.hash.slice(1))
+   }
+   const q=await u.trigger({id:i?'join':'create'})
+   assert.equal(q.players[i].avatar,i===2?3:i)
+   assert.equal(q.me,i)
+   if(i===0){
+    await u.trigger({ui:'invite'})
+    assert(u.node('#overlay').innerHTML.includes(site?'扫码或打开邀请链接即可入座':'当前仅限本机'))
+    assert.equal(u.node('#overlay').innerHTML.includes('class="qr"'),site)
+    await u.trigger({ui:'close'})
+   }
+   if(i===1){
+    await u.trigger({ui:'profile'})
+    u.node('#profileName').value='竹0';await u.trigger({ui:'saveProfile'})
+    assert(u.node('#profileHint').textContent.includes('同桌'))
+    u.node('#profileName').value='新朋友'
+    await u.trigger({ui:'avatar0'})
+    const updated=await u.trigger({ui:'saveProfile'})
+    assert.equal(updated.players[1].name,'新朋友')
+    assert.equal((await clientsUI[0].sync()).players[1].avatar,0)
+   }
+   await u.trigger({a:'准备'})
+ }
+ const [a,b,c,d]=clientsUI
+ for(const u of clientsUI){
+   const s=await u.sync()
+   assert.equal(s.phase,'swap')
+   assert(u.node('#desk').innerHTML.includes('viewBox="0 0 1600 '+[1199,1112,1200,750][s.me]+'"'))
+   assert(!s.players.some(q=>'hand'in q||'token'in q))
+   assert(!('wall'in s))
+   for(const pick of ['0','1','2'])await u.trigger({pick})
+   if(u===a){
+    await u.trigger({ui:'profile'})
+    u.node('#profileName').value='红梅';await u.trigger({ui:'avatar2'})
+    const refresh=u.sync()
+    const updated=await u.trigger({ui:'saveProfile'})
+    await refresh
+    assert.equal(updated.version,s.version)
+    assert.equal(updated.players[0].name,'红梅')
+    assert.equal(updated.players[0].avatar,2)
+    assert.equal(updated.hand.join(','),s.hand.join(','))
+    assert.equal((u.node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,3)
+    for(const other of [b,c,d]){
+     const obs=await other.sync();assert.equal(obs.players[0].name,'红梅')
+     assert(other.node('#desk').innerHTML.includes('p2 at'+(4-obs.me)+' banker'))
+    }
+   }
+   await u.trigger({a:'换0,1,2'})
+   if(u===a){
+      const test=open(0,a.location.hash)
+      const mine=await test.wait()
+      assert.equal(mine.me,0);assert.equal(mine.offer.join(''),'012')
+      const other=await b.sync()
+      assert.equal(other.offer.length,0)
+   }
+ }
+ for(const u of clientsUI){
+  await u.sync()
+  await u.trigger({a:u===a?'缺1':'缺2'})
+ }
+ const st=await a.sync()
+ a.offline(true);await a.sync();assert(a.node('.net').textContent.includes('重连'))
+ a.offline(false);await a.sync();assert.equal(a.node('.net').textContent,'')
+ const restored=open(0,a.location.hash)
+ const after=await restored.wait()
+ assert.equal(after.players[0].name,'红梅');assert.equal(after.players[0].avatar,2)
+ assert.equal(after.me,0);assert.equal(st.hand.join(','),after.hand.join(','))
+ const bad=async payload=>(await (await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:st.code,...payload})})).json()).error
+ assert(await bad({op:'state',token:'0'.repeat(64)}))
+ assert(await bad({op:'join',name:'竹0'}))
+ assert(await bad({op:'join',name:'新客'}))
+ assert(await bad({op:'act',token:storage[1].get('bamboo-'+st.code),version:st.version,action:'打0',me:0}))
+ assert(await bad({op:'act',token:storage[0].get('bamboo-'+st.code),version:st.version-1,action:'打0'}))
+ await restored.trigger({pick:String(after.hand.indexOf(0))})
+ await b.trigger({ui:'profile'})
+ b.node('#profileName').value='晴天';await b.trigger({ui:'avatar2'})
+ await restored.trigger({a:'打0'})
+ await b.sync()
+ assert.equal(b.node('#profileName').value,'晴天')
+ const saved=await b.trigger({ui:'saveProfile'})
+ assert.equal(saved.players[1].name,'晴天');assert.equal(saved.phase,'ask')
+ assert(saved.actions.includes('胡'))
+ const win=await b.trigger({a:'胡'})
+ assert.equal(win.actions.length,0)
+ assert(b.node('#desk').innerHTML.includes('已胡 · 观战'))
+ assert(await bad({op:'act',token:storage[1].get('bamboo-'+st.code),version:win.version,action:'自摸'}))
+ await c.sync();await c.trigger({a:'自摸'});await b.sync();assert(b.node('#desk').innerHTML.includes('自摸'))
+ await d.sync();await d.trigger({a:'自摸'})
+ for(const u of [restored,b,c,d]){
+   const end=await u.sync()
+   assert(u.node('#desk').innerHTML.includes('本局结算'))
+   assert.equal(end.players.map(p=>p.points).join(','),'-11,1,10,0')
+ }
+ const nextRoom=[restored,b,c,d]
+ for(let i=0;i<3;i++){
+  const current=await nextRoom[i].trigger({ui:'vote'})
+  assert(current.players[i].again);assert.equal(current.phase,'end')
+ }
+ const no=await nextRoom[1].trigger({ui:'noVote'})
+ assert(!no.players[1].again)
+ await nextRoom[1].trigger({ui:'vote'})
+ await d.trigger({ui:'vote'})
+ for(const [i,u] of nextRoom.entries()){
+  const q=await u.sync()
+  assert.equal(q.players[1].name,'晴天');assert.equal(q.players[1].avatar,2)
+  assert.equal(q.phase,'swap');assert.equal(q.round,2);assert.equal(q.me,i);assert(!q.players.some(p=>p.won||p.again||p.points!==0));assert.equal(q.log.length,0);assert.equal(q.ledger.length,0)
+ }
+
+ }finally{app.closeAllConnections();app.close()}
+})
+
+test('声音设置只保留牌桌音效、背景音乐和音量，动作仍有画面反馈',()=>{
+ const js=readDemo()
+ const live=readFileSync(new URL('../public/app.js',import.meta.url),'utf8')
+ for(const code of [js,live])assert.doesNotMatch(code,/speechSynthesis|SpeechSynthesisUtterance|callSamples|sampleSound|createBufferSource|报牌语音|川音试制|本机中文/i)
+ let starts=0,pulse=null
+ class Audio {
+  constructor(){this.state='running';this.currentTime=0;this.destination={}}
+  createGain(){return {gain:{value:1,setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+  createOscillator(){return {frequency:{value:0},connect(){},start(){starts++},stop(){}}}
+ }
+ const {tap,node,flush}=demoHarness(js,{
+  AudioContext:Audio,setInterval(fn){pulse=fn;return 1},clearInterval(){pulse=null}
+ })
+ const go=ui=>tap({ui})
+ go('audio')
+ const menu=()=>node('#overlay').innerHTML
+ assert.deepEqual([...menu().matchAll(/data-ui="([^"]+)"/g)].map(m=>m[1]),['sound','music','softer','louder','close'])
+ assert.equal(starts,0)
+ go('sound');assert(starts>0)
+ const count=starts
+ go('music');assert(starts>count);assert.equal(typeof pulse,'function')
+ go('softer');assert(menu().includes('60%'));go('louder');assert(menu().includes('65%'))
+ go('music');assert.equal(pulse,null);go('close')
+ go('wait');tap({a:'准备'})
+ for(const i of [11,12,13])tap({pick:String(i)})
+ tap({a:'换11,12,13'});flush();tap({a:'缺2'})
+ assert.equal(node('.fx').textContent,'开局')
+ tap({pick:'10'});tap({pick:'10'});flush();tap({a:'胡'})
+ assert.equal(node('.fx').textContent,'胡')
+ go('ask');tap({a:'碰'});assert.equal(node('.fx').textContent,'碰')
+ go('kong');tap({a:'杠'});assert.equal(node('.fx').textContent,'杠')
+ tap({a:'自摸'});assert.equal(node('.fx').textContent,'自摸')
+ go('menu');go('audio');go('sound');go('close');go('close')
+ const silent=starts
+ go('ask');tap({a:'胡'});assert.equal(node('.fx').textContent,'胡')
+ assert.equal(starts,silent)
+ go('device');assert.doesNotMatch(menu(),/报牌|试听|川音/)
+})
+
+test('演示入口自选头像与昵称，切场景和刷新保留，取消和错误输入无副作用',()=>{
+ const prefs=new Map()
+ const start=()=>demoHarness(readDemo(),{localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)}})
+ const {tap,state,node}=start()
+ const go=ui=>tap({ui})
+ go('profile')
+ assert.equal(node('#profileName').value,'阿竹')
+ assert.equal((node('#avatarOptions').innerHTML.match(/class="avatarChoice"/g)||[]).length,4)
+ for(const i of [3,1,0,2]){
+  go('avatar'+i)
+  const options=node('#avatarOptions').innerHTML
+  assert.equal((options.match(/aria-pressed="true"/g)||[]).length,1)
+  assert.match(options,new RegExp('data-ui="avatar'+i+'"[^>]*aria-pressed="true"'))
+ }
+ node('#profileName').value='  '
+ go('saveProfile');assert(node('#profileHint').textContent.includes('1–10'))
+ node('#profileName').value='  竹影_08  '
+ go('saveProfile')
+ assert(node('.profileTag').innerHTML.includes('竹影_08'))
+ assert.equal(prefs.get('bamboo-avatar'),'2')
+ go('wait');assert.equal(state().players[0].avatar,2)
+ go('profile');node('#profileName').value='小满';go('saveProfile')
+ assert(node('#profileHint').textContent.includes('同桌'))
+ go('avatar0');go('close')
+ assert.equal(state().players[0].name,'竹影_08');assert.equal(state().players[0].avatar,2)
+ go('swap');tap({pick:'11'});go('menu');go('profile');go('avatar3');go('saveProfile')
+ assert(node('#desk').innerHTML.includes('portrait p3 at0 banker'))
+ assert.equal((node('#desk').innerHTML.match(/ banker/g)||[]).length,1)
+ assert.equal((node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,1)
+ go('ask');tap({a:'胡'});go('profile');node('#profileName').value='观棋';go('saveProfile')
+ assert(state().log.at(-1).startsWith('观棋 胡了'))
+ go('step');go('step');go('ledger');assert(node('#overlay').innerHTML.includes('观棋'))
+ const again=start()
+ again.tap({ui:'wait'})
+ assert.equal(again.state().players[0].name,'观棋');assert.equal(again.state().players[0].avatar,3)
+ prefs.set('bamboo-avatar','4');prefs.set('bamboo-nick','<img>')
+ const reset=start();reset.tap({ui:'play'})
+ assert.equal(reset.state().players[0].name,'阿竹');assert.equal(reset.state().players[0].avatar,0)
+})
+test('演示不允许浏览器存储时仍可在本次试玩使用昵称，避免固定示例重名',()=>{
+ const {tap,node,state}=demoHarness(readDemo(),{localStorage:{getItem(){throw Error()},setItem(){throw Error()}}})
+ tap({ui:'profile'});node('#profileName').value='小满';tap({ui:'avatar1'});tap({ui:'saveProfile'})
+ tap({ui:'ask'});assert.equal(state().players[0].name,'小满')
+ assert.equal(new Set(state().players.map(p=>p.name)).size,4)
+ assert.equal(state().players[1].avatar,state().players[0].avatar)
+ assert(state().log.at(-1).startsWith('小满乙 打出'))
+})
+
+test('iPad 和 iPhone 横屏切换时手牌、头像及响应按钮始终对齐，选牌不丢',()=>{
+ let width=844,height=844*750/1600,resize
+ const {tap,node,state,layout,style}=demoHarness(readDemo(),{
+  measure:()=>({width,height}),ResizeObserver:class{constructor(fn){resize=fn}observe(){}}
+ })
+ tap({ui:'swap'});tap({pick:'11'})
+ const initial=state().hand.join(',')
+ for(const [w,h] of [[1024,768],[1133,744],[1180,820],[1194,834],[1366,1024],[1376,1032],[1024,634],[820,642],[844,395.625],[667,312.65625]]){
+  width=w;height=Math.min(w*.75,h);resize()
+  const mark=node('#desk').innerHTML
+  const H=+mark.match(/viewBox="0 0 1600 (\d+)"/)[1]
+  assert(Math.abs(H*w/1600-height)<.51, w+' × '+h+' '+H)
+  assert.equal(state().hand.join(','),initial)
+  assert.equal((mark.match(/aria-pressed="true"/g)||[]).length,1)
+  const cards=layout()
+  assert.equal(cards.length,14)
+  const sy=parseFloat(style['--seat0'])*H/100
+  assert(Math.abs(sy-(H-245))<.01)
+  assert(sy+45<H-192)
+  for(const row of cards){
+   const y=row.y-(row.i===11?22:0)
+   const top=H-15.75-(row.i===11?178.5:160.5)
+   assert(y-69>=top && y+69<=H-15.75)
+   assert(row.x>=49.5&&row.x<=1550.5)
+   if(w>=820)assert(99*w/1600>44)
+  }
+  assert.equal(style['data-roomy'],H>750)
+ }
+ tap({ui:'profile'});node('#profileName').value='横屏'
+ width=1366;height=960;resize()
+ assert.equal(node('#profileName').value,'横屏')
+ tap({ui:'avatar1'});tap({ui:'saveProfile'})
+ assert.equal(state().players[0].name,'横屏')
+ tap({ui:'ask'})
+ assert(node('#desk').innerHTML.includes('data-a="胡"'))
+})
