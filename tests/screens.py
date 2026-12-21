@@ -29,13 +29,24 @@ def inspect(page, url):
         bar=page.locator('.scenes')
         bar.evaluate('(e)=>e.hidden=true')
         page.wait_for_function('()=>document.fonts.status==="loaded"')
-        if scene in ['play','ask','swap','end','wait']:
+        if scene in ['play','ask','swap','end','wait','choose','watch','kong']:
             capture(page,scene)
         if scene=='play':
             for w,h in [(852,371),(1180,820),(667,268),(852,274)]:
                 page.set_viewport_size(dict(width=w,height=h))
                 page.wait_for_function('() => document.documentElement.clientWidth===innerWidth')
                 capture(page,'table'+str(w)+'x'+str(h))
+            page.locator('#jade').evaluate("""el=>{
+             el.style.setProperty('--safe-l','59px')
+             el.style.setProperty('--safe-r','59px')
+             el.style.setProperty('--safe-b','19px')
+            }""")
+            page.set_viewport_size(dict(width=844,height=283))
+            capture(page,'notch')
+            page.locator('#jade').evaluate("""el=>{
+             for(const k of ['l','r','b'])el.style.removeProperty('--safe-'+k)
+            }""")
+            page.set_viewport_size(dict(width=852,height=274))
         bar.evaluate('(e)=>e.hidden=false')
 
 Path('screens').mkdir(exist_ok=True)

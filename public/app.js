@@ -41,10 +41,27 @@ function bamboo(n){
  const m=n===6?3:2
  return range(2*m,i=>stem(m===3?18+i%3*22:17+i%2*46,i<m?28:75,1.04,i%m===1?blue:green))+(n===5?stem(40,51,1.08,red):'')
 }
+// Inked paths keep the markings identical on Windows, iOS and Android.
+// Brush terminals and counters are drawn at the scale of an 80 by 110 tile.
+const blackRanks=[
+ 'M12 25Q22 26 55 20Q63 18 68 24Q72 30 62 30Q40 29 22 34Q14 35 11 28Z',
+ 'M22 12Q32 13 49 9Q54 8 58 12Q60 16 54 17L31 21Q23 21 22 12M12 35Q30 34 55 30Q66 28 69 36Q70 41 62 40Q39 39 24 43Q15 44 12 35',
+ 'M20 9Q30 10 48 6Q55 4 59 9Q61 14 52 14L29 17Q22 17 20 9M23 23Q31 24 47 20Q55 19 57 24Q57 28 50 28L31 31Q24 30 23 23M12 38Q27 38 53 34Q63 32 68 39Q71 45 61 44Q41 42 22 46Q15 46 12 38',
+ 'M13 10Q19 9 23 11L56 7Q61 5 67 12L60 40Q58 47 53 43L26 44Q20 49 18 40ZM24 17L27 37L52 35L56 14L47 15L46 25Q47 27 53 26L52 32Q39 36 39 27L40 15L37 16Q37 31 27 34L26 31Q31 26 30 16Z',
+ 'M18 10L51 6Q61 5 62 11Q62 14 53 14L42 15L39 21L50 19Q56 18 60 24L55 36L61 35Q67 35 69 41Q68 44 61 43Q37 42 20 46Q13 46 11 39L24 38L28 28L23 29Q17 29 16 23L31 21L33 16L27 17Q20 17 18 10M37 27L33 37L46 36L48 26Z',
+ 'M32 5Q41 4 46 10Q48 14 42 18Q36 17 32 5M12 21Q31 21 57 16Q65 16 68 21Q70 25 62 25Q38 25 22 29Q15 30 12 21M28 28Q34 29 36 34Q31 42 15 46Q22 40 28 28M44 29Q56 30 61 37Q64 44 59 45Q53 44 44 29',
+ 'M11 24L30 20L29 6Q34 4 39 9L38 18L57 12Q63 11 68 17Q70 21 61 21L38 25L38 34Q39 40 53 37Q58 36 60 26Q61 35 65 39Q66 44 54 45Q30 49 30 36L30 27L20 31Q14 31 11 24',
+ 'M25 12Q34 11 37 19Q31 38 11 43Q22 31 25 12M42 8Q50 7 51 14Q56 29 70 38Q67 43 56 42Q47 35 42 8',
+ 'M28 5Q34 4 39 9L38 17L49 13Q54 12 59 19Q53 29 53 35Q54 39 61 36L65 26Q65 35 69 40Q66 46 52 45Q39 44 48 22L36 25Q31 41 10 46Q23 37 26 27L18 29Q13 29 11 22L29 19Z'
+]
+const redWan='M7 8L20 7L18 2Q23 0 27 4L28 6L38 5L40 0Q48 0 47 4L53 3Q59 3 60 8L45 9L40 14L36 14L37 10L29 11L28 15L23 15L21 12L12 13Q9 13 7 8M13 17L19 16L45 13L52 16L48 33L37 34L37 37L53 35Q56 34 60 38L60 54Q59 61 52 60L45 54L52 54L52 41L37 42L37 47L42 46L40 43Q45 42 49 48Q50 52 46 53L44 51L22 55Q19 55 17 50L29 48L29 43L15 45L16 57Q13 62 9 56L6 39L14 40L29 38L29 35L18 37Q15 37 14 32ZM21 20L21 24L29 23L29 19ZM36 19L36 22L44 21L44 18ZM22 28L22 31L29 30L29 27ZM36 26L36 30L43 29L43 25Z'
+function wan(n){
+ return path(blackRanks[n-1],ink,'fill-rule="evenodd"')+group('translate(9 47) scale(.93 .84)',path(redWan,'#b82b1c','fill-rule="evenodd"'))
+}
 function tiles(){
  return range(27,t=>{
  const n=t%9+1
- const pic=t<9?txt(40,43,'一二三四五六七八九'[t],49,ink,serif,900,'middle',edge(ink,1.5))+txt(40,94,'萬',51,red,serif,900,'middle',edge(red,1)):t<18?dotFace(n):bamboo(n)
+ const pic=t<9?wan(n):t<18?dotFace(n):bamboo(n)
  return `<g id="z${t}">${rect(0,6,80,105,9,'#03292b')+rect(0,3,80,106,9,'url(#base)')+rect(1,0,78,102,8,'url(#bone)',edge('#d0c39d',1.5))+rect(3,2,74,97,7,'none',edge('#fffdf4',2))+pic}</g>`
  })
 }
@@ -58,33 +75,93 @@ function defs(){
  '<g id="back">'+rect(0,2,80,108,9,'#0e2933')+rect(1,0,78,103,8,'url(#base)')+rect(2,0,76,82,8,'url(#backFill)',edge('#b4f5d6',2))+rect(9,6,62,67,5,'none',edge('#ebfdd5',1.3))+
  path('M40 14L58 39L40 64L22 39Z','none',edge('#ddffe9',2))+path('M40 22 Q58 38 40 56 Q22 38 40 22','#edffeb','opacity=".72"')+'</g>'+
  '<g id="branch">'+path('M-10 0 Q75 143 268 280 M100 144 Q122 226 113 335 M30 60 Q100 100 215 96','none',edge('#011e29',6))+[[32,57],[95,97],[135,98],[190,97],[227,247],[128,186],[117,226],[113,304]].map(([x,y],i)=>group('translate('+x+' '+y+') rotate('+(i*27%83)+')',range(4,k=>group('rotate('+(k*33-41)+')',path('M0 0 Q48 -24 102 9 Q62 1 0 0','#021928'))))).join('')+'</g>'+
- tiles()+'</defs>'
+ rackPieces()+tiles()+'</defs>'
 }
-// The playfield gains depth on landscape tablets. Tile proportions are unchanged.
-let tableH=750
+// Lay out a landscape playfield at the actual aspect ratio. Only the edges
+// that can be covered by a sensor or the home indicator are reserved for input.
+let tableH=750, padL=0, padR=0, bleedT=0, bleedB=0
+const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const gapY=()=>tableH-750
-const centerY=()=>310+gapY()*.46
-const seatY=d=>[505+gapY(),263+gapY()*.44,61+gapY()*.05,263+gapY()*.44][d]
+const compact=()=>tableH<740
+function handMetrics(){
+ const h=compact()?clamp(Math.round(tableH*.235),102,139):139
+ const step=Math.min(99,(1600-2*Math.max(padL,padR)-40)/14)
+ const lift=compact()?Math.round(h*.145):22
+ const base=compact()?15.5:31.5
+ const y=tableH-base-h*.5
+ const top=y-h*.5-lift
+ return {h,step,lift,base,y,top}
+}
+function arena(){
+ const top=compact()?56:78
+ const bottom=handMetrics().top-12
+ const mid=(top+bottom)*.5
+ const span=bottom-top
+ const hubH=clamp(span*.4,84,193)
+ const hubW=clamp(2*hubH+32,254,358)
+ const rackX=Math.max(273,Math.max(padL,padR)+226)
+ return {top,bottom,mid,span,hubH,hubW,rackX}
+}
+const centerY=()=>arena().mid
+const seatX=d=>[Math.max(98,padL+50),Math.min(1407,1444-padR),1100,Math.max(74,padL+50)][d]
+function seatY(d){
+ const {mid,bottom}=arena()
+ if(d===0)return compact()?bottom-45:tableH-245
+ if(d===2)return compact()?49:60
+ return compact()?Math.min(mid-12,bottom-144):mid-32
+}
 function boardHeight(width,height){
  if(!width||!height)return 750
- return Math.min(1200,Math.max(750,Math.round(1600*height/width)))
+ return Math.max(280,Math.round(1600*height/width))
 }
+let geometry=''
 function fitTable(){
- const box=$('.floor')?.getBoundingClientRect?.()
+ const floor=$('.floor'),box=floor?.getBoundingClientRect?.()
  if(!box?.width||!box?.height)return
- const next=boardHeight(box.width,box.height)
- if(next===tableH)return
- tableH=next
+ const css=globalThis.getComputedStyle?.(floor)
+ const spacing=k=>Math.round((parseFloat(css?.[k])||0)*1600/box.width)
+ bleedT=spacing('paddingTop');bleedB=spacing('paddingBottom')
+ padL=spacing('paddingLeft');padR=spacing('paddingRight')
+ const next=boardHeight(box.width,Math.max(1,box.height-(bleedT+bleedB)*box.width/1600))
+ const hash=[next,padL,padR,bleedT,bleedB,Math.round(box.width)].join('/')
+ if(hash===geometry)return
+ geometry=hash;tableH=next
  root.toggleAttribute('data-roomy',next>750)
- for(let i=0;i<4;i++)root.style.setProperty('--seat'+i,(seatY(i)*100/tableH)+'%')
+ root.toggleAttribute('data-short',next<690)
+ root.toggleAttribute('data-tight',next<552)
+ const set=(k,v)=>root.style.setProperty('--'+k,v)
+ for(let i=0;i<4;i++){
+  set('seat'+i,(seatY(i)*100/tableH)+'%')
+  set('sx'+i,seatX(i)/16+'%')
+ }
+ const hand=handMetrics()
+ set('step',hand.step/16+'%')
+ set('hit-base',Math.max(0,hand.base-15.75)/16+'cqw')
+ set('hit-size',(hand.h+21.5)/16+'cqw')
+ set('lift',hand.lift/16+'cqw')
+ set('action-y',(tableH-hand.top+10)/16+'cqw')
+ set('safe-h',(next/16)+'cqw')
  if(state&&!['wait','end'].includes(state.phase))render()
 }
 function watchTable(){
- if(!globalThis.ResizeObserver)return
- fitTable()
- new ResizeObserver(fitTable).observe($('.floor'))
+ const viewport=globalThis.visualViewport
+ const sync=()=>{
+  if(viewport&&Math.abs(viewport.scale-1)<.02&&viewport.height>0&&
+     !document.activeElement?.matches?.('input,textarea')){
+   root.style.setProperty('--visible-h',Math.round(viewport.height*100)/100+'px')
+  }
+  fitTable()
+ }
+ sync()
+ if(globalThis.ResizeObserver)new ResizeObserver(fitTable).observe($('.floor'))
+ if(!globalThis.addEventListener)return
+ let raf=0
+ const refresh=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;sync()})}
+ viewport?.addEventListener('resize',refresh)
+ globalThis.addEventListener('resize',refresh)
+ globalThis.addEventListener('pageshow',refresh)
+ document.addEventListener('focusout',refresh)
 }
-
 function felt(){
  const table='M332 -70 H1268 L1598 748 H2Z'
  return rect(0,0,1600,750,0,night?'#091033':'#04151a','opacity=".62"')+
@@ -102,56 +179,157 @@ function felt(){
  rect(0,0,1600,750,0,'none',edge('#071c2e',19))+rect(10,10,1580,730,14,'none',edge('#caac65',2))
 }
 function seat(p,side,i,active){
- const x=[98,1408,1109,81][side],y=seatY(side)
+ const x=seatX(side),y=seatY(side)
  let status=p.won?'已胡':p.online?('locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'): '离线'
  const nm=[...p.name]
  return group(`translate(${x} ${y})`,rect(-5,-39,152,82,12,'#03191d','opacity=".58"')+rect(-5,-42,152,81,11,'url(#metal)',edge(active?'#fff19e':'#a18c62',active?4:2))+
  txt(50,-11,nm.slice(0,4).join('')+(nm.length>4?'…':''),nm.length>4?19:22,'#fffce8','sans-serif',600,'start')+txt(51,23,status,21,p.won?'#fff299':'#89e7d6','sans-serif',500,'start')+
  txt(138,23,(p.points>0?'+':'')+p.points,22,gold,'sans-serif',700,'end')+(active?disk(0,0,51,'#ffe989'):'')+disk(0,0,46,'url(#gilt)'))
 }
-function compass(d,left,ask=false){
- return group('translate(800 '+centerY()+') scale('+(1+gapY()*.0003)+')',rect(-109,-96,218,196,24,'#04191c')+rect(-109,-100,218,192,24,'url(#metal)',edge('url(#gilt)',5))+rect(-90,-81,180,156,14,'url(#glass)',edge('#947b52',2))+
- range(4,i=>group(`rotate(${-90*i}) translate(0 ${i%2?97:81})`,path('M-57 0L-47 -4H-11L0 1L11 -4H47L57 0H14L0 8L-14 0Z',i===d?'#fff15b':'#6b8582',edge(i===d?'#ffbe30':'#718883',2))))+
- txt(0,-34,'血战到底',28,gold,serif)+txt(-47,27,'余',22,'#b7d7d3')+txt(0,29,left,52,'#faffea','Georgia,serif')+txt(49,27,'张',22,'#b7d7d3')+txt(0,61,ask?'等回应':d<0?'定 缺 中':['轮到你','下家','对家','上家'][d],21,'#89edd9'))
+// The end cap, bevel and lit face are separate planes. Draw the row
+// from the far end so the front edge of each tile covers its predecessor.
+function rackPieces(){
+ const enamel=night?'#575fad':'#0d8279'
+ return grad('ridge','#fffbea #f0e1b9 #c4ab84',false,true)+
+ grad('jadeFace',night?'#adb5ff #686bc9 #414777':'#66d7b4 #1da98e #08766e',false,true)+
+ grad('jadeEdge',night?'#343268 #232d55':'#0c7065 #084845')+
+ '<g id="stood">'+
+ rect(-19,-24,40,56,4,'#031b20','opacity=".48"')+
+ path('M-18 -21Q-18 -25 -14 -25H14Q18 -25 18 -21V20H-18Z','url(#jadeFace)',edge('#144c4f',1.2))+
+ rect(-15,-21,30,37,2.8,'none',edge('#daffe5',.87)+' opacity=".66"')+
+ path('M-18 17Q-16 19 -12 19H12Q17 19 18 16L18 23Q18 27 14 27H-14Q-18 27 -18 23Z','url(#ridge)')+
+ path('M-17 17H17M-15 -23H14','none',edge('#e9fff2',1.4))+
+ path('M0 -13Q13 -1 0 11Q-13 -1 0 -13 M0 -6V6','none',edge('#dbfde1',1.1))+
+ '</g><g id="flank">'+
+ path('M-31 -13L-12 -20H26Q31 -20 31 -15V9L10 20H-26Q-31 20 -31 15Z','#041f24')+
+ path('M-30 -12L-12 -19H26L10 -11Z','url(#ridge)')+
+ path('M10 -11L29 -18L30 7L10 18Z','url(#jadeEdge)')+
+ path('M-30 -11H9V17H-27Q-30 17 -30 13Z','url(#jadeFace)')+
+ path('M-29 -11L10 -11L29 -18M-26 -9H6','none',edge('#e5fce2',1.6))+
+ path('M-26 -7L5 -7V13H-26Z','none',edge('#d8ffdb',1))+
+ path('M-18 3Q-11 -5 -3 3Q-11 11 -18 3Z',enamel,edge('#d7f9dd',1.1))+
+ path('M14 -9L27 -14M10 16V-8','none',edge('#a4edd7',1.15)+' opacity=".6"')+
+ '</g>'
 }
-function river(p,d,s,last){
- const n=p.river.length
- const length=d%2?292:314
- const u=Math.min(48,Math.floor((d%2?198:134+gapY()*.15)/Math.ceil(n/6)/1.15),length/6)
- return p.river.map((t,j)=>{
- const x=(j%6-2.5)*u, y=108+gapY()*.045+u*1.15*(Math.floor(j/6)+.5)
- const mid=centerY(),[cx,cy]=[[800+x,mid+y],[840+y,mid-x],[800-x,mid-y],[760-y,mid+x]][d]
- const recent=last&&j===n-1
- return group('',faceAt(t,cx,cy,u-.8,u*1.17,-90*d),recent&&['discard','draw'].includes(motion)?'class="discarding toss'+d+'"':'')+(s===t||recent?group(`translate(${cx} ${cy}) rotate(${-90*d})`,rect(-u*.49,-u*.57,u*.98,u*1.14,5,recent?'#ff9c4733':'#ffdb4c66',edge(recent?'#ff9452':'#ffd444',3))):'')+
- (recent?group(`translate(${cx} ${cy-u*.65})`,path('M-13 -20H13L0 0Z','#fb5333',edge('#fff2af',3))):'')
- }).join('')
+function meldSet(m,size){
+ return range(3,k=>faceAt(m.t,(k-1)*size,0,size-.5,size*1.32))+
+   (m.kind==='碰'?'':faceAt(m.t,0,-size*.44,size,size*1.32))
 }
 function racks(p,d){
- let back=''
- if(d!==0&&!p.won){
- const n=p.n
- back=range(n,j=>{
- const i=j-(n-1)/2
- if(d===2)return faceAt(null,800+i*39,35+gapY()*.05,39,60,180)
- return faceAt(null,d===3?310-i*5.8:1290+i*5.8,268+gapY()*.44+i*(26.3+gapY()*.021),26+i*.36+gapY()*.013,58+i*.72+gapY()*.016,d===3?103:257)
- })
+ const {rackX,top,bottom}=arena()
+ const n=p.won?0:p.n
+ const sets=p.meld.length
+ if(!d){
+  if(!sets)return ''
+  const {step,y}=handMetrics()
+  const available=(1600-Math.max(p.n,2)*step-36)/2-padL-20
+  const size=clamp(available/(3.32*sets),30,57)
+  return p.meld.map((m,j)=>group('translate('+(padL+12+(j*3.28+1.55)*size)+' '+(y+7)+')',meldSet(m,size))).join('')
  }
- return back+p.meld.map((m,j)=>{
- const [x,y]=[[122+j*130,656+gapY()],[1198,151+gapY()*.35+j*70],[423+j*96,48+gapY()*.05],[402,151+gapY()*.35+j*70]][d]
- const size=d===0?40:28
- return group(`translate(${x} ${y})`,range(3,k=>faceAt(m.t,(k-1)*size,0,size,size*1.35))+(m.kind==='碰'?'':faceAt(m.t,0,-size*.72,size,size*1.35)))
+ const count=n+3.22*sets
+ if(!count)return ''
+ if(d===2){
+  const step=Math.min(39,504/count)
+  const cy=compact()?28:37
+  const start=791-step*count/2
+  return group('translate('+start+' '+cy+')',
+   range(n,j=>use('stood','translate('+((j+.5)*step)+' 0) scale('+(step/37)+' '+(compact()?.87:1.12)+')'))+
+   p.meld.map((m,j)=>group('translate('+((n+j*3.22+1.65)*step)+' 3)',meldSet(m,Math.min(29,step-1)))).join(''))
+ }
+ const x=d===3?rackX:1600-rackX, start=Math.max(76,top+8)
+ const available=bottom-start-(compact()?85:105)
+ const step=Math.max(9,Math.min(41,available/14))
+ const middle=start+available/2
+ const pos=j=>middle+(j-count/2)*step
+ const silk=rect(x-28,pos(0)-5,59,count*step+18,9,'#031f25','opacity=".37"')
+ const stack=range(n,j=>use('flank','translate('+x+' '+pos(j+.52)+') scale('+(d===3?-1:1)+' '+step/30+')'))
+ const groups=p.meld.map((m,j)=>{
+  const size=Math.min(36,step*.98)
+  return group('translate('+x+' '+pos(n+j*3.22+1.65)+') rotate('+(d===3?90:-90)+')',meldSet(m,size))
+ }).join('')
+ return group('',silk+stack+groups,'class="rack side'+d+'"')
+}
+function mostRecent(g){
+ const last=g.last
+ if(!last||g.players[last.i]?.river.at(-1)!==last.t)return null
+ return g.log.at(-1)?.includes(' 打出 ')?last:null
+}
+function compass(g,d,left,ask=false){
+ const {mid,hubH:h,hubW:w}=arena(),last=mostRecent(g)
+ const half=w/2,base=clamp(h*.246,22,35),sm=clamp(h*.195,19,27)
+ const cy=mid,fh=h*.84,fw=fh*.73
+ const tx=last?(fw+16)*.5:0
+ const text=ask?'等待回应':d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const title=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]+' · '+label(last.t):'血战到底'
+ const bright=d===0&&!ask
+ let content=rect(-half,-h/2+6,w,h,20,'#00161f','opacity=".48"')+
+  rect(-half,-h/2,w,h,20,'url(#metal)',edge(bright?'#ffe799':'#c6a875',3))+
+  rect(-half+7,-h/2+7,w-14,h-14,14,'url(#glass)',edge('#d7b87a',1)+' opacity=".83"')
+ if(last){
+   content+=group('',faceAt(last.t,-half+16+fw/2,0,fw,fh),'class="lastFace'+(motion?' newFace':'')+'"')
+ }
+ content+=txt(tx,-h*.205,title,base,gold,'sans-serif',700)+
+   txt(tx,h*.080,'余 '+left+' 张',sm+1,'#f0f6ee','sans-serif',600)+
+   txt(tx,h*.345,text,sm,bright?'#ffe789':'#abf2da','sans-serif',600)
+ if(d>=0){
+   const a=[0,-90,180,90][d]
+   content+=group('rotate('+a+') translate(0 '+(d%2?half:h/2)+')',path('M-30 -2L0 8L30 -2Z','#ffc253',edge('#fff3ac',2)))
+ }
+ return group('translate(800 '+cy+')',content,'class="turnIndicator"')
+}
+// All four discard piles face the reader. Short screens add columns before
+// reducing the tile size, with a separate full-size view for longer games.
+function riverGrid(d,n){
+ const {top,bottom,mid,hubH,rackX}=arena()
+ const side=d%2===1
+ const inside=538,outer=rackX+46
+ const horizontal=inside-outer
+ const w=side?horizontal:504
+ const y1=side?top+8:d===2?top+4:mid+hubH/2+15
+ const y2=side?bottom-(compact()?80:105):d===2?mid-hubH/2-15:bottom-4
+ const h=Math.max(32,y2-y1)
+ const center=side?(d===1?1600-(inside+outer)/2:(inside+outer)/2):800
+ let cols=1,u=0
+ const max=side?8:14
+ for(let i=side?2:7;i<=max;i++){
+  const unit=Math.min(side?58:63,w/i,h/(Math.ceil(n/i)*1.22))
+  if(unit>u+.01){u=unit;cols=i}
+ }
+ const rows=Math.ceil(n/cols)
+ const x0=center-u*Math.min(cols,n)/2+u*.5
+ const first=side?(y1+y2-u*1.22*rows)/2+u*.61:d===2?y2-u*.61:y1+u*.61
+ return {u,cols,rows,x0,first}
+}
+function river(p,d,s,last){
+ if(!p.river.length)return ''
+ const {u,cols,x0,first}=riverGrid(d,p.river.length)
+ return p.river.map((t,j)=>{
+  const cx=x0+(j%cols)*u,cy=first+Math.floor(j/cols)*u*1.22*(d===2?-1:1)
+  const recent=last&&j===p.river.length-1
+  const fx=recent&&['discard','draw'].includes(motion)?' discarding toss'+d:''
+  return group('translate('+cx+' '+cy+')',group('',
+    rect(-u*.5,-u*.53,u*.99,u*1.2,5,'#001f26','opacity=".65"')+
+    faceAt(t,0,0,u*.982,u*1.208)+
+    (recent||s===t?rect(-u*.485,-u*.59,u*.97,u*1.17,5,recent?'#ffbd3533':'#ffd64253',edge(recent?'#ff9033':'#ffe139',3.4)):'')+
+    (recent?path('M'+(u*.07)+' '+(-u*.59)+'h'+(u*.4)+'v'+(u*.4)+'Z','#ef471c'):''),
+    'class="discardTile'+fx+'" data-kind="'+t+'"'),'class="riverCard"')
  }).join('')
 }
 function board(g,focus){
  const swapping=g.phase==='swap'||(g.phase==='choose'&&g.direction)
  const active=swapping||g.phase==='choose'?-1:(g.turn+4-g.me)%4
- let art=defs()+group('scale(1 '+tableH/750+')',felt())
+ const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
+ const last=mostRecent(g)
+ let content=''
  for(let i=0;i<4;i++){
- const p=g.players[i],d=(i+4-g.me)%4
- art+=racks(p,d)+river(p,d,focus,g.last?.i===i&&p.river.at(-1)===g.last.t&&g.log.at(-1)?.includes(' 打出 '))+seat(p,d,i,active===d)
+  const p=g.players[i],d=(i+4-g.me)%4
+  content+=racks(p,d)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
  }
- art+=(swapping?swapBoard(g):compass(active,g.left,g.phase==='ask'))+rect(30,21,292,60,16,'#061c26','opacity=".8"')+txt(54,61,'竹里川麻',30,gold,serif,800,'start')+txt(246,60,g.code,24,'#d2e9da','sans-serif',500)
- return art
+ const badge=group('translate('+Math.max(16,padL+11)+' '+(compact()?9:19)+')',
+  rect(0,0,286,55,14,'#08232d','opacity=".85"')+txt(15,36,'竹里川麻',28,gold,serif,800,'start')+
+  txt(207,36,g.code,24,'#dcf2e8','sans-serif',600))
+ content+=(swapping?swapBoard(g):compass(g,active,g.left,g.phase==='ask'))+badge
+ return defs()+bg+content
 }
 function ordered(g){
  let arr=g.hand.map((t,i)=>({t,i}))
@@ -162,17 +340,20 @@ function ordered(g){
  return arr
 }
 function cardLayout(g){
- let items=ordered(g),step=99
+ const items=ordered(g),{step,y}=handMetrics()
  const w=items.length*step+(items.at(-1)?.drawn?30:0)
- return items.map(({t,i,drawn},j)=>({i,t,x:(1600-w)/2+step*(j+.5)+(drawn?30:0),y:649+gapY()}))
+ return items.map(({t,i,drawn},j)=>({i,t,x:(1600-w)/2+step*(j+.5)+(drawn?30:0),y}))
 }
 function cards(g,chosen){
+ const {step,h,lift}=handMetrics()
  return cardLayout(g).map(({t,i,x,y},order)=>{
  const on=g.phase==='swap'?picks.includes(i):g.phase==='choose'&&g.direction?i>=g.hand.length-3:i===chosen
  const off=g.phase==='swap'?!on&&!selectable(g,i):g.phase==='play'&&g.turn===g.me&&g.actions.some(a=>a.startsWith('打'))&&!g.actions.includes('打'+t)
- y-=on?22:0
+ y-=on?lift:0
  const fx=motion==='deal'?'dealing deal'+order:motion==='swap'&&on?'swapping receive'+g.direction:motion==='draw'&&i===g.hand.length-1?'takeNew':''
- return group('',rect(x-49,y-59,99,140,12,'#001a21','opacity=".82"')+faceAt(t,x,y,98,139)+(on?rect(x-47,y-68,94,132,10,'#ffd74720',edge('#ffba39',5)):off?rect(x-48,y-69,96,136,10,'#0e244a66'):''),fx?'class="'+fx+'"':'')
+ const body=rect(-49,-59,99,140,11,'#001a21','opacity=".70"')+faceAt(t,0,0,98,139)+
+   (on?rect(-47,-68,94,132,10,'#ffd7471c',edge('#ffbd37',5)):off?rect(-48,-69,96,136,10,'#0e244a4a'):'')
+ return group('translate('+x+' '+y+') scale('+step/99+' '+h/139+')',group('',body,fx?'class="'+fx+'"':''),'data-hand="'+i+'"')
  }).join('')
 }
 
@@ -477,7 +658,9 @@ function swapBoard(g){
  const from=['','上家','对家','下家'][g.direction]
  const head=waiting?'换三张':'换给'+target+'　·　来自'+from
  const summary=waiting?(locked?'已确认　等待其他玩家 '+ready+'/4':'选择三张同花色的牌　'+picks.length+'/3'):(g.actions.length?'金边为新牌，请定缺':'已定缺，等待其他玩家')
- return group('translate(800 '+(281+gapY()*.49)+') scale('+(1+gapY()*.0005)+')',rect(-304,-159,608,318,32,'#041925','opacity=".6"')+
+ const zone=arena()
+ const zoom=Math.min(1+Math.max(0,gapY())*.00054,Math.max(.49,(zone.span-22)/327))
+ return group('translate(800 '+zone.mid+') scale('+zoom+')',rect(-304,-159,608,318,32,'#041925','opacity=".6"')+
  rect(-299,-162,598,314,30,'url(#metal)',edge('url(#gilt)',3))+
  txt(0,-98,head,waiting?46:37,gold,serif)+
  range(3,j=>group(`translate(${(j-1)*112} -6)`,
@@ -575,7 +758,7 @@ function render(){
  if(phase==='ask'&&moves)tip=`<div class="tips">${safe(title)}</div>`
  if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
  $('#desk').innerHTML=svg(art)+portraits(g)+`<div class="announce" aria-live="polite"><h2>${safe(title)}</h2>${seats}</div><div class="controls">${btn('book','记录')+btn('menu','设置')}</div>${buttons}${tip}${moves?'<div class="move">'+moves+'</div>':'<div class="stat">'+info+'</div>'}`
- cardLayout(g).forEach(({x,i})=>{$('[data-pick="'+i+'"]').style.left=(x-49.5)/16+'%'})
+ cardLayout(g).forEach(({x,i})=>{$('[data-pick="'+i+'"]').style.left=(x-handMetrics().step/2)/16+'%'})
  }
  if(layer)pop(layer,true)
  else if(demo&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(!layer)measureDemo()})
