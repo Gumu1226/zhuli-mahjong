@@ -485,3 +485,54 @@ test('点相同牌时从实际选中的那一张出牌，重新选择和取消�
  assert.match(style['--throw-x'],/px$/)
  assert.match(style['--throw-y'],/px$/)
 })
+
+test('换桌保留手牌、选牌、轮次和房间号，记住上次风格',()=>{
+ const storage=new Map(),localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+ const x=demoHarness(readDemo(),{localStorage})
+ x.tap({ui:'swap'})
+ x.tap({pick:'11'})
+ x.tap({pick:'12'})
+ const before=JSON.stringify(x.state())
+ x.tap({ui:'menu'})
+ for(const skin of ['silk','jade','moon']){
+  x.tap({ui:'look-'+skin})
+  assert.equal(JSON.stringify(x.state()),before)
+  assert.equal(storage.get('zhuli-look'),skin)
+  assert.equal((x.node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,2)
+  assert.match(x.node('#overlay').innerHTML,new RegExp('look-'+skin+'[^>]+aria-pressed="true"'))
+ }
+ x.tap({ui:'close'})
+ x.tap({pick:'13'})
+ x.tap({a:'换11,12,13'})
+ x.flush()
+ assert.equal(x.state().phase,'choose')
+ const y=demoHarness(readDemo(),{localStorage})
+ assert.match(y.node('#desk').innerHTML,/look-moon[^>]+aria-pressed="true"/)
+})
+test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留张数',()=>{
+ const source=readDemo().split('const demo=true')[0]
+ const root={querySelector:()=>({style:{}}),addEventListener(){}}
+ const c=vm.createContext({document:{getElementById:()=>root}})
+ new vm.Script(source+`
+ globalThis.view=(look,h,s,n,d)=>{
+  skin=look;tableH=h;padL=padR=s
+  return {cards:riverPositions(d,n),side:showRail(),z:arena()}
+ }
+ `).runInContext(c)
+ for(const theme of ['jade','moon','silk'])for(const [h,s] of [[400,108],[500,112],[610,102],[696,0],[762,0],[1120,0],[1240,0]]){
+  for(const n of [1,6,7,11,14,19,28,45])for(const d of [0,1,2,3]){
+   const {cards,side,z}=c.view(theme,h,s,n,d)
+   assert.equal(cards.length,n)
+   if(theme==='moon'||h<570)assert(!side)
+   for(let i=0;i<n;i++){
+    const a=cards[i]
+    assert(a.u>0)
+    assert.equal(a.angle,theme==='moon'?0:[0,-90,theme==='silk'?180:0,90][d])
+    const w=a.u*(Math.abs(a.angle)===90?1.195:.973)
+    const height=a.u*(Math.abs(a.angle)===90?.973:1.195)
+    assert(a.cx>=w/2&&a.cx<=1600-w/2&&a.cy>=height/2&&a.cy<=z.bottom-height/2)
+    for(const b of cards.slice(i+1))assert(Math.abs(a.cx-b.cx)>=w||Math.abs(a.cy-b.cy)>=height)
+   }
+  }
+ }
+})

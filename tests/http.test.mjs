@@ -237,3 +237,29 @@ test("网站模式限定反向代理、来源、健康检查和独立访客的�
   assert.equal((await post('/api',body,{'x-real-ip':'2001:db8::23'})).status,200)
  }finally{svc.closeAllConnections();svc.close()}
 })
+
+test("在线样式只按需请求本站的七张带版本图片，离线包保留原图",async()=>{
+ await serve(async base=>{
+  const html=await (await fetch(base+'/')).text()
+  assert(html.includes('href="/room.css"'))
+  const style=await (await fetch(base+'/room.css')).text()
+  const original=await (await fetch(base+'/style.css')).text()
+  assert(!style.includes('data:image/webp'))
+  assert(style.length<80000)
+  const names=[...style.matchAll(/url\("(\/art\/[a-f0-9]{24}\.webp)"\)/g)].map(x=>x[1])
+  assert.equal(new Set(names).size,7)
+  for(const path of names){
+   const response=await fetch(base+path)
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'image/webp')
+   assert.match(response.headers.get('cache-control'),/immutable/)
+   const image=Buffer.from(await response.arrayBuffer())
+   assert.equal(image.toString('ascii',8,12),'WEBP')
+   assert(image.length>1000 && image.length<240000)
+   assert(original.includes(image.toString('base64')))
+  }
+  const bad=await fetch(base+'/art/missing.webp')
+  assert(!bad.ok)
+  assert.equal(bad.headers.get('cache-control'),'no-store')
+ })
+})
