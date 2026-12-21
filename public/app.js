@@ -480,7 +480,7 @@ function river(p,d,last){
   const w=u*.973,h=u*1.195
   const shade=rect(-w/2,-h/2,w,h,u*.105,'#030c15','opacity=".58"')
   const face=faceAt(t,0,0,w,h)
-  const mark=rect(-w/2,-h/2,w,h,u*.1,recent?'#ffba181a':'#ffd43355',edge(recent?'#ff8325':'#ffdd31',Math.min(4,u*.09))+(recent?'':' class="echo"'))
+  const mark=rect(-w/2,-h/2,w,h,u*.1,recent?'#ffba181a':'#ffd43355',edge(recent?'#ff8325':'#ffdd31',Math.min(4,u*.09))+(recent?'':' class="echo" opacity="0"'))
   const flag=recent?path('M'+(w*.06)+' '+(-h*.49)+'h'+(w*.43)+'v'+(w*.43)+'Z','#ec471c'):''
   return group('translate('+cx+' '+cy+')',group('',
    group('translate(.6 '+Math.min(u*.066,4)+') rotate('+angle+')',shade)+
@@ -874,6 +874,7 @@ function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
  const list=range(4,i=>{
   const q=g.players[i]
+  if(waiting&&!q&&!demo)return '<div class="guest empty"><i aria-hidden="true" class="portrait vacant">＋</i><span>第 '+(i+1)+' 席</span><button class="openSeat" data-ui="openSeat" aria-label="邀请好友入座">邀请入座　›</button></div>'
   const status=waiting?(q?(q.online?'':'离线 · ')+(q.ready?'已准备':'未准备'):'等人加入'):(q.again?'等待续局':q.won||'未胡')
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
   return `<div class="guest">${person}<span>${safe(q?.name||'空位')}${i===g.me?'（我）':''}</span><small class="${q?.ready&&waiting||!waiting&&q?.again?'good':''}">${safe(status)}</small>${waiting?'':`<strong class="${q.points<0?'neg':''}">${q.points>0?'+':''}${q.points}</strong>`}</div>`
@@ -885,11 +886,12 @@ function roster(g,waiting,title,seats){
   btn('ledger','得分明细')+btn('book','牌局记录')+btn(me.again?'noVote':'vote',me.again?'取消续局': '再来一局',me.again?'':'hot')
  const stage=waiting?countReady+'/4 已准备':(countReady?countReady+'/4 续局':'第 '+(g.round||1)+' 局')
  const sub=waiting?title:g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
- const stamp=[g.code,g.phase,g.me,g.round||1].join('/')
+ const stamp=[g.code,g.phase,g.me,g.round||1,skin].join('/')
+ const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
  const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}"><div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.
@@ -1312,7 +1314,8 @@ root.addEventListener('click',e=>{
  if(id==='river'&&layer==='book')bookOrigin='book'
  if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
  if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
- if(layer==='invite'&&['copy','share'].includes(id))return change(id)
+ if(id==='openSeat'&&!demo&&state?.phase==='wait')return pop('invite')
+ if(layer==='invite'&&['copy','share','copyCode'].includes(id))return change(id)
  if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
  if(demo&&id==='toggleScenes'){
   const bar=$('.scenes')
@@ -1428,15 +1431,16 @@ function inviteView(){
  const url=link()
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
  const hint=local?'当前仅限本机。用局域网入口才能让手机加入。':location.protocol==='https:'?'扫码或打开邀请链接即可入座':'同一 Wi-Fi 下扫码或打开邀请链接'
- return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div><b>'+state.code+'</b><small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
+ return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div>'+btn('copyCode','<b>'+state.code+'</b>'+symbol('M8 8h12v13H8ZM4 16H3V3h12v1'),'codeCopy')+'<small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
 }
 function change(id){
  if(id==='home'){location.href='/';return}
  if(id==='practice'){location.href='/practice';return}
- if(id==='copy'){
-  const url=link()
-  if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('邀请链接已复制'),()=>prompt('长按复制邀请链接',url))
-  else prompt('长按复制邀请链接',url)
+ if(id==='copy'||id==='copyCode'){
+  const text=id==='copy'?link():state.code
+  const what=id==='copy'?'邀请链接':'房间码'
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast(what+'已复制'),()=>prompt('长按复制'+what,text))
+  else prompt('长按复制'+what,text)
  }else if(id==='share'&&navigator.share)navigator.share({title:'竹里川麻',text:'血战到底 · 房间 '+state.code,url:link()}).catch(()=>{})
  else if(id==='vote'||id==='noVote')api('vote',id==='vote')
  else if(id==='leave')api('leave')

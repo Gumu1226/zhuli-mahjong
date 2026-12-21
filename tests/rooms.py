@@ -30,6 +30,9 @@ def snap(p,name):
         issues.append((name,problems))
     data=p.screenshot(type='jpeg',quality=91,animations="disabled")
     (photos/(name+'.jpg')).write_bytes(data)
+    report(name,data)
+
+def report(name,data):
     print("ROOM",name,len(data),flush=True)
     if name in os.environ.get('REPORT_FRAMES','').split(' '):
         b=base64.b64encode(data).decode('ascii')
@@ -55,6 +58,38 @@ def frame(p,w,h,l=0,r=0,b=0):
     p.wait_for_function("""()=>Math.abs(document.querySelector('.floor').clientHeight-innerHeight)<1 &&
      Math.abs(document.querySelector('#desk').getBoundingClientRect().width-innerWidth)<1""")
 
+def compare(browser,view):
+    """Build a shareable contact sheet exclusively from local test fixtures."""
+    heading='三款横屏牌桌' if view=='table' else '三款游戏大厅'
+    rooms=[('jade','A','竹影茶庭','#8de2be','绿绒桌面，立体青玉牌背','竹林茶亭，清晨湖面'),
+           ('moon','B','月下锦鲤','#a3dfff','四家正向横排，适合手机','月下泛舟，蓝白主色'),
+           ('silk','C','锦城灯火','#f4c080','按各自座位朝向摆牌','锦城夜色，灯火沿江')]
+    page=browser.new_page(viewport=dict(width=932,height=800),device_scale_factor=1)
+    body=''
+    for key,letter,title,color,desk,home in rooms:
+        pic=base64.b64encode((photos/(key+'-'+view+'.jpg')).read_bytes()).decode('ascii')
+        badge='<b>推荐</b>' if key=='moon' else ''
+        caption=desk if view=='table' else home
+        body+=f'<section style="--ink:{color}"><div><i>{letter}</i><strong>{title}</strong>{badge}<span>{caption}</span></div><img src="data:image/jpeg;base64,{pic}" width="852" height="371" alt="{title}"></section>'
+    page.set_content("""<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><style>
+       *{box-sizing:border-box}
+       body{width:932px;margin:0;padding:32px 40px 44px;color:#eef6ff;background:#0a1320;font:25px/1.4 system-ui,sans-serif}
+       header,div{display:flex;align-items:center}
+       header{border-bottom:1px solid #ffffff26;justify-content:space-between;padding-bottom:21px;color:#c5d4e6;letter-spacing:2px}
+       h1{font-size:36px;margin:0;letter-spacing:4px;font-family:'Noto Serif CJK SC',serif;color:#ffedc8}
+       section div{height:82px;gap:14px}
+       strong{font-size:30px;color:var(--ink);letter-spacing:2px}
+       i,b{font-style:normal;border:1px solid var(--ink);color:var(--ink);border-radius:8px;padding:2px 10px;font-weight:600}
+       b{background:var(--ink);color:#061a2c;font-size:21px;padding:2px 11px}
+       span{margin-left:auto;color:#c4d3e1;font-size:24px;letter-spacing:.04em}
+       img{display:block;box-shadow:0 0 0 1px #fff3}
+       </style><header><h1>竹里川麻</h1>"""+heading+'</header>'+body+'</html>')
+    page.evaluate('()=>Promise.all([...document.images].map(i=>i.decode()))')
+    name='compare-'+view
+    data=page.screenshot(path=str(photos/(name+'.jpg')),full_page=True,type='jpeg',quality=94)
+    report(name,data)
+    page.close()
+
 def check_room(p,origin,skin):
     p.goto(origin)
     tab=p.locator('.foyer [data-ui="look-'+skin+'"]')
@@ -72,6 +107,14 @@ def check_room(p,origin,skin):
     expect(p.locator('[data-ui=invite]')).to_be_visible()
     expect(p.locator('.guest .vacant')).to_have_count(3)
     snap(p,skin+'-friends')
+    p.locator('.guest .openSeat').first.tap()
+    expect(p.locator('[data-ui=copyCode]')).to_contain_text(p.url.split('#')[1])
+    p.locator('.inviteBox [data-ui=close]').tap()
+    p.locator('.venue').tap()
+    expect(p.locator('#jade')).not_to_have_attribute('data-skin',skin)
+    for _ in range(2):
+        p.locator('.venue').tap()
+    expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
     p.locator('[data-ui=leaveConfirm]').tap()
     p.locator('[data-ui=leave]').tap()
     await_ready(p)
@@ -85,7 +128,49 @@ def check_room(p,origin,skin):
     scene(p,'play')
     expect(p.locator('.handKey')).to_have_count(14)
     frame(p,852,371)
+    def bright_tiles():
+        return p.locator('.echo').evaluate_all("els=>els.filter(e=>getComputedStyle(e).opacity==='1').length")
+    assert bright_tiles()==0
     snap(p,skin+'-table')
+    if skin=='moon':
+        expect(p.locator('.rack')).to_have_count(0)
+        for side in (1,3):
+            row=p.locator('.riverCard[data-side="'+str(side)+'"]')
+            left=row.first.bounding_box()
+            next_tile=row.nth(1).bounding_box()
+            assert abs(left['y']-next_tile['y'])<1 and left['x']+left['width']<next_tile['x']+2
+    else:
+        for side in (1,3):
+            tiles=p.locator('.side'+str(side)+' .standing')
+            expect(tiles).to_have_count(13)
+            a,b=tiles.first.bounding_box(),tiles.last.bounding_box()
+            assert abs(b['x']-a['x'])>60 and b['y']-a['y']>83
+            assert b['width']>a['width'] and b['height']>a['height']
+    p.set_viewport_size(dict(width=393,height=852))
+    expect(p.locator('.rotate')).to_be_visible()
+    expect(p.locator('.floor')).to_be_hidden()
+    for w,h,pad,foot in ((568,320,0,0),(667,265,0,0),(812,304,44,18),
+                          (852,262,59,21),(932,326,55,21),(1024,700,0,20),
+                          (1366,1024,0,18),(1440,900,0,0)):
+        frame(p,w,h,pad,pad,foot)
+        expect(p.locator('.rotate')).to_be_hidden()
+        expect(p.locator('.handKey')).to_have_count(14)
+        p.evaluate("() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+        problems=overlaps(p)
+        safe=p.evaluate("""([side,foot])=>{
+            const result=[]
+            for(const e of document.querySelectorAll('.handKey,.controls button,.move button,.boardFaces i,.sceneSwitch')){
+                const b=e.getBoundingClientRect()
+                if(b.left<side-1||b.right>innerWidth-side+1||b.bottom>innerHeight-foot+1)
+                  result.push('unsafe: '+e.className+' '+Math.round(b.left)+','+Math.round(b.top))
+            }
+            return result
+        }""",[pad,foot])
+        if safe or problems:
+            name=skin+'-'+str(w)+'x'+str(h)
+            print('OCCLUSION',name,problems+safe,flush=True)
+            issues.append((name,problems+safe))
+    print('PASS rotation, eight landscape sizes, safe area',skin,flush=True)
     frame(p,844,283,59,59,19)
     snap(p,skin+'-short')
     for side in (3,1,2,0):
@@ -105,6 +190,7 @@ def check_room(p,origin,skin):
     fixed=p.locator('.riverCard').first.element_handle()
     p.locator('[data-pick="8"]').tap()
     expect(p.locator('.discardTile.match[data-kind="9"]')).to_have_count(2)
+    assert bright_tiles()==2
     assert fixed.evaluate('e=>e.isConnected'), 'tap must keep the on-table pieces'
     p.locator('[data-pick="13"]').tap()
     expect(p.locator('.discardTile.match')).to_have_count(0)
@@ -137,6 +223,7 @@ def check_room(p,origin,skin):
         expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
     p.locator('[data-ui=undo]').tap()
     assert p.locator('.discardTile.match').count()==0
+    assert bright_tiles()==0
     p.emulate_media(reduced_motion='no-preference')
     metrics=p.evaluate("""async () => {
         const table=document.querySelector('.fieldLayer')
@@ -183,6 +270,8 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),st
                     print('PAGE',p.locator('body').inner_text()[:320],flush=True)
                     raise
                 finally:p.context.close()
+            for view in ('home','table'):
+                compare(browser,view)
             browser.close()
             assert not errors,errors
             assert not issues,issues

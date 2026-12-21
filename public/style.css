@@ -89,8 +89,6 @@
 @keyframes tea-entry{from{opacity:.1;transform:translateY(1.4cqw)}}
 #jade .dealing{animation:tea-arrive .34s cubic-bezier(.2,.8,.26,1) both}
 #jade .takeNew{animation:tea-arrive .22s ease-out both}
-#jade .discardTile .echo{opacity:0}
-#jade .discardTile.match .echo{opacity:1}
 #jade .discarding{animation:tea-throw .21s ease-out both}
 #jade .swapping{animation:tea-exchange .48s ease-out both}
 @keyframes tea-arrive{from{opacity:0;transform:translate(90px,67px)}}
@@ -265,7 +263,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .handKey[aria-pressed=true]{height:calc(var(--hit-size) + var(--lift))}
 #jade .handKey:enabled:active{background:#f6ba311f;box-shadow:inset 0 -4px #ffd269}
 #jade .handKey:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffd269}
-#jade .panel{inset:var(--safe-t) var(--safe-r) var(--guard-b) var(--safe-l)}
+#jade .panel{inset:0;padding:var(--safe-t) var(--safe-r) var(--guard-b) var(--safe-l)}
 #jade .menu{max-height:96%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #jade .read{max-height:min(27cqw,calc(var(--safe-h) - 15cqw))}
 #jade .soundspot{top:3.5%;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw))}
@@ -338,7 +336,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .publicRow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #jade .publicRow small{white-space:nowrap}
 #jade .publicTiles{display:flex;align-items:center;gap:.36cqw;padding:.3cqw;flex-wrap:wrap}
-#jade .publicTiles svg{width:10.21%;aspect-ratio:80/111;display:block;border-radius:.48cqw;background:#fff5d8}
+#jade .publicTiles svg{width:10.21%;aspect-ratio:80/111;display:block;border-radius:.48cqw}
 #jade .publicTiles .newest{outline:.27cqw solid #ffbe44}
 #jade .riverBox .navrow{margin-top:.66cqw}
 #jade .riverBox .navrow button{min-width:16cqw}
@@ -491,6 +489,13 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .salon .bamboo .guest .good{color:var(--pop)}
 #jade .salon .guest strong.neg{color:#ffae99}
 #jade .menu #profileName{background:var(--well);border-color:var(--edge);color:var(--paper)}
+#jade .salon.summary button.venue{position:absolute;bottom:3.4%;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));display:flex;align-items:center;gap:.42em;padding:.4cqw 1.5cqw;border-radius:var(--curve);color:var(--paper);border-color:var(--edge);background:#03131fc9;font-size:clamp(12px,1.76cqw,27px);min-height:clamp(32px,4.8cqw,70px)}
+#jade .salon .venue .tiny{color:var(--tint);margin:0}
+#jade .bamboo .guest.empty{position:relative;color:var(--muted)}
+#jade .salon .bamboo .guest.empty .openSeat{position:static;min-height:0;background:none;border:0;box-shadow:none;color:var(--tint);font-size:clamp(11px,1.58cqw,25px);padding:0}
+#jade .guest .openSeat:after{content:"";position:absolute;inset:0}
+#jade .menu .invitation button.codeCopy{display:inline-flex;align-items:center;gap:.8cqw;background:none;box-shadow:none;padding:0;border:0;color:var(--tint);min-height:0}
+#jade .invitation button.codeCopy b{color:inherit}
 #jade .salon .guest .vacant{background:var(--well);border-color:var(--edge);color:var(--muted)}
 #jade .salon .guestList .guest{border-color:#fff8d624}
 #jade .menu .line{border-color:#fff6ce24}
@@ -528,6 +533,8 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .controls button:hover,#jade .looks button[aria-pressed=false]:hover{color:var(--tint)}
 #jade .readRiver:active{background:#fff6ad1c}
 #jade .riverCard{pointer-events:all;cursor:zoom-in;touch-action:manipulation}
+#jade .discardTile .echo{opacity:0}
+#jade .discardTile.match .echo{opacity:1}
 #jade .menu.riverBox .publicRow{position:relative}
 #jade .menu.riverBox .zoomSeat{position:static;flex:none;min-height:0;line-height:1.15;border:0;background:transparent;color:var(--tint);box-shadow:none;padding:0 .7cqw;font-size:clamp(11px,1.59cqw,24px)}
 #jade .menu.riverBox .zoomSeat:after{content:"";cursor:zoom-in;position:absolute;inset:0}

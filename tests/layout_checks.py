@@ -25,6 +25,7 @@ def overlaps(p):
       collisions('.foyer','.brand :is(h1,input,button),.soundspot',1)
       collisions('.salon .soundspot','.brand h1,.brand input,.brand button,.bamboo',1)
       collisions('.sceneSwitch','[data-seat],.move,.stat,.tips',2)
+      collisions('.venue','.bamboo,.soundspot',1)
       collisions('.farHand','[data-seat],.riverCard',2)
       collisions('.handKey','.handKey')
       collisions('.exposed','.handKey',2)
