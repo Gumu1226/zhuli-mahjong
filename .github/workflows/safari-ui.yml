@@ -55,10 +55,10 @@ jobs:
         if: always() && !cancelled()
         run: python tests/browser.py
       - name: Check public release feed without installing anything
-        if: always() && !cancelled() && matrix.browser == 'chromium' && github.event_name == 'workflow_dispatch'
+        if: always() && !cancelled() && matrix.browser == 'chromium' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Verify published package'))
         run: |
           python3 -I -B - <<'PY'
-          import runpy, subprocess, tempfile
+          import os, runpy, subprocess, tempfile
           from pathlib import Path
           mod=runpy.run_path('deploy/auto.py')
           with tempfile.TemporaryDirectory() as root:
@@ -72,6 +72,9 @@ jobs:
           sha, number=mod['latest']()
           files=mod['sources'](sha)
           assert len(files)==7
+          if os.environ['GITHUB_EVENT_NAME']=='push':
+              assert all(Path(name).read_bytes()==body for name,body in files.items()), 'Runtime differs from the approved release'
+              print('PASS all seven runtime files match the tested package',flush=True)
           print('PASS public main, workflow and archive check',sha,number,flush=True)
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
