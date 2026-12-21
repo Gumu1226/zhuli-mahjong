@@ -88,3 +88,58 @@ test('切换时拦住已经开始发送的建房请求，离席后放行',async(
     assert.equal((await http()).state,'paused');
   });
 });
+
+async function withWatch(fn){
+ let time=100
+ const app=server(undefined,undefined,()=>time,false,undefined,750)
+ app.listen(0,'127.0.0.1');await once(app,'listening')
+ const url='http://127.0.0.1:'+app.address().port+'/api'
+ const call=async(data,options={})=>{
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),...options})
+  const body=await res.json()
+  return {body,seq:Number(res.headers.get('x-table-seq'))}
+ }
+ try {
+  const host=await call({op:'create',name:'东'})
+  const {code,token}=host.body
+  await fn({call,code,token,seq:host.seq,version:host.body.version,advance:n=>time+=n})
+ }finally{app.closeAllConnections();app.close()}
+}
+
+test('桌上变化唤醒等待者，按当前身份投影，未得授权不能订阅',async()=>{
+ await withWatch(async({call,code,token,seq})=>{
+  const bad=await call({op:'state',code,token:'0'.repeat(64),waitFor:seq})
+  assert.match(bad.body.error,/凭据/)
+  const watch=call({op:'state',code,token,waitFor:seq})
+  const visitor=await call({op:'join',code,name:'南'})
+  const next=await watch
+  assert.equal(next.seq,visitor.seq)
+  assert.equal(next.body.players.length,2);assert.equal(next.body.me,0)
+  assert.ok(!('token' in next.body))
+  assert.ok(!('wall' in next.body))
+  assert.ok(!JSON.stringify(next).includes(visitor.body.token))
+  const second=call({op:'state',code,token,waitFor:next.seq})
+  await call({op:'profile',code,token:visitor.body.token,name:'西',avatar:0,profileVersion:0})
+  assert.equal((await second).body.players[1].name,'西')
+ })
+})
+
+test('等待时退出、房间到期、请求被终止都不会把座位交给其他人',async()=>{
+ await withWatch(async({call,code,token,seq,advance})=>{
+  const newcomer=await call({op:'join',code,name:'临时'})
+  const guest={code,token:newcomer.body.token}
+  const waiting=call({op:'state',...guest,waitFor:newcomer.seq})
+  const out=await call({op:'leave',...guest,version:newcomer.body.version})
+  assert.ok(out.body.leftRoom)
+  const stale=await waiting
+  assert.match(stale.body.error,/凭据/)
+  const latest=await call({op:'state',code,token})
+  const controller=new AbortController()
+  const aborted=call({op:'state',code,token,waitFor:latest.seq},{signal:controller.signal})
+  controller.abort()
+  await assert.rejects(aborted)
+  const final=call({op:'state',code,token,waitFor:latest.seq})
+  advance(21600001)
+  assert.match((await final).body.error,/过期/)
+ })
+})

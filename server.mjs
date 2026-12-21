@@ -72,7 +72,30 @@ export function publication(directory, marker) {
     }
   };
 }
-export function server(deal, direction, clock = Date.now, site = false, release) {
+// A long poll waits only for a public table change. Build a fresh, seat-specific
+// view after waking. Never keep a response body or a seat token in the wait list.
+function changed(g) {
+  g.sequence = (g.sequence ?? 0) + 1;
+  for(const done of g.listeners ?? []) done();
+}
+function waitForTable(g, p, res, delay) {
+  const pending = g.listeners ??= new Set();
+  if ((p.watching || 0) >= 3 || res.destroyed) return Promise.resolve();
+  p.watching=(p.watching || 0)+1;
+  return new Promise(resolve=>{
+    const done=()=>{
+      if (!pending.delete(done)) return;
+      clearTimeout(timer);
+      res.off("close",done);
+      p.watching--;
+      resolve();
+    };
+    const timer=setTimeout(done,delay);
+    pending.add(done);
+    res.once("close",done);
+  });
+}
+export function server(deal, direction, clock = Date.now, site = false, release, waitMs=3400) {
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
@@ -226,7 +249,7 @@ export function server(deal, direction, clock = Date.now, site = false, release)
         check(g.phase==="wait" && version===g.version,"开局后保留座位");
         g.players.splice(p.i,1);g.players.forEach((q,i)=>q.i=i);
         if(!g.players.length)rooms.delete(code);
-        g.version++;g.active=clock();
+        g.version++;g.active=clock();changed(g);
         res.end(JSON.stringify({leftRoom:true}));return;
       } else if (op === "act") {
         check(version === g.version, "牌局已更新，请重新操作");
@@ -234,9 +257,19 @@ export function server(deal, direction, clock = Date.now, site = false, release)
         act(g, p, action, deal, direction);
         if (phase !== g.phase || phase === "play") g.version++;
       } else check(fresh || op === "state", "未知请求");
-      g.active = p.seen = clock();
+      const now=clock();
+      const back=now-p.seen >= 10000;
+      g.active = p.seen = now;
+      if (op !== "state" || back) changed(g);
+      if (op === "state" && Number.isSafeInteger(body.waitFor) && body.waitFor === g.sequence) {
+        await waitForTable(g,p,res,waitMs);
+        if (res.destroyed) return;
+        check(rooms.get(code)===g && !expired(g), "房间不存在或已过期");
+        check(g.players[p.i] === p && p.token === token, "座位凭据无效");
+      }
+      res.setHeader("X-Table-Seq",String(g.sequence || 0));
       res.end(
-        JSON.stringify({ ...project(g, p, g.active), token: fresh ? token : undefined }),
+        JSON.stringify({ ...project(g, p, clock()), token: fresh ? token : undefined }),
       );
     } catch (e) {
       res.statusCode = 400;

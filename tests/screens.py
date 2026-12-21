@@ -6,6 +6,19 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 def capture(p, name):
+    page_w=p.viewport_size['width']
+    page_h=p.viewport_size['height']
+    p.wait_for_function("""([w,h])=>{
+        const floor=document.querySelector('.floor'),box=floor.getBoundingClientRect()
+        const art=document.querySelector('.art'),desk=document.querySelector('#desk').getBoundingClientRect()
+        return Math.abs(box.width-w)<1 && Math.abs(box.height-h)<1 &&
+          (!document.querySelector('.handKey') || Math.abs(art.viewBox.baseVal.height*desk.width/1600-desk.height)<1)
+    }""",arg=[page_w,page_h],timeout=4200)
+    p.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
+    print("MEASURE",name,p.evaluate("""()=> {
+      const box=s=>document.querySelector(s)?.getBoundingClientRect(),round=b=>b&&[b.x,b.y,b.width,b.height].map(n=>Math.round(n))
+      return Object.fromEntries(['.floor','#desk','.turnIndicator','.riverCard','.handKey','[data-hand]','.move','.stat','.at2','.rack','.brand','#create','.bamboo'].map(s=>[s,round(box(s))]))
+    }"""),flush=True)
     out=Path('screens')/(name+'.jpg')
     data=p.screenshot(path=str(out),type="jpeg",quality=88,animations="disabled")
     if os.getenv('BROWSER')=='webkit':

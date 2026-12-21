@@ -916,7 +916,20 @@ function forget(){
  history.replaceState(null,'','/')
  code='';awaiting=false;connection(false);home()
 }
-async function api(op,action) {
+let notice, watcher=null, retryTimer, faults=0
+function stopWatch(){
+ clearTimeout(retryTimer)
+ if(watcher){const w=watcher;watcher=null;w.abort?.()}
+}
+function watchAgain(){
+ clearTimeout(retryTimer)
+ if((!state&&!awaiting)||document.hidden||busy||watcher)return
+ const pause=broken?Math.min(5000,650*2**Math.min(3,faults)):notice?45:850
+ retryTimer=setTimeout(()=>api('state',undefined,true),pause)
+}
+async function api(op,action,watch=false) {
+ if(watch&&(busy||watcher||document.hidden))return
+ if(!watch)stopWatch()
  if(busy){
   if(state&&['act','vote','leave','profile'].includes(op)&&busy==='state'&&!queued){
     queued={op,action,version:state.version,code:state.code}
@@ -933,17 +946,23 @@ async function api(op,action) {
   try{localStorage.setItem('bamboo-nick',stored('bamboo-nick')||'')}catch{return toast('浏览器不能保存座位，请允许本站存储')}
  }
  if(edit)profileBusy(true)
- busy=op
+ const controller=globalThis.AbortController?new AbortController():{}
+ if(watch)watcher=controller
+ else busy=op
+ const timer=controller.abort?setTimeout(()=>controller.abort(),watch?8200:6500):null
+ if(op!=='state')root.toggleAttribute('data-sending',true)
  let done=false
  try{
   const r=await fetch('/api',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({op,code:op==='create'?undefined:code,name,avatar,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
+   body:JSON.stringify({op,waitFor:watch&&state&&!broken?notice:undefined,code:op==='create'?undefined:code,name,avatar,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
     action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version}),
-   signal:globalThis.AbortSignal?.timeout?.(6500)
+   signal:controller.signal||globalThis.AbortSignal?.timeout?.(6500)
   })
   const data=await r.json()
-  connection(false);awaiting=false
+  if(watch&&watcher!==controller)return
+  notice=Number(r.headers?.get?.('X-Table-Seq'))||undefined
+  connection(false);awaiting=false;faults=0
   if(data.error){
    if(op==='state'&&/过期|不存在|凭据无效/.test(data.error))forget()
    if(edit)profileError(data.error)
@@ -973,16 +992,26 @@ async function api(op,action) {
   }
   done=true
  }catch(e){
+  if(watch&&watcher!==controller)return
+  faults++
   if(state||op==='state'){
    awaiting=true;connection(true)
    if(edit)profileError('网络中断，重连后请检查资料')
   }else toast('未能连接牌桌，请检查网络后重试')
  }finally{
+  clearTimeout(timer)
+  if(watch){
+   if(watcher===controller){watcher=null;watchAgain()}
+   return
+  }
   busy=false
+  root.toggleAttribute('data-sending',false)
   const n=queued;queued=null
   if(edit)profileBusy(false)
   if(done&&n&&state&&n.code===state.code&&(n.op==='profile'||n.version===state.version))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
+  else if(n&&state&&done)toast('牌局已更新，请重新选择')
+  watchAgain()
  }
 }
 try{
@@ -995,9 +1024,12 @@ home()
 watchTable()
 if(code&&token())api('state')
 window.onhashchange=()=>location.reload()
-const sync=()=>{if((state||awaiting)&&!document.hidden)api('state')}
-setInterval(sync,850)
+const sync=()=>{
+ if(document.hidden){stopWatch();return}
+ if(state||awaiting)api('state')
+}
+window.addEventListener?.('pagehide',stopWatch)
 document.addEventListener('visibilitychange',sync)
 window.addEventListener?.('pageshow',sync)
 window.addEventListener?.('online',sync)
-window.addEventListener?.('offline',()=>{if(state)connection(true)})
+window.addEventListener?.('offline',()=>{if(state){stopWatch();connection(true);watchAgain()}})
