@@ -99,7 +99,10 @@ class Suite(unittest.TestCase):
    return payload.getvalue()
   def trusted(p):
    if p not in self.dirs:raise RuntimeError('untrusted '+str(p))
-  q=patch.dict(m,run=run,put=put,download=get,trusted_dir=trusted,local=local,get_runtime=lambda:{'bin/node':b'test','LICENSE':b'LICENSE'},ready=lambda:self.active,ipv4=lambda host:{'192.0.2.1'} if self.dns else set())
+  # install.py is permanently pinned to the first release. Feed the original
+  # verifier matching fixtures even after later updates change the game.
+  fixture_hashes={k:m['sha'](v.encode()) for k,v in files.items()}
+  q=patch.dict(m,FILES=fixture_hashes,run=run,put=put,download=get,trusted_dir=trusted,local=local,get_runtime=lambda:{'bin/node':b'test','LICENSE':b'LICENSE'},ready=lambda:self.active,ipv4=lambda host:{'192.0.2.1'} if self.dns else set())
   q.start();self.addCleanup(q.stop)
  def checkNone(self):
   self.assertNotIn(self.site,self.store)

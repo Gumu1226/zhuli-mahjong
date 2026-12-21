@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os";
 import { createServer } from "node:http";
 import { randomBytes, randomInt } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { act, project, vote } from "./game.mjs";
 const files = new Map(
@@ -59,7 +59,20 @@ function applyProfile(g,p,name,avatar){
  }
  p.name=name;p.avatar=avatar
 }
-export function server(deal, direction, clock = Date.now, site = false) {
+// Only the systemd drop-in sets this path. The updater owns the marker.
+export function publication(directory, marker) {
+  if (!marker) return undefined;
+  const sha = directory.split("/").at(-1);
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("无效发布目录");
+  return {
+    sha,
+    paused() {
+      try { return !!statSync(marker, {throwIfNoEntry:false}); }
+      catch { return true; }
+    }
+  };
+}
+export function server(deal, direction, clock = Date.now, site = false, release) {
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
@@ -76,7 +89,17 @@ export function server(deal, direction, clock = Date.now, site = false) {
       if(req.headers.host!=="mahjong.acgncards.com" || req.socket.remoteAddress!=="127.0.0.1"){
         res.writeHead(421);return res.end();
       }
+      if (release && req.method === "GET" && req.url === "/version") {
+        res.setHeader("Content-Type","text/plain; charset=utf-8");
+        return res.end(release.sha);
+      }
       if(req.url==="/healthz"&&req.method==="GET"){
+        // Nginx always sets both headers. Only direct loopback probes see this.
+        if (release && !("x-real-ip" in req.headers) && !("x-forwarded-proto" in req.headers)) {
+          const busy = [...rooms.values()].some(g => !expired(g));
+          res.setHeader("X-Zhuli-State", busy ? "busy" : release.paused() ? "paused" : "open");
+          res.setHeader("X-Zhuli-Revision", release.sha);
+        }
         res.setHeader("Content-Type","text/plain");return res.end("zhuli-mahjong ready");
       }
       if(req.url==="/phone"||req.url.startsWith("/phone.")){
@@ -138,6 +161,8 @@ export function server(deal, direction, clock = Date.now, site = false) {
           "昵称限 1–10 个文字、数字、下划线或短横线",
         );
         if (op === "create") {
+          // Synchronous check after the request body is complete. No await until rooms.set.
+          check(!site || !release?.paused(), "牌桌正在更新，请稍后再建房");
           if(site){
             const id="create:"+ip, n=limits.get(id)||0;
             check(n<8,"建房频繁，请稍后再试");limits.set(id,n+1);
@@ -243,7 +268,8 @@ export function start(args=process.argv.slice(2)){
  const port=Number(process.env.PORT||(site?18795:8787));
  if(!Number.isInteger(port)||port<1||port>65535)throw Error("请检查端口设置");
  const local=host==="127.0.0.1";
- const app=server(undefined,undefined,Date.now,site);
+ const release = site ? publication(process.cwd(),process.env.ZHULI_PUBLICATION_MARKER) : undefined;
+ const app=server(undefined,undefined,Date.now,site,release);
  app.headersTimeout=10000;app.requestTimeout=15000;
  app.on("error",e=>{
    console.error(e.code==="EADDRINUSE"?"端口已占用，请关闭上一次启动的牌桌再重试。":e.message);
