@@ -1,5 +1,4 @@
 """Visual checks on a private loopback game with deterministic demo hands. No production data."""
-import base64
 import os
 import subprocess
 from pathlib import Path
@@ -64,14 +63,7 @@ def capture(p, name):
         print("OCCLUSION",name,qa,flush=True)
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
-    data=p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
-    if os.getenv('BROWSER')=='webkit' and name in ['lobby','invited','compactwait','compactend','compactchoose','readySwap','notch','table852x371','table1180x820','river','dense','wait']:
-        # Small previews in collapsed CI groups for source reviews without ZIP extraction.
-        print("::group::Screenshot "+name,flush=True)
-        txt=base64.b64encode(data).decode()
-        for i in range(0,len(txt),6500):
-            print("PREVIEW/"+name+"/"+str(i)+"/"+txt[i:i+6500],flush=True)
-        print("::endgroup::",flush=True)
+    p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
 
 def inspect(page, url):
     page.goto(url)
@@ -113,8 +105,7 @@ def inspect(page, url):
         bar=page.locator('.scenes')
         bar.evaluate('(e)=>e.hidden=true')
         page.wait_for_function('()=>document.fonts.status==="loaded"')
-        if scene in ['play','ask','swap','end','wait','choose','watch','kong']:
-            capture(page,scene)
+        capture(page,scene)
         if scene=='play':
             for w,h in [(852,371),(1180,820),(667,268),(852,274)]:
                 page.set_viewport_size(dict(width=w,height=h))
