@@ -1,4 +1,5 @@
-"""Run from project root. Requires Playwright and Chromium."""
+"""Run from the project root with Playwright and WebKit or Chromium."""
+from pathlib import Path
 import subprocess, os
 from playwright.sync_api import sync_playwright, expect
 
@@ -33,6 +34,19 @@ def drag_tile(p,key,dx,dy):
     p.mouse.down()
     p.mouse.move(x+dx,y+dy,steps=7)
     p.mouse.up()
+
+def local_frame(p,name):
+    """Only synthetic test seats are used here, on a temporary loopback server."""
+    assert p.url.startswith('http://127.0.0.1:')
+    dst=Path("screens/controlled")
+    dst.mkdir(parents=True,exist_ok=True)
+    pic=p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
+    if name in ('response','watch','result') and os.getenv('BROWSER')=='chromium':
+        import base64
+        data=base64.b64encode(pic).decode()
+        print('ROOM',name,len(pic),flush=True)
+        for j in range(0,len(data),6500):
+            print('PREVIEW/'+name+'/'+str(j)+'/'+data[j:j+6500],flush=True)
 
 def game(browser,fixture):
     errors=[]
@@ -81,7 +95,7 @@ def game(browser,fixture):
                 solo.set_viewport_size({'width':390,'height':844})
                 expect(solo.locator('.rotate')).to_be_visible()
                 solo.context.close()
-            skins=['jade','moon','silk','jade']
+            skins=['jade','moon','silk','moon']
             for i,p in enumerate(pages):
                 p.on('pageerror',lambda e: errors.append(str(e)))
                 invitation=a.url.replace('/#','/?from=groupmessage#') if i==1 else a.url
@@ -201,6 +215,8 @@ def game(browser,fixture):
                 expect(a.locator('.handKey')).to_have_count(13)
                 assert len(state(a)['players'][0]['river'])==1
                 assert a.locator('#jade').evaluate("el=>el.style.getPropertyValue('--throw-x').endsWith('px')")
+                assert b.locator('#jade').evaluate("el=>el.style.getPropertyValue('--from-x').endsWith('px')")
+                local_frame(b,'response')
                 print('PASS one swipe, one discard and one response prompt')
                 assert len(change_count)==1,change_count
                 b.locator('.readRiver').tap()
@@ -214,6 +230,7 @@ def game(browser,fixture):
                 click(b,'胡')
                 expect(b.locator('h2')).to_contain_text('观战')
                 assert state(b)['actions']==[]
+                local_frame(b,'watch')
                 assert 'error' in state(b,op='act',action='自摸',version=state(b)['version'])
                 click(c,'自摸')
                 expect(b.locator('.seat').nth(2)).to_contain_text('自摸')
@@ -221,6 +238,7 @@ def game(browser,fixture):
                 for p in pages:
                     expect(p.locator('h2')).to_contain_text('本局结算')
                     assert [q['points'] for q in state(p)['players']]==[-11,1,10,0]
+                local_frame(d,'result')
                 for p in pages:
                     click(p,'得分明细')
                     expect(p.locator('.bill')).to_have_count(3)

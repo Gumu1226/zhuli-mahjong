@@ -1452,7 +1452,7 @@ function inviteView(){
  const url=link()
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
  const hint=local?'当前仅限本机。用局域网入口才能让手机加入。':location.protocol==='https:'?'扫码或打开邀请链接即可入座':'同一 Wi-Fi 下扫码或打开邀请链接'
- return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div>'+btn('copyCode','<b>'+state.code+'</b>'+symbol('M8 8h12v13H8ZM4 16H3V3h12v1'),'codeCopy')+'<small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
+ return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div>'+'<button data-ui="copyCode" class="codeCopy" aria-label="复制房间码 '+state.code+'" title="复制房间码"><b>'+state.code+'</b>'+symbol('M8 8h12v13H8ZM4 16H3V3h12v1')+'</button>'+'<small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
 }
 function change(id){
  if(id==='home'){location.href='/';return}

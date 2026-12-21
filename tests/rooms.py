@@ -107,8 +107,15 @@ def check_room(p,origin,skin):
     expect(p.locator('[data-ui=invite]')).to_be_visible()
     expect(p.locator('.guest .vacant')).to_have_count(3)
     snap(p,skin+'-friends')
-    p.locator('.guest .openSeat').first.tap()
+    p.locator('.guest.empty').first.tap(position={'x':15,'y':16})
     expect(p.locator('[data-ui=copyCode]')).to_contain_text(p.url.split('#')[1])
+    # Capture clipboard writes inside the isolated test page only.
+    p.evaluate("""() => Object.defineProperty(navigator,'clipboard',{configurable:true,
+        value:{writeText:async t=>{window.copiedText=t}}})""")
+    p.locator('.inviteBox [data-ui=copyCode]').tap()
+    assert p.evaluate('window.copiedText')==p.url.split('#')[1]
+    p.locator('.inviteBox [data-ui=copy]').tap()
+    assert p.evaluate('window.copiedText')==p.url
     p.locator('.inviteBox [data-ui=close]').tap()
     p.locator('.venue').tap()
     expect(p.locator('#jade')).not_to_have_attribute('data-skin',skin)
@@ -271,6 +278,11 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),st
                     print('PAGE',p.locator('body').inner_text()[:320],flush=True)
                     raise
                 finally:p.context.close()
+            retina=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,device_scale_factor=3,reduced_motion='reduce')
+            retina.goto(origin+'/practice?table=moon&scene=play')
+            expect(retina.locator('.handKey')).to_have_count(14)
+            snap(retina,'moon-retina')
+            retina.context.close()
             for view in ('home','table'):
                 compare(browser,view)
             browser.close()
