@@ -69,6 +69,7 @@ const themes={
 const defaultSkin='jade'
 let skin=defaultSkin
 const tint=()=>themes[skin]
+const sidePanel=()=>tableH>=570
 const showRail=()=>skin!=='moon'&&tableH>=570&&Math.max(padL,padR)<158
 const orientRiver=d=>skin==='moon'?0:([0,-90,skin==='silk'?180:0,90][d])
 // The unmarked top is ivory. The contrasting foot shows the glaze on the
@@ -134,18 +135,25 @@ function arena(){
  const hubH=clamp(span*(skin==='moon'?.34:.36),85,185)
  const hubW=clamp(2*hubH+42,242,336)
  const railPad=Math.max(padL,padR)
- const rackX=showRail()?Math.min(370,298+railPad*.62):Math.max(225,railPad+212)
+ const rackX=showRail()?Math.min(352,303+railPad*.4):railPad+(sidePanel()?158:222)
  return {top,bottom,mid,span,hubH,hubW,rackX}
 }
 const centerY=()=>arena().mid
-const seatX=d=>[Math.max(80,padL+51),1600-Math.max(72,padR+51),1105,Math.max(72,padL+51)][d]
+function seatX(d){
+ if(d===0)return Math.max(80,padL+51)
+ if(d===2)return 1105
+ const inset=d===3?padL:padR
+ const near=sidePanel()?Math.max(84,inset+74):Math.max(72,inset+51)
+ return d===1?1600-near:near
+}
 const seatRadius=()=>clamp(Math.floor((tableH-240)/5.4),32,45)
 function seatY(d){
  const {mid,bottom}=arena(),r=seatRadius()
  if(d===0)return compact()?bottom-r-4:tableH-245
  if(d===2)return compact()?r+5:55
+ if(sidePanel())return clamp(mid-60,159,bottom-213)
  if(tableH<470)return d===1?(bottom+8)/2:Math.min(mid-10,bottom-3*r-14)
- return compact()?Math.min(mid-23,bottom-152):mid-32
+ return Math.min(mid-23,bottom-152)
 }
 
 function boardHeight(width,height){
@@ -223,48 +231,61 @@ function felt(){
 function seat(p,side,i,active){
  const x=seatX(side),y=seatY(side),r=seatRadius(),c=tint()
  const status=p.won?'已胡':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
- const nm=[...p.name],flip=side===1,s=flip?-1:1,cap=skin==='moon'?r:skin==='silk'?5:14
+ const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
  const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
- const width=r+117
+ const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
+ const width=tower?123:r+117,cap=skin==='moon'?(tower?24:r):skin==='silk'?7:14
  const live=p.won||active
- const bar=rect(flip?-width:0,3-r*.83,width,r*1.66,cap,'#020912','opacity=".32"')+
-   rect(flip?-width:0,-r*.83,width,r*1.66,cap,c.dim,edge(live?c.trim:'#ffffff45',live?2:1)+' fill-opacity=".86"')
- const badge=txt(s*(r+59),-r*.16,safe(name),nm.length>4?19:22,'#fffdf7','sans-serif',700)+
-  txt(s*(r+30),r*.53,status,Math.min(22,r*.57),p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
-  txt(s*(r+85),r*.53,(p.points>0?'+':'')+p.points,Math.min(22,r*.58),p.points<0?'#ffb996':c.trim,'sans-serif',700)
+ const height=tower?108+(count?29:0):r*1.66
+ const lx=tower?-width*.5:flip?-width:0,ly=tower?-1:-r*.83
+ const bar=rect(lx,ly+4,width,height,cap,'#020912','opacity=".33"')+
+   rect(lx,ly,width,height,cap,c.dim,edge(live?c.trim:'#ffffff45',live?2:1)+' fill-opacity=".87"')
+ const cx=tower?0:s*(r+57),cy=tower?69:-r*.16
+ const size=Math.min(22,r*.57)
+ const statusY=tower?97:r*.53
+ const badge=txt(cx,cy,safe(name),nm.length>4?19:22,'#fffdf7','sans-serif',700)+
+   txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
+   txt(cx+30,statusY,(p.points>0?'+':'')+p.points,Math.abs(p.points)>=10?size*.86:size,p.points<0?'#ffb996':c.trim,'sans-serif',700)
  const badgeRing=disk(0,0,r+1,'url(#gilt)')+(active?disk(0,0,r+3,'none',edge(c.trim,3)):'')
- return group('translate('+x+' '+y+')',bar+badge+badgeRing,'data-seat="'+side+'"')
+ const footer=tower&&count?group('translate(0 118)',
+   path('M-44 -12H44','none',edge('#ffffff42',1))+
+   rect(-34,-8,11,17,2,c.trim)+rect(-21,-8,11,17,2,c.trim)+txt(19,8,p.n+'张',20,c.light,'sans-serif',600),'class="countRow"'):''
+ return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"')
 }
 // Project standing tiles on an oblique table. Two endpoints on the long
 // edge define each tile, with the enamel facing inward and the ivory cap
 // toward the camera. All adjacent tiles share a floor, never a vertical step.
 function railTile(a,b){
- const [x,y,h,w]=a,[u,v,k,z]=b
- const A=[x,y-h],B=[u,v-k],C=[u+z,v-k+1],D=[x+w,y-h+1]
- const shape=(pts,fill,stroke)=>path('M'+pts.map(p=>p.join(' ')).join('L')+'Z',fill,edge(stroke,1.25))
- const shade=shape([[x+3,y+2],[u+3,v+2],[u+z+6,v+5],[x+w+6,y+5]],'#04111c73','#07152844')
- const cap=shape([A,B,C,D],'url(#ivoryTop)','#867c63')
- const stripe=shape([[D[0]-w*.21,D[1]],[C[0]-z*.21,C[1]],C,D],'url(#glaze)','#fffcee44')
- const face=shape([D,C,[u+z,v+1],[x+w,y+1]],'url(#glaze)','#142e35')
- const front=shape([B,C,[u+z,v+1],[u,v]],'url(#edgeIvory)','#907b5d')+
-  shape([[C[0]-z*.21,C[1]],C,[u+z,v+1],[u+z*.79,v+1]],'url(#toe)','#6c644744')
- const light=path('M'+(x+2)+' '+(y-h+1)+'L'+(x+w)+' '+(y-h+1)+'L'+(u+z)+' '+(v-k+1)+'V'+v,'none',edge('#fffbecc7',1.25))
- return group('',shade+cap+stripe+face+front+light,'class="standing"')
+ const [x,y,h,w,slant]=a,[u,v,k,z,next]=b
+ const A=[x-slant,y-h],B=[u-next,v-k],C=[u+z-next,v-k],D=[x+w-slant,y-h]
+ const E=[x+w,y],F=[u+z,v]
+ const poly=(pts,fill,stroke)=>path('M'+pts.map(p=>p.join(' ')).join('L')+'Z',fill,edge(stroke,1.35))
+ const shade=poly([[x-2,y+2],[u-2,v+2],[u+z+5,v+6],[x+w+5,y+5]],'#0411186b','#07152844')
+ const face=poly([D,C,F,E],'url(#glaze)','#132b2e')
+ const cap=poly([A,B,C,D],'url(#ivoryTop)','#837352')
+ const stripe=poly([[D[0]-w*.4,D[1]],[C[0]-z*.4,C[1]],C,D],'url(#glaze)','#eefad644')
+ const front=poly([B,C,F,[u,v]],'url(#edgeIvory)','#6c5536')+
+  poly([[C[0]-z*.4,C[1]],C,F,[u+z*.6,v]],'url(#toe)','#16202e33')
+ const mix=(xx,yy)=>[0,1].map(j=>+((1-xx)*((1-yy)*D[j]+yy*E[j])+xx*((1-yy)*C[j]+yy*F[j])).toFixed(2))
+ const fillet=poly([mix(.1,.12),mix(.9,.12),mix(.9,.87),mix(.1,.87)],'none','#ffffd669')
+ const light=path('M'+A.join(' ')+'L'+D.join(' ')+'L'+C.join(' ')+'L'+F.join(' '),'none',edge('#fffbeccf',1.3))
+ return group('',shade+face+fillet+front+cap+stripe+light,'class="standing"')
 }
 function sideRail(d,n,sets){
- const {rackX,bottom,top}=arena()
- const inset=sets?102:0
- const span=Math.max(110,Math.min(bottom-top-125-inset,466))
- const length=Math.min(1,n/13.25)
- const mid=(bottom+top-69+inset)/2
- const rise=clamp(span*.108,25,44)
- const left=Math.max(160,padL+120,padR+120)
- const far=rackX+3
+ const {rackX,bottom,mid}=arena()
+ const atRest=Math.min(500,bottom-219)
+ const height=clamp(atRest*.132,30,55)
+ const high=Math.max(119,mid-atRest*.54)+Math.min(86,sets*52)
+ const near=Math.min(bottom-100,high+atRest)
+ const width=Math.max(0,near-high-height)
+ const length=Math.min(1,n/13.2)
+ const outer=Math.max(padL,padR)+148
  const edgeAt=i=>{
   const t=(i/n-.5)*length+.5
-  const f=t-.155*t*(1-t)
-  const sz=.82+.36*t
-  return [far-(far-left)*f,mid+rise*.47+span*(f-.5),rise*sz,rise*.7*sz].map(v=>+v.toFixed(2))
+  const f=t-.18*t*(1-t)
+  const sz=.84+.32*t
+  const rise=height*sz
+  return [rackX-(rackX-outer)*f,high+width*f+rise,rise,rise*.39,rise*.29].map(v=>+v.toFixed(2))
  }
  return group(d===1?'translate(1600 0) scale(-1 1)':'',
   range(n,i=>railTile(edgeAt(i),edgeAt(i+1))),'class="rack side'+d+'"')
@@ -311,9 +332,10 @@ function racks(p,d,g){
  if(!sets)return result
  // Represent a public set with its tile and action at phone scale. The
  // river reader lists every meld. A concealed kong never has a face.
- const far=showRail()?rackX+29:rackX+15
- const size=Math.min(45,(far-Math.max(padL,padR)-19)/(sets*1.13))
- const cy=compact()?111:133
+ const far=showRail()?rackX+28:sidePanel()?Math.max(padL,padR)+315:rackX+15
+ const limit=sidePanel()?Math.max(padL,padR)+154:Math.max(padL,padR)+19
+ const size=Math.min(46,(far-limit)/(sets*1.13))
+ const cy=sidePanel()?143:compact()?111:133
  result+=p.meld.map((m,j)=>{
   const dist=far-size*(j*1.13+.55),x=d===1?1600-dist:dist
   const hide=m.kind==='暗杠'
@@ -333,31 +355,52 @@ function mostRecent(g){
 function compass(g,d,left,ask=false){
  const {mid,hubH:h,hubW:w}=arena(),last=mostRecent(g),c=tint(),half=w/2
  const moon=skin==='moon',silk=skin==='silk'
- const a=h/2,cut=clamp(h*.15,12,26),line=clamp(h*.2,19,29)
+ const a=h/2,cut=clamp(h*.15,12,26)
  const outline='M'+(-half+cut)+' '+(-a)+'H'+(half-cut)+'l'+cut+' '+cut+'V'+(a-cut)+'l-'+cut+' '+cut+'H'+(cut-half)+'l-'+cut+' -'+cut+'V'+(cut-a)+'Z'
  const plate=(fill,stroke,width)=>silk?path(outline,fill,edge(stroke,width)):rect(-half,-a,w,h,moon?a:20,fill,edge(stroke,width))
  const turn=ask?'等待回应':d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=d===0&&!ask
- const radius=clamp(h*.38,30,63)
- const tx=last?radius*.84:0
+ const radius=clamp(h*.405,32,71)
+ const tx=last?(moon?h*.46:radius*.92):0
  const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
- let body=group('translate(1 5)',plate('#000e17','#000e17',4),'opacity=".46"')+
-   plate('url(#metal)','url(#gilt)',moon?2:3)+
-   group('scale(.959 .91)',plate('none',c.light,1.3),'opacity=".34"')
- const slot=-half+radius+14
+ const title=last?source+' '+label(last.t):'血战到底'
+ const slot=-half+(moon?a:radius+17)
+ let body=group('translate(1 6)',plate('#000e17','#000e17',4),'opacity=".46"')+
+   plate('url(#metal)','url(#gilt)',moon?1.65:3.2)
+ // The bead track is also useful without sound when the wall is low.
+ const rail=last?half*.65:half*1.1
+ const tipsColor=left<9?'#ff966e':c.light
+ if(moon){
+  const x=-half+a
+  body+=group('scale(.966 .932)',plate('none','#bcdcff',1),'opacity=".23"')
+  if(last)body+=group('translate('+x+' 0)',
+   disk(0,0,a*.972,'#051637',edge('#68aee9',2))+
+   disk(0,0,a*.865,'url(#metal)',edge('#d8fdff66',1.6))+
+   path('M0 '+(-a*.94)+'a'+a*.94+' '+a*.94+' 0 0 0 0 '+a*1.88,'none',edge(c.trim,4))+
+   disk(0,-a*.94,4,'#e8ffff'))
+ }else{
+  body+=group('scale(.961 .907)',plate('none',c.light,1.35),'opacity=".52"')
+  body+=range(4,i=>{
+   const dx=(i&1?1:-1)*(half-(silk?cut:17)),dy=(i<2?1:-1)*(a-(silk?15:16))
+   return group('translate('+dx+' '+dy+')',silk?path('M0 -6L4 0L0 6L-4 0Z',c.trim):disk(0,0,3.5,'url(#gilt)'))
+  })
+ }
  if(last){
   body+=group('translate('+slot+' 0)',faceAt(last.t,0,0,radius*1.45,radius*2.01),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
  }
- const title=last?source+' '+label(last.t):'血战到底'
- body+=txt(tx,-h*.19,title,line+1,'#fffefa','sans-serif',650)+
-  txt(tx,h*.082,'余 '+left+' 张',line,c.light,'sans-serif',500)+
-  txt(tx,h*.345,turn,line,bright?z:'#e5faff','sans-serif',700)
+ const word=clamp(h*.189,17,31)
+ const titleSize=moon&&last?Math.min(word,half*.177):word
+ body+=txt(tx,-h*.203,title,titleSize,'#fffefa','sans-serif',700)+
+   txt(tx,h*.048,turn,word,bright?z:'#e5faff','sans-serif',650)+
+   txt(tx,h*.275,'余 '+left+' 张',word*.91,tipsColor,'sans-serif',500)+
+   rect(tx-rail*.5,h*.346,rail,4,2,'#00000070')+
+   rect(tx-rail*.5,h*.346,rail*clamp(left/55,0,1),4,2,tipsColor)
  if(g.phase==='play'||g.phase==='ask'){
-  body+=group('translate('+(half-(moon?24:22))+' 0)',disk(-1,-1,7,'none',edge(c.light,2.5))+path('M4 4L10 10M-4 -1H2M-1 -4V2','none',edge(c.light,2)))
+  body+=group('translate('+(half-20)+' 0)',disk(-1,-1,7,'none',edge(c.light,2.25))+path('M4 4L10 10M-4 -1H2M-1 -4V2','none',edge(c.light,2.25)))
  }
  if(d>=0)body+=group('rotate('+[0,-90,180,90][d]+') translate(0 '+(d%2?half:a)+')',
-  path('M-31 -3L0 9L31 -3Z',z,edge('#fffee0',1.8)))
+   path('M-24 -4L0 9L24 -4Z',z,edge('#fffee0',1.8)))
  return group('translate(800 '+mid+')',body,'class="turnIndicator"')
 }
 
@@ -372,15 +415,19 @@ function riverGrid(d,n){
  const y2=side?bottom-(compact()?92:109):d===2?mid-hubH/2-15:bottom-4
  const h=Math.max(30,y2-y1)
  const center=side?(d===1?1600-(inside+outer)/2:(inside+outer)/2):800
- let cols=1,u=0
+ // Allocate a complete row from the first discard. A second tile must not
+ // move the first one. Phone sides read horizontally in the moon room.
+ const preferred=side?(w>325?5:4):7
  const max=side?8:14
- for(let i=side?2:7;i<=max;i++){
-  const unit=Math.min(side?64:68,w/i,h/(Math.ceil(n/i)*1.22))
-  if(unit>u+.01){u=unit;cols=i}
+ let cols=preferred,u=0
+ for(let i=preferred;i<=max;i++){
+  const unit=Math.min(68,w/i,h/(Math.ceil(n/i)*1.22))
+  if(unit>u*1.06){u=unit;cols=i}
  }
  const rows=Math.ceil(n/cols)
- const x0=center-u*Math.min(cols,n)/2+u*.5
- const first=side?(y1+y2-u*1.22*rows)/2+u*.61:d===2?y2-u*.61:y1+u*.61
+ const x0=center-u*cols/2+u*.5
+ const reserved=Math.min(h,Math.max(2,rows)*u*1.22)
+ const first=side?(y1+y2-reserved)/2+u*.61:d===2?y2-u*.61:y1+u*.61
  return {u,cols,rows,x0,first,y1,y2,inside,w,h}
 }
 function riverPositions(d,n){
@@ -431,11 +478,11 @@ function board(g,focus){
   content+=racks(p,d,g)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
- const badge=group('translate('+bx+' '+by+')',rect(-9,-25,260,50,skin==='silk'?5:25,tint().dim,'opacity=".8"')+
+ const badge=group('translate('+bx+' '+by+')',rect(-9,-25,296,50,skin==='silk'?5:25,tint().dim,'opacity=".8"')+
   path('M10 0L26 -13L42 0V15H14V0M23 14V3H32V14','none',edge(tint().trim,3))+
   txt(54,9,g.code,26,'#fffbea','sans-serif',650,'start')+
-  path('M188 -11V12','none',edge('#ffffff55',1.4))+
-  txt(219,8,(g.round||1)+'局',21,tint().light,'sans-serif',500))
+  path('M216 -13V13','none',edge('#ffffff55',1.4))+
+  txt(250,8,(g.round||1)+' 局',21,tint().light,'sans-serif',500))
  content+=(swapping?swapBoard(g):compass(g,active,g.left,g.phase==='ask'))+badge
  return content
 }
@@ -832,7 +879,7 @@ function ledgerView(g){
 function portraits(g){
  return '<div class="boardFaces">'+range(4,i=>{
   const d=(i-g.me+4)%4,p=g.players[i]
-  const counted=d>0&&!p.won&&p.n>0&&(d===2?skin==='moon':!showRail())
+  const counted=d>0&&!p.won&&p.n>0&&(d===2?skin==='moon':!sidePanel())
   return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':''))+
    (counted?'<span class="handCount at'+d+'" aria-label="手牌 '+p.n+' 张">'+p.n+'张</span>':'')
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
@@ -1076,9 +1123,9 @@ function pointOfRelease(g){
   root.style.setProperty('--throw-x','0px');root.style.setProperty('--throw-y','140px')
   return
  }
- const grid=riverGrid(0,n)
- const dx=shot.x-(grid.x0+(j%grid.cols)*grid.u)
- const dy=shot.y-(grid.first+Math.floor(j/grid.cols)*grid.u*1.22)
+ const target=riverPositions(0,n)[j]
+ const dx=shot.x-target.cx
+ const dy=shot.y-target.cy
  root.style.setProperty('--throw-x',dx.toFixed(2)+'px')
  root.style.setProperty('--throw-y',dy.toFixed(2)+'px')
 }
