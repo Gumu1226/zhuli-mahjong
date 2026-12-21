@@ -1,0 +1,50 @@
+name: Safari and Chrome table checks
+on:
+  push:
+    branches: [safari-table]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: table-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  table:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Set up the isolated browser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pw"
+          echo "$RUNNER_TEMP/pw/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/pw/bin/python" -m pip install --quiet playwright==1.66.0
+          "$RUNNER_TEMP/pw/bin/playwright" install --with-deps "$BROWSER"
+      - name: Check landscape screens on generated hands
+        run: python tests/screens.py
+      - name: Exercise the actual entry with four isolated players
+        if: always() && !cancelled()
+        run: python tests/browser.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && !cancelled()
+        with:
+          name: table-${{ matrix.browser }}
+          path: screens/*
+          retention-days: 2
+          if-no-files-found: ignore
