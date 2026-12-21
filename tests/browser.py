@@ -81,10 +81,13 @@ def game(browser,fixture):
                 solo.set_viewport_size({'width':390,'height':844})
                 expect(solo.locator('.rotate')).to_be_visible()
                 solo.context.close()
+            skins=['jade','moon','silk','jade']
             for i,p in enumerate(pages):
                 p.on('pageerror',lambda e: errors.append(str(e)))
                 invitation=a.url.replace('/#','/?from=groupmessage#') if i==1 else a.url
                 p.goto(url if i in (0,2) else invitation)
+                p.locator('.foyer [data-ui="look-'+skins[i]+'"]').tap()
+                expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 p.locator('.profileTag').tap()
                 expect(p.locator('.avatarChoice')).to_have_count(4)
                 p.locator('#profileName').fill('竹'+str(i))
@@ -147,6 +150,7 @@ def game(browser,fixture):
                     assert state(d)['offer']==[]
             for i,p in enumerate(pages):
                 expect(p.locator('.seat').nth(i)).to_contain_text('定缺中')
+                expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 expect(p.locator('.handKey')).to_have_count(13+(i==0))
                 s=state(p)
                 assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round'.split())
@@ -157,6 +161,14 @@ def game(browser,fixture):
                 click(p,'缺筒' if not i else '缺条')
                 expect(p.locator('.seat').nth(i)).to_contain_text('缺筒' if not i else '缺条')
             s=state(b)
+            # Local presentation preferences may change while a live hand is in progress.
+            click(b,'设置')
+            b.locator('.choices [data-ui="look-silk"]').tap()
+            click(b,'返回')
+            expect(b.locator('#jade')).to_have_attribute('data-skin','silk')
+            expect(a.locator('#jade')).to_have_attribute('data-skin','jade')
+            assert state(b)==s
+            print('PASS independent styles on four real seats')
             assert 'error' in state(b,op='act',action='打0',version=s['version'],me=0)
             assert state(b)==s
             s_before=state(a)

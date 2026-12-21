@@ -7,6 +7,9 @@ from playwright.sync_api import sync_playwright, expect
 
 photos=Path("screens/rooms")
 photos.mkdir(parents=True,exist_ok=True)
+from layout_checks import overlaps
+
+issues=[]
 errors=[]
 themes=("jade","moon","silk")
 
@@ -21,6 +24,10 @@ def snap(p,name):
         await img.decode()
         if(img.naturalWidth<1500)throw new Error('Invalid room art')
     }""")
+    problems=overlaps(p)
+    if problems:
+        print('OCCLUSION',name,problems,flush=True)
+        issues.append((name,problems))
     data=p.screenshot(type='jpeg',quality=91,animations="disabled")
     (photos/(name+'.jpg')).write_bytes(data)
     print("ROOM",name,len(data),flush=True)
@@ -30,9 +37,13 @@ def snap(p,name):
             print('PREVIEW/'+name+'/'+str(i)+'/'+b[i:i+6500],flush=True)
 
 def scene(p,key):
-    p.locator('.scenes').evaluate('e=>e.hidden=false')
+    if not p.locator('.scenes').is_visible():
+        p.get_by_role('button',name='展开底栏').tap()
+        expect(p.locator('.scenes')).to_be_visible()
     p.locator('.scenes [data-ui="'+key+'"]').tap()
-    p.locator('.scenes').evaluate('e=>e.hidden=true')
+    if key not in ('wait','end','home'):
+        p.get_by_role('button',name='收起底栏').tap()
+        expect(p.locator('.scenes')).to_be_hidden()
 
 def frame(p,w,h,l=0,r=0,b=0):
     p.set_viewport_size(dict(width=w,height=h))
@@ -90,6 +101,14 @@ def check_room(p,origin,skin):
             for i in [11,12,13]:
                 p.locator('[data-pick="'+str(i)+'"]').tap()
         snap(p,skin+'-'+key)
+    p.goto(origin+'/practice?table='+skin+'&scene=play')
+    expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
+    expect(p.locator('.scenes')).to_be_hidden()
+    expect(p.locator('.handKey')).to_have_count(14)
+    p.locator('[data-pick="8"]').tap()
+    for label in ('展开底栏','收起底栏'):
+        p.get_by_role('button',name=label).tap()
+        expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
     print('PASS skin, preference, play, selection, river, room',skin,flush=True)
 
 def await_ready(p):
@@ -115,4 +134,5 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),st
                 finally:p.context.close()
             browser.close()
             assert not errors,errors
+            assert not issues,issues
     finally:proc.terminate()

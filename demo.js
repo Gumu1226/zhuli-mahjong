@@ -40,6 +40,7 @@ function deviceView(){
 const modes={home:'大厅',wait:'等人',swap:'换三张',choose:'定缺',play:'出牌',ask:'碰胡',kong:'杠牌',watch:'观战',end:'结算'}
 function sampleBar(key){
  scenario=key
+ if(['home','wait','end'].includes(key))$('.scenes').hidden=false
  $('.scenes').innerHTML=Object.entries(modes).map(([k,v])=>btn(k,v,k===scenario?'hot':'')).join('')+btn('tiles','看牌面')+btn('theme','换桌')+btn('device','实测')
 }
 function grant(i,from,self,score){
@@ -180,6 +181,12 @@ function send(a){
 }
 root.insertAdjacentHTML('beforeend','<div class="scenes" aria-label="演示场景"></div>')
 loadLook()
-change('home')
-
+// Links open an isolated example. They never join a real room or change a
+// previously saved table unless the player explicitly taps a table style.
+const preview=globalThis.location?.search&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search):null
+const start=preview?.get('scene')
+const boardView=Object.hasOwn(modes,start)?start:'home'
+if(preview?.has('table'))setLook(preview.get('table'),false)
+if(!['home','wait','end'].includes(boardView))$('.scenes').hidden=true
+change(boardView)
 watchTable()

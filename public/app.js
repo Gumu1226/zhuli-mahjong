@@ -478,7 +478,13 @@ function board(g,focus){
   content+=racks(p,d,g)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
- const badge=group('translate('+bx+' '+by+')',rect(-9,-25,296,50,skin==='silk'?5:25,tint().dim,'opacity=".8"')+
+ const guide=demo&&$('.scenes')?.hidden
+ const badge=demo?group('translate('+bx+' '+by+')',
+  rect(-9,-27,247,55,skin==='silk'?5:27,tint().dim,'opacity=".89"')+
+  path(guide?'M10 -2H38M10 -9H38M13 7L24 15L35 7':'M10 7H38M10 14H38M13 -4L24 -12L35 -4','none',edge(tint().trim,3))+
+  txt(51,9,guide?'展开底栏':'收起底栏',25,'#fffbea','sans-serif',630,'start')+
+  txt(196,8,'演示',21,tint().light,'sans-serif',500)):
+  group('translate('+bx+' '+by+')',rect(-9,-25,296,50,skin==='silk'?5:25,tint().dim,'opacity=".8"')+
   path('M10 0L26 -13L42 0V15H14V0M23 14V3H32V14','none',edge(tint().trim,3))+
   txt(54,9,g.code,26,'#fffbea','sans-serif',650,'start')+
   path('M216 -13V13','none',edge('#ffffff55',1.4))+
@@ -1027,7 +1033,8 @@ function mountTable(g,art,faces,buttons,ui,announce){
  if(!same){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+bg+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
-  const controls='<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
+  const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
+  const controls=toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -1232,6 +1239,13 @@ root.addEventListener('click',e=>{
  if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
  if(layer==='invite'&&['copy','share'].includes(id))return change(id)
  if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
+ if(demo&&id==='toggleScenes'){
+  const bar=$('.scenes')
+  bar.hidden=!bar.hidden
+  geometry=''
+  fitTable()
+  return
+ }
  if(id==='theme')return setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
  if(id.startsWith('look-'))return setLook(id.slice(5))
  if(id==='sort')sortOn=!sortOn
