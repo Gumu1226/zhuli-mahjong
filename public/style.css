@@ -210,7 +210,7 @@
 /* 资料编辑只提供这四张已有头像。 */
 #jade .soundspot .profileTag{gap:1.2cqw;padding:.65cqw 1.48cqw .65cqw .8cqw;border-radius:4cqw;text-align:left;line-height:1.25}
 #jade .profileTag .portrait{width:4.8cqw;height:4.8cqw}
-#jade .profileTag small{display:block;max-width:14cqw;overflow:hidden;text-overflow:ellipsis;color:#cae9de;font-size:max(11px,1.52cqw)}
+#jade .profileTag small{display:block;max-width:10.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cae9de;font-size:max(11px,1.52cqw)}
 #jade .boardFaces .selfEdit,#jade .guest .guestFace{display:grid;place-items:center;pointer-events:auto;background:transparent;border:0;box-shadow:none;min-height:0;padding:0;border-radius:50%}
 #jade .boardFaces .selfEdit{position:absolute;transform:translate(-50%,-50%);width:max(44px,6.3cqw);height:max(44px,6.3cqw)}
 #jade .menu.profileBox{width:min(74%,max(400px,54cqw));padding:1.6cqw 3cqw 2cqw;text-align:center;background:radial-gradient(ellipse at top,#24534f,#112c34 67%,#0a222b)}

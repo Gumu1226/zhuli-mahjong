@@ -168,14 +168,14 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
  for(let i=0;i<4;i++){
    const u=open(i,i%2===1?clientsUI[0].location.hash:'')
    clientsUI.push(u)
-   u.node('#name').value='竹'+i
+   assert(!u.node('#desk').innerHTML.includes('id="name"'))
    if(i===2)u.node('#code').value=clientsUI[0].location.hash.slice(1)
-   if(i===2){
-    await u.trigger({ui:'profile'})
-    assert.equal(u.node('#profileName').value,'竹2')
-    await u.trigger({ui:'avatar3'});await u.trigger({ui:'saveProfile'})
-    assert.equal(u.node('#code').value,clientsUI[0].location.hash.slice(1))
-   }
+   await u.trigger({ui:'profile'})
+   assert.match(u.node('#profileName').value,/^竹友[0-9]{2}$/)
+   u.node('#profileName').value='竹'+i
+   await u.trigger({ui:'avatar'+(i===2?3:i)})
+   await u.trigger({ui:'saveProfile'})
+   if(i===2)assert.equal(u.node('#code').value,clientsUI[0].location.hash.slice(1))
    const q=await u.trigger({id:i?'join':'create'})
    assert.equal(q.players[i].avatar,i===2?3:i)
    assert.equal(q.me,i)

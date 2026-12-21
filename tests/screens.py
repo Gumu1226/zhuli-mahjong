@@ -165,7 +165,12 @@ def stress(browser,url,errors):
             route.fulfill(json=dict(g,token='f'*64) if fresh else g)
         p.route(url+'/api',projected)
         p.goto(url)
-        p.locator('#name').fill(names[0])
+        p.locator('.profileTag').tap()
+        p.locator('#profileName').fill(names[0])
+        p.locator('.profileBox [data-ui=saveProfile]').tap()
+        badge=p.locator('.profileTag small')
+        expect(badge).to_have_text(names[0])
+        assert badge.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         p.locator('#create').tap()
         expect(p.locator('.handKey')).to_have_count(len(hand))
         p.locator('#jade').evaluate("""el=>{

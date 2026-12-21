@@ -30,6 +30,37 @@ test("默认本机与显式同一 Wi-Fi 模式",()=>{
  for(const ip of ['0.0.0.0','8.8.8.8','172.32.4.8','172.29.4.7','255.1.1.1'])assert.throws(()=>chooseHost(['--host='+ip],cards));
  assert.throws(()=>chooseHost(['--phone'],{}));
 })
+test("默认昵称并发入座时自动避开重名，手动指定的昵称不能被改写",async()=>{
+ await serve(async(_,call)=>{
+  const guest={name:'竹友98',autoNick:true}
+  for(const autoNick of [null,1,'true',false])assert((await call({op:'create',...guest,autoNick})).error)
+  for(const name of ['',null,'竹友1','竹友123','竹友XX','<x>','晚风'])assert((await call({op:'create',...guest,name})).error)
+  const a=await call({op:'create',name:guest.name})
+  const join={op:'join',code:a.code}
+  assert.match((await call({...join,name:guest.name})).error,/昵称已占用/)
+  const auth={code:a.code,token:a.token}
+  assert((await call({op:'profile',...auth,...guest,avatar:0,profileVersion:0})).error)
+  const others=await Promise.all([1,2,3].map(()=>call({...join,...guest})))
+  const all=[a,...others]
+  assert.equal(new Set(all.map(p=>p.token)).size,4)
+  const names=['竹友98','竹友99','竹友00','竹友01']
+  for(const seat of all){
+   const view=await call({op:'state',code:a.code,token:seat.token})
+   assert.equal(view.me,seat.me)
+   assert.deepEqual(view.players.map(p=>p.name),names)
+   assert(view.players.every(p=>!p.token && !('autoNick' in p)))
+   assert.equal(view.autoNick,seat.me===0?undefined:true)
+  }
+  assert.match((await call({...join,...guest})).error,/房间已满/)
+  const b=others[0]
+  const profile={op:'profile',code:a.code,token:b.token,name:names[b.me],avatar:0,profileVersion:0}
+  const changedFace=await call(profile)
+  assert.equal(changedFace.autoNick,true)
+  const changedName=await call({...profile,profileVersion:changedFace.profileVersion,name:'竹友55'})
+  assert.equal(changedName.players[b.me].name,'竹友55')
+  assert.equal(changedName.autoNick,undefined)
+ })
+})
 test("入口、同源与昵称、离席、恢复、房间寿命",async()=>{
  let now=0;
  await serve(async(base,call)=>{
