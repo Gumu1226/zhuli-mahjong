@@ -287,6 +287,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         token = randomBytes(32).toString("hex");
         g.players.push({
           name,
+          autoNick: body.autoNick,
           avatar: body.avatar ?? g.players.length,
           profileVersion: 0,
           token,
@@ -306,6 +307,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         check(body.profileVersion === p.profileVersion, "资料已更新，请重新打开");
         check(!g.players.some(q=>q!==p && q.name===name), "同桌昵称已被使用，请换一个");
         if(p.name!==name || p.avatar!==body.avatar){
+          if(p.name!==name)delete p.autoNick;
           applyProfile(g,p,name,body.avatar);
           p.profileVersion++;
         }
@@ -337,7 +339,8 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       }
       res.setHeader("X-Table-Seq",String(g.sequence || 0));
       res.end(
-        JSON.stringify({ ...project(g, p, clock()), token: fresh ? token : undefined }),
+        // Only this seat needs to know whether its nickname was generated.
+        JSON.stringify({ ...project(g, p, clock()), autoNick: p.autoNick, token: fresh ? token : undefined }),
       );
     } catch (e) {
       res.statusCode = 400;

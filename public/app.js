@@ -742,8 +742,9 @@ savedAvatar=typeof savedAvatar==='string'&&/^[0-3]$/.test(savedAvatar)?+savedAva
 let draftFace=0,draftVersion=0,savingProfile=false
 // A generated name is not a profile choice. Keep it separate so a
 // collision may change its number, never a name the player has chosen.
+const validGuest=name=>/^竹友[0-9]{2}$/.test(name)
 let guestNick=stored('bamboo-guest')
-if(!/^竹友[0-9]{2}$/.test(guestNick))guestNick=''
+if(!validGuest(guestNick))guestNick=''
 function profileName(){
  if(savedNick)return savedNick
  if(guestNick)return guestNick
@@ -752,9 +753,11 @@ function profileName(){
  persist('bamboo-guest',guestNick)
  return guestNick
 }
-function rememberProfile(name,avatar,automatic=false){
+function rememberProfile(name,avatar,automatic){
  if(!validNick(name)||!validFace(avatar))return
- if(!savedNick&&(automatic||name===guestNick)&&/^竹友[0-9]{2}$/.test(name)){
+ // A restored guest seat may have a different number from another room.
+ // Never let it replace a custom nickname saved since that seat was taken.
+ if(automatic&&validGuest(name)){
   guestNick=name;persist('bamboo-guest',name)
  }else{
   savedNick=name;persist('bamboo-nick',name)
@@ -814,7 +817,7 @@ function saveProfile(){
   if(state.profileVersion!==draftVersion)return profileError('资料已更新，请取消后重新打开')
   return api('profile',{name,avatar,profileVersion:draftVersion})
  }
- rememberProfile(name,avatar)
+ rememberProfile(name,avatar,!savedNick&&name===guestNick)
  if(state)applyProfile(state,state.players[state.me],name,avatar)
  pop('')
  if(state)render()
@@ -1423,8 +1426,8 @@ root.addEventListener('keydown',e=>{
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
  if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';return pop('')}
  if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}
- if(e.key==='Enter'&&!layer&&!demo&&!e.isComposing&&e.keyCode!==229){
-  if(e.target?.id==='code'){e.preventDefault();$('#join').click()}
+ if(e.key==='Enter'&&!layer&&!demo&&e.target?.id==='code'&&!e.isComposing&&e.keyCode!==229){
+  e.preventDefault();$('#join').click()
  }
 })
 
@@ -1604,7 +1607,7 @@ async function api(op,action,watch=false) {
   }
   if(!state||edit||state.profileVersion!==data.profileVersion){
    const me=data.players[data.me]
-   rememberProfile(me.name,me.avatar,autoNick)
+   rememberProfile(me.name,me.avatar,data.autoNick)
   }
   if(edit){pop('');toast('资料已保存')}
   if(JSON.stringify(state)!==JSON.stringify(data)){

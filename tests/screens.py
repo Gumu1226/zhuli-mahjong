@@ -168,7 +168,9 @@ def stress(browser,url,errors):
         p.locator('.profileTag').tap()
         p.locator('#profileName').fill(names[0])
         p.locator('.profileBox [data-ui=saveProfile]').tap()
-        expect(p.locator('.profileTag small')).to_have_text(names[0])
+        badge=p.locator('.profileTag small')
+        expect(badge).to_have_text(names[0])
+        assert badge.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         p.locator('#create').tap()
         expect(p.locator('.handKey')).to_have_count(len(hand))
         p.locator('#jade').evaluate("""el=>{

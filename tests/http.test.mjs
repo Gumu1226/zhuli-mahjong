@@ -48,9 +48,17 @@ test("默认昵称并发入座时自动避开重名，手动指定的昵称不�
    const view=await call({op:'state',code:a.code,token:seat.token})
    assert.equal(view.me,seat.me)
    assert.deepEqual(view.players.map(p=>p.name),names)
-   assert(view.players.every(p=>!p.token))
+   assert(view.players.every(p=>!p.token && !('autoNick' in p)))
+   assert.equal(view.autoNick,seat.me===0?undefined:true)
   }
   assert.match((await call({...join,...guest})).error,/房间已满/)
+  const b=others[0]
+  const profile={op:'profile',code:a.code,token:b.token,name:names[b.me],avatar:0,profileVersion:0}
+  const changedFace=await call(profile)
+  assert.equal(changedFace.autoNick,true)
+  const changedName=await call({...profile,profileVersion:changedFace.profileVersion,name:'竹友55'})
+  assert.equal(changedName.players[b.me].name,'竹友55')
+  assert.equal(changedName.autoNick,undefined)
  })
 })
 test("入口、同源与昵称、离席、恢复、房间寿命",async()=>{

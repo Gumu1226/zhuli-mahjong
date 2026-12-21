@@ -127,6 +127,15 @@ def check_room(p,origin,skin):
     await_ready(p)
     snap(p,skin+'-home')
     expect(p.locator('.profileTag small')).to_have_text(nickname)
+    if skin=='moon':
+        p.locator('.profileTag').tap()
+        expect(p.locator('#profileName')).to_have_value(nickname)
+        p.locator('.avatarChoice').nth(2).tap()
+        snap(p,'guest-profile')
+        p.locator('#profileName').fill('未保存')
+        p.locator('.profileBox [data-ui=close]').tap()
+        expect(p.locator('.profileTag small')).to_have_text(nickname)
+        expect(p.locator('.profileTag .p0')).to_be_visible()
     p.locator('#create').tap()
     expect(p.locator('[data-ui=invite]')).to_be_visible()
     expect(p.locator('.guest .vacant')).to_have_count(3)
@@ -332,7 +341,6 @@ def check_guests(browser,origin):
                     p.locator('.profileTag').tap()
                     expect(p.locator('#profileName')).to_have_value('竹友98')
                     p.locator('.avatarChoice').nth(2).tap()
-                    snap(p,'guest-profile')
                     p.locator('.profileBox [data-ui=saveProfile]').tap()
                     expect(p.locator('#code')).to_have_value(code)
                     expect(p.locator('.profileTag .p2')).to_be_visible()
@@ -352,6 +360,25 @@ def check_guests(browser,origin):
         expect(p.locator('.guest').nth(3).locator('.p2')).to_be_visible()
         assert seat and seat==p.evaluate("localStorage.getItem('bamboo-'+location.hash.slice(1))")
         assert p.evaluate("localStorage.getItem('bamboo-nick')") is None
+        # Use two of the same browsers at a second table, then restore their
+        # original seats. The custom name below deliberately looks generated.
+        p.goto(origin)
+        p.locator('.profileTag').tap()
+        p.locator('#profileName').fill('竹友98')
+        p.locator('#profileName').press('Enter')
+        expect(p.locator('.profileTag small')).to_have_text('竹友98')
+        p.locator('#create').tap()
+        expect(p.locator('.guest').first).to_contain_text('竹友98（我）')
+        a=pages[0]
+        a.goto(p.url.replace('/#','/?from=second#'))
+        a.locator('#code').press('Enter')
+        expect(a.locator('.guest').nth(1)).to_contain_text('竹友99（我）')
+        for tab in (a,p):tab.goto(origin+'/?from=first#'+code)
+        expect(a.locator('.guest').first).to_contain_text('竹友98（我）')
+        expect(p.locator('.guest').nth(3)).to_contain_text('竹友01（我）')
+        assert a.evaluate("localStorage.getItem('bamboo-nick')") is None
+        assert p.evaluate("localStorage.getItem('bamboo-nick')")=='竹友98'
+        print('PASS guest and custom names stay distinct across two rooms',flush=True)
         for p in pages:p.get_by_role('button',name='准备',exact=True).tap()
         for i,p in enumerate(pages):expect(p.locator('.handKey')).to_have_count(13+(i==0))
         print('PASS four guest seats, collision, avatar, refresh and deal',flush=True)
@@ -387,6 +414,17 @@ def check_guests(browser,origin):
         expect(p.locator('.guest').nth(1)).to_contain_text('清风（我）')
         expect(pages[0].locator('.guest').nth(1)).to_contain_text('清风')
         print('PASS custom nickname saved, conflict prompts edit, room code retained',flush=True)
+        p.goto(origin)
+        p.locator('.profileTag').tap()
+        p.locator('#profileName').fill('山野有雾十里听风归来')
+        p.locator('.profileBox [data-ui=saveProfile]').tap()
+        badge=p.locator('.profileTag small')
+        expect(badge).to_have_text('山野有雾十里听风归来')
+        for w,h,l,b in [(667,260,0,0),(844,283,59,19),(1180,820,0,20)]:
+            frame(p,w,h,l,l,b)
+            assert badge.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            assert not overlaps(p)
+        print('PASS full ten-character nickname in phone and tablet lobbies',flush=True)
     finally:
         for p in pages:p.context.close()
 
