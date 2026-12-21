@@ -35,9 +35,6 @@ def snap(p,name):
 
 def report(name,data):
     print("ROOM",name,len(data),flush=True)
-    if name in ("compare-home","moon-home","moon-tinyhome","moon-friends","guest-profile"):
-        b=base64.b64encode(data).decode("ascii")
-        for j in range(0,len(b),6500):print('PREVIEW/'+name+'/'+str(j)+'/'+b[j:j+6500],flush=True)
 
 def scene(p,key):
     if not p.locator('.scenes').is_visible():
