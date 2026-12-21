@@ -498,8 +498,6 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .rotate{color:var(--paper);background-color:var(--bg)}
 #jade .boardFaces .portrait{border-color:var(--light);box-shadow:0 .15cqw .7cqw #01060b88}
 #jade .boardFaces .portrait.lit{box-shadow:0 0 0 .16cqw var(--tint),0 0 1.48cqw .18cqw var(--tint)}
-#jade .handCount{position:absolute;transform:translate(-50%,57%);font-weight:650;font-size:clamp(9px,1.19cqw,20px);line-height:1.25;color:var(--paper);text-align:center;min-width:3.7cqw;padding:.18cqw .58cqw;border:1px solid var(--edge);border-radius:2cqw;background:var(--bg);box-shadow:0 2px 4px #06142533}
-#jade .boardFaces .portrait.banker+.handCount{transform:translate(-23%,57%)}
 #jade .boardFaces .banker:after{left:-.69cqw;bottom:-.18cqw}
 #jade .controls{padding:0;border-radius:var(--curve);background:var(--well);border:1px solid #fff9d92e;gap:0}
 #jade .controls button{display:inline-flex;align-items:center;justify-content:center;padding:0 1.2cqw;font-size:clamp(12px,1.68cqw,27px);font-weight:570;letter-spacing:.035em;background:none;border:0;box-shadow:none;color:var(--paper);border-radius:var(--curve)}

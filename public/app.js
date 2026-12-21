@@ -66,7 +66,7 @@ const themes={
  silk:{title:'锦城灯火',note:'朱红蜀锦 · 四方牌面',trim:'#ffdb8c',dim:'#3e1520',light:'#ffd6a6',
   gilt:'#fffcbb #e1943d #ffe898 #91461f',panel:'#682837 #4b1023 #2b0717',back:'#ffce6a #e38422 #ae451a',toe:'#b7431f #772025',face:'#fffffc #fffef4 #fff3da #ffe9bf',edge:'#fff8cf #d9b769 #9c572f'}
 }
-const defaultSkin='jade'
+const defaultSkin='moon'
 let skin=defaultSkin
 const tint=()=>themes[skin]
 const sidePanel=()=>tableH>=570
@@ -139,9 +139,10 @@ function arena(){
  return {top,bottom,mid,span,hubH,hubW,rackX}
 }
 const centerY=()=>arena().mid
+const centeredOpponent=()=>skin==='moon'&&tableH>=668
 function seatX(d){
  if(d===0)return Math.max(80,padL+51)
- if(d===2)return 1105
+ if(d===2)return centeredOpponent()?741:1105
  const inset=d===3?padL:padR
  const near=sidePanel()?Math.max(84,inset+74):Math.max(72,inset+51)
  return d===1?1600-near:near
@@ -236,20 +237,21 @@ function seat(p,side,i,active){
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
  const width=tower?123:r+117,cap=skin==='moon'?(tower?24:r):skin==='silk'?7:14
  const live=p.won||active
- const height=tower?108+(count?29:0):r*1.66
- const lx=tower?-width*.5:flip?-width:0,ly=tower?-1:-r*.83
+ const height=tower?108+(count?29:0):r*(count?1.96:1.66)
+ const lx=tower?-width*.5:flip?-width:0,ly=tower?-1:-height*.5
  const bar=rect(lx,ly+4,width,height,cap,'#020912','opacity=".33"')+
    rect(lx,ly,width,height,cap,c.dim,edge(live?c.trim:'#ffffff45',live?2:1)+' fill-opacity=".87"')
- const cx=tower?0:s*(r+57),cy=tower?69:-r*.16
+ const cx=tower?0:s*(r+57),cy=tower?69:count?-r*.44:-r*.16
  const size=Math.min(22,r*.57)
- const statusY=tower?97:r*.53
+ const statusY=tower?97:count?r*.14:r*.53
  const badge=txt(cx,cy,safe(name),nm.length>4?19:22,'#fffdf7','sans-serif',700)+
    txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
    txt(cx+30,statusY,(p.points>0?'+':'')+p.points,Math.abs(p.points)>=10?size*.86:size,p.points<0?'#ffb996':c.trim,'sans-serif',700)
  const badgeRing=disk(0,0,r+1,'url(#gilt)')+(active?disk(0,0,r+3,'none',edge(c.trim,3)):'')
- const footer=tower&&count?group('translate(0 118)',
-   path('M-44 -12H44','none',edge('#ffffff42',1))+
-   rect(-34,-8,11,17,2,c.trim)+rect(-21,-8,11,17,2,c.trim)+txt(19,8,p.n+'张',20,c.light,'sans-serif',600),'class="countRow"'):''
+ const footer=count?group('translate('+cx+' '+(tower?118:r*.725-6)+') scale('+(tower?1:r/46)+')',
+   (tower?path('M-44 -12H44','none',edge('#ffffff42',1)):'')+
+   group('translate(-24 -1)',range(3,k=>group('rotate('+((k-1)*19)+' 0 11)',rect(-7,-9,14,19,3,c.light,edge(c.dim,1.8)))))+
+   txt(18,8,p.n+' 张',19,c.light,'sans-serif',550),'class="countRow" aria-label="手牌 '+p.n+' 张"'):''
  return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"')
 }
 // Project standing tiles on an oblique table. Two endpoints on the long
@@ -273,10 +275,10 @@ function railTile(a,b){
 }
 function sideRail(d,n,sets){
  const {rackX,bottom,mid}=arena()
- const atRest=Math.min(500,bottom-219)
+ const atRest=Math.min(500,bottom-242)
  const height=clamp(atRest*.132,30,55)
  const high=Math.max(119,mid-atRest*.54)+Math.min(86,sets*52)
- const near=Math.min(bottom-100,high+atRest)
+ const near=Math.min(bottom-122,high+atRest)
  const width=Math.max(0,near-high-height)
  const length=Math.min(1,n/13.2)
  const outer=Math.max(padL,padR)+148
@@ -320,6 +322,13 @@ function racks(p,d,g){
  const count=n+3.32*sets
  if(!count)return ''
  if(d===2){
+  if(centeredOpponent()){
+   const k=compact()?27:31
+   return p.meld.map((m,j)=>{
+    const x=800+(j<2?-1:1)*(166+(j%2+.5)*3.3*k)
+    return group('translate('+x+' 53)',meldSet(m,k),'class="exposed"')
+   }).join('')
+  }
   const visible=skin==='moon'?0:n,slots=visible+3.32*sets
   if(!slots)return ''
   const step=Math.min(39,504/slots),cy=compact()?28:38,start=800-step*slots/2
@@ -332,16 +341,18 @@ function racks(p,d,g){
  if(!sets)return result
  // Represent a public set with its tile and action at phone scale. The
  // river reader lists every meld. A concealed kong never has a face.
- const far=showRail()?rackX+28:sidePanel()?Math.max(padL,padR)+315:rackX+15
- const limit=sidePanel()?Math.max(padL,padR)+154:Math.max(padL,padR)+19
- const size=Math.min(46,(far-limit)/(sets*1.13))
- const cy=sidePanel()?143:compact()?111:133
+ const {band,top}=sideField(sets)
+ const limit=Math.max(padL,padR)+154
+ const size=showRail()?Math.min(46,(rackX+28-limit)/(sets*1.13)):Math.min(48,(band-16)/1.3,153/sets)
+ const far=showRail()?rackX+28:538
+ const offset=showRail()?143:top+size*.62
  result+=p.meld.map((m,j)=>{
   const dist=far-size*(j*1.13+.55),x=d===1?1600-dist:dist
   const hide=m.kind==='暗杠'
-  return group('translate('+x+' '+cy+')',faceAt(hide?null:m.t,0,-3,size,size*1.28)+
-   rect(-size*.5,size*.48,size,24,5,tint().dim)+
-   txt(0,size*.48+18,hide?'暗杠':m.kind==='碰'?'碰':'杠',18,tint().trim),
+  const badge=hide?'暗':m.kind==='碰'?'碰':'杠'
+  return group('translate('+x+' '+offset+')',faceAt(hide?null:m.t,0,0,size,size*1.25)+
+   rect(-size*.52,size*.51,size*1.04,19,4,tint().dim)+
+   txt(0,size*.51+15,badge,16,tint().trim),
    'class="exposed" aria-label="'+m.kind+(!hide&&m.t!=null?label(m.t):'')+'"')
  }).join('')
  return result
@@ -406,13 +417,22 @@ function compass(g,d,left,ask=false){
 
 // The physical table lays each side's discards in reading order from
 // that seat. The moon room faces every tile toward the local reader.
-function riverGrid(d,n){
+function sideField(sets=0){
+ const z=arena()
+ const top=Math.max(z.top+8,seatY(2)+seatRadius()+9)
+ const edge=z.bottom-(compact()?92:109)
+ const band=sets&&!showRail()?clamp((edge-top)*.36,39,82):0
+ return {top,edge,band}
+}
+function riverGrid(d,n,sets=0){
  const {top,bottom,mid,hubH,rackX}=arena()
  const side=d%2===1
  const inside=538,outer=rackX+(showRail()?47:30)
  const w=side?inside-outer:504
- const y1=side?Math.max(top+8,seatY(2)+seatRadius()+9):d===2?top+4:mid+hubH/2+15
- const y2=side?bottom-(compact()?92:109):d===2?mid-hubH/2-15:bottom-4
+ const field=sideField(sets)
+ const oppTop=centeredOpponent()?field.top+3:top+4
+ const y1=side?field.top+field.band:d===2?oppTop:mid+hubH/2+15
+ const y2=side?field.edge:d===2?mid-hubH/2-15:bottom-4
  const h=Math.max(30,y2-y1)
  const center=side?(d===1?1600-(inside+outer)/2:(inside+outer)/2):800
  // Allocate a complete row from the first discard. A second tile must not
@@ -430,8 +450,8 @@ function riverGrid(d,n){
  const first=side?(y1+y2-reserved)/2+u*.61:d===2?y2-u*.61:y1+u*.61
  return {u,cols,rows,x0,first,y1,y2,inside,w,h}
 }
-function riverPositions(d,n){
- const {u,cols,x0,first,y1,y2,inside,w,h}=riverGrid(d,n)
+function riverPositions(d,n,sets=0){
+ const {u,cols,x0,first,y1,y2,inside,w,h}=riverGrid(d,n,sets)
  const angle=orientRiver(d)
  if(Math.abs(angle)===90){
   // Six across a normal seat, four or five when the Safari bars are open.
@@ -451,7 +471,7 @@ function riverPositions(d,n){
 }
 function river(p,d,s,last){
  if(!p.river.length)return ''
- const layout=riverPositions(d,p.river.length)
+ const layout=riverPositions(d,p.river.length,p.meld.length)
  return p.river.map((t,j)=>{
   const {cx,cy,u,angle}=layout[j]
   const recent=last&&j===p.river.length-1
@@ -778,6 +798,7 @@ function setLook(key,redraw=true){
  const zone=arena()
  root.style.setProperty('--hub-w',zone.hubW/16+'cqw')
  root.style.setProperty('--hub-h',zone.hubH/16+'cqw')
+ root.style.setProperty('--sx2',seatX(2)/16+'%')
  if(state)render()
 }
 function loadLook(){
@@ -885,9 +906,7 @@ function ledgerView(g){
 function portraits(g){
  return '<div class="boardFaces">'+range(4,i=>{
   const d=(i-g.me+4)%4,p=g.players[i]
-  const counted=d>0&&!p.won&&p.n>0&&(d===2?skin==='moon':!sidePanel())
-  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':''))+
-   (counted?'<span class="handCount at'+d+'" aria-label="手牌 '+p.n+' 张">'+p.n+'张</span>':'')
+  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':''))
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
 
@@ -1022,6 +1041,36 @@ function pop(k,keep=false){
 }
 
 
+// Match the confirmed hand to its previous physical slots. Remove only
+// the copy that actually flew out. There can be four copies of one tile.
+let previousHand=null
+function bridgeHand(g,layout){
+ const key=[g.code,g.round,g.me,geometry,skin].join('|')
+ const prior=previousHand
+ previousHand={key,layout}
+ const gone=releasedIndex
+ releasedIndex=-1
+ if(gone<0||!prior||prior.key!==key||prior.layout.length!==layout.length+1||
+    !globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)return
+ const before=prior.layout.filter(v=>v.i!==gone)
+ const step=handMetrics().step
+ for(const item of layout){
+  const j=before.findIndex(v=>v.t===item.t)
+  if(j<0)continue
+  const [from]=before.splice(j,1)
+  const dx=(from.x-item.x)*99/step
+  if(Math.abs(dx)<1)continue
+  const el=$('[data-hand="'+item.i+'"] .grip')
+  const far=Math.abs(dx)>135
+  // The last draw sometimes slides past several tiles after auto-sorting.
+  // Lift it slightly so the eye can follow it into its new slot.
+  const frames=[{transform:'translateX('+dx.toFixed(2)+'px)'}]
+  if(far)frames.push({transform:'translate('+(dx*.46).toFixed(2)+'px,-18px)',offset:.48})
+  frames.push({transform:'translate(0,0)'})
+  el?.animate?.(frames,{duration:far?227:158,easing:'cubic-bezier(.21,.68,.32,1)'})
+ }
+}
+
 // Retain the tablecloth, vector tile library and stable touch targets between
 // actions. Replacing a pressed button between taps can lose the second tap on iOS.
 function mountTable(g,art,faces,buttons,ui,announce){
@@ -1046,8 +1095,9 @@ function mountTable(g,art,faces,buttons,ui,announce){
   if(same)node.innerHTML=source
   node._drawn=signature
  }
- const step=handMetrics().step
- for(const {x,i} of cardLayout(g)){
+ const step=handMetrics().step,layout=cardLayout(g)
+ bridgeHand(g,layout)
+ for(const {x,i} of layout){
   const key=$('[data-pick="'+i+'"]')
   const left=(x-step/2)/16+'%'
   if(key.style.left!==left)key.style.left=left
@@ -1108,14 +1158,14 @@ function render(){
 
 // Capture the chosen physical copy (including duplicates) for the flight only.
 // The card never leaves the hand until the server has confirmed the discard.
-let launched=null
+let launched=null,releasedIndex=-1
 function submitTile(i,up=0){
  if(!canThrow(i))return
  const card=cardLayout(state).find(v=>v.i===i)
  if(!card)return
  const {h,lift}=handMetrics()
  const y=card.y-(selected===i?lift:0)-clamp(up,0,h*1.1)
- launched={geometry,x:card.x,y,seat:state.me,t:card.t,room:state.code,round:state.round}
+ launched={geometry,x:card.x,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
  if(demo)selected=i
  else $('[data-hand="'+i+'"]')?.setAttribute?.('data-pending','')
  send('打'+card.t)
@@ -1130,6 +1180,7 @@ function pointOfRelease(g){
   root.style.setProperty('--throw-x','0px');root.style.setProperty('--throw-y','140px')
   return
  }
+ releasedIndex=shot.i
  const target=riverPositions(0,n)[j]
  const dx=shot.x-target.cx
  const dy=shot.y-target.cy
@@ -1170,6 +1221,7 @@ root.addEventListener('pointerdown',e=>{
  if(!canThrow(i))return
  const face=$('[data-hand="'+i+'"]'),grip=face?.querySelector('.grip')
  if(!grip)return
+ for(const tween of grip.getAnimations?.()||[])tween.cancel()
  const rect=target.getBoundingClientRect(),width=$('#desk').getBoundingClientRect().width
  stroke={i,face,grip,target,id:e.pointerId,x:e.clientX,y:e.clientY,h:rect.height,scale:1600/width,
   round:state.round,v:state.version,hand:state.hand.join(','),drag:false}
@@ -1462,13 +1514,20 @@ async function api(op,action,watch=false) {
    return
   }
   busy=false
-  if(op==='act')$('[data-pending]')?.removeAttribute?.('data-pending')
+  if(op==='act'){
+   $('[data-pending]')?.removeAttribute?.('data-pending')
+   if(!done)launched=null
+  }
   root.toggleAttribute('data-sending',false)
   const n=queued;queued=null
   if(edit)profileBusy(false)
   if(done&&n&&state&&n.code===state.code&&(n.op==='profile'||n.version===state.version))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
-  else if(n&&state&&done)toast('牌局已更新，请重新选择')
+  else if(n&&state){
+   launched=null
+   $('[data-pending]')?.removeAttribute?.('data-pending')
+   if(done)toast('牌局已更新，请重新选择')
+  }
   watchAgain()
  }
 }

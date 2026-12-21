@@ -27,12 +27,18 @@ def capture(p, name):
         print("OCCLUSION",name,qa,flush=True)
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
-    p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
+    pic=p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
+    if name in "moon-dense274 moon-dense371 jade-dense390".split():
+        import base64
+        data=base64.b64encode(pic).decode()
+        for j in range(0,len(data),6500):
+            print('PREVIEW/'+name+'/'+str(j)+'/'+data[j:j+6500],flush=True)
 
 def inspect(page, url):
     page.goto(url)
     expect(page.locator('#create')).to_be_visible()
     capture(page,'lobby')
+    page.locator('.foyer [data-ui="look-jade"]').tap()
     for w,h in [(844,390),(1180,820),(667,260),(852,274)]:
         page.set_viewport_size(dict(width=w,height=h))
         if w!=852:capture(page,'home'+str(w))
@@ -173,6 +179,20 @@ def stress(browser,url,errors):
             el.style.setProperty('--safe-b','18px')
         }""")
         capture(p,scene)
+        if scene=='dense':
+            # Two or three public sets next to a long river. Test both
+            # the narrow Safari layout and a display with room for backs.
+            for room in ('moon','jade','silk'):
+                p.locator('[data-ui=menu]').tap()
+                p.locator('.choices [data-ui=look-'+room+']').tap()
+                p.locator('.menu [data-ui=close]').tap()
+                for w,h,pad,foot in ((852,274,56,18),(852,371,0,0),(844,390,59,19),(1180,820,0,0)):
+                    p.set_viewport_size(dict(width=w,height=h))
+                    p.locator('#jade').evaluate("""(e,[pad,b])=>{
+                      for (const side of ['l','r'])e.style.setProperty('--safe-'+side,pad+'px')
+                      e.style.setProperty('--safe-b',b+'px')
+                    }""",[pad,foot])
+                    capture(p,room+'-dense'+str(h))
         if scene=='multiple':
             p.locator('[data-ui="chooseKong"]').tap()
             expect(p.locator('.chooseKongBox .waitTile')).to_have_count(3)
