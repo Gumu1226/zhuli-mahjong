@@ -389,14 +389,23 @@ test('iPad 和 iPhone 横屏切换时手牌、头像及响应按钮始终对齐�
   const cards=layout()
   assert.equal(cards.length,14)
   const sy=parseFloat(style['--seat0'])*H/100
-  assert(Math.abs(sy-(H-245))<.01)
-  assert(sy+45<H-192)
+  const step=parseFloat(style['--step'])*16
+  const lift=parseFloat(style['--lift'])*16
+  const base=parseFloat(style['--hit-base'])*16
+  const target=parseFloat(style['--hit-size'])*16
+  const heightOfFace=H>=1060?152:H<=830?139:139+Math.round(13*(H-830)/230)
+  const half=heightOfFace/2
+  const topCard=H-31.5-heightOfFace-lift
+  assert.equal(lift,22)
+  assert.equal(target,heightOfFace+21.5)
+  assert(Math.abs(sy+45-topCard+7.5)<.01,'reserve the exposed edge above a selected tile')
+  assert(step>=99&&step<=107)
+  if(H>=1060)assert.equal(step,107)
   for(const row of cards){
-   const y=row.y-(row.i===11?22:0)
-   const top=H-15.75-(row.i===11?178.5:160.5)
-   assert(y-69>=top && y+69<=H-15.75)
-   assert(row.x>=49.5&&row.x<=1550.5)
-   if(w>=820)assert(99*w/1600>44)
+   const raised=row.i===11?lift:0,y=row.y-raised
+   assert(y-half>=H-base-target-raised&&y+half<=H-base)
+   assert(row.x>=step*.5&&row.x<=1600-step*.5)
+   if(w>=820)assert(step*w/1600>44)
   }
   assert.equal(style['data-roomy'],H>750)
  }

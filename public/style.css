@@ -536,8 +536,10 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .dragHint[hidden]{display:none}
 #jade[data-dragging] .moveLayer :is(.move,.tips,.stat:not(.dragHint)){visibility:hidden}
 #jade[data-drag-edge=left] :is(.at0,[data-seat="0"]){opacity:0;pointer-events:none}
-#jade[data-drag-edge=right] .stat.dragHint{right:auto;left:max(17cqw,calc(var(--safe-l) + 14cqw))}
 #jade .stat.dragHint{font-weight:700;color:var(--paper);border:1px solid var(--edge);background:var(--well);padding:.7cqw 1.35cqw;white-space:nowrap}
+#jade[data-drag-edge=right] .stat.dragHint{right:auto;left:max(17cqw,calc(var(--safe-l) + 14cqw));white-space:pre-line;line-height:1.16;padding:.52cqw .88cqw;justify-content:center}
+#jade[data-drag-edge] .handKey:enabled:active{box-shadow:none;background:none}
+#jade[data-drag-edge] .handKey:enabled:active:after{position:absolute;content:"";inset:7% 5%;border-radius:.7cqw;border:1px dashed #fff6;background:#040e261f}
 #jade[data-dragging=release] .stat.dragHint{color:#fff1b7;border-color:#ffc260;background:#231a12f0}
 #jade .controls button:hover,#jade .looks button[aria-pressed=false]:hover{color:var(--tint)}
 #jade .readRiver:active{background:#fff6ad1c}

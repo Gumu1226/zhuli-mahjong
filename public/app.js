@@ -284,9 +284,15 @@ function railTile(a,b){
  const front=poly([B,C,F,[u,v]],'url(#edgeIvory)','#6c5536')+
   poly([[C[0]-z*.4,C[1]],C,F,[u+z*.6,v]],'url(#toe)','#16202e33')
  const mix=(xx,yy)=>[0,1].map(j=>+((1-xx)*((1-yy)*D[j]+yy*E[j])+xx*((1-yy)*C[j]+yy*F[j])).toFixed(2))
- const fillet=poly([mix(.1,.12),mix(.9,.12),mix(.9,.87),mix(.1,.87)],'none','#ffffd669')
- const light=path('M'+A.join(' ')+'L'+D.join(' ')+'L'+C.join(' ')+'L'+F.join(' '),'none',edge('#fffbeccf',1.3))
- return group('',shade+face+fillet+front+cap+stripe+light,'class="standing"')
+ const line=(pts,color,width)=>path('M'+pts.map(p=>p.join(' ')).join('L'),'none',edge(color,width))
+ const fillet=poly([mix(.115,.12),mix(.885,.12),mix(.885,.87),mix(.115,.87)],'none','#ffffd68c')
+ const stamp=skin==='silk'?poly([mix(.50,.25),mix(.76,.48),mix(.5,.73),mix(.24,.48)],'#ffd3744d','#fff5bbac'):
+  path('M'+mix(.27,.71)+'Q'+mix(.21,.34)+' '+mix(.75,.28)+'Q'+mix(.82,.62)+' '+mix(.27,.71),'#eaffdec9')
+ const rim=line([mix(.04,.03),mix(.04,.97),mix(.965,.97)],'#041e3699',2.7)+
+  line([mix(.93,.08),mix(.93,.91)],'#f1fff9ba',1.6)
+ const seam=line([A,D,E],'#1c2635bb',2.25)
+ const light=line([B,C,D],'#fffbece0',1.3)
+ return group('',shade+face+fillet+stamp+rim+front+cap+stripe+light+seam,'class="standing"')
 }
 function sideRail(d,n,sets){
  const {rackX,bottom,mid}=arena()
@@ -1317,7 +1323,7 @@ root.addEventListener('pointermove',e=>{
  root.setAttribute('data-dragging',phase)
  s.face.setAttribute('data-push',phase)
  if(s.hint){
-  s.hint.textContent=release?'松手打出 '+s.kind+' · 滑回取消':'松手取消'
+  s.hint.textContent=release?'松手打出 '+s.kind+(s.edge==='right'?'\n':' · ')+'滑回取消':'松手取消'
   s.hint.hidden=false
  }
 })

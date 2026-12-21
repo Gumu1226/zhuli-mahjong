@@ -27,12 +27,7 @@ def capture(p, name):
         print("OCCLUSION",name,qa,flush=True)
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
-    pic=p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
-    if name in "moon-dense820".split():
-        import base64
-        data=base64.b64encode(pic).decode()
-        for j in range(0,len(data),6500):
-            print('PREVIEW/'+name+'/'+str(j)+'/'+data[j:j+6500],flush=True)
+    p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
 
 def inspect(page, url):
     page.goto(url)
