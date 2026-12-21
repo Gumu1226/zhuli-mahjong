@@ -89,6 +89,8 @@
 @keyframes tea-entry{from{opacity:.1;transform:translateY(1.4cqw)}}
 #jade .dealing{animation:tea-arrive .34s cubic-bezier(.2,.8,.26,1) both}
 #jade .takeNew{animation:tea-arrive .22s ease-out both}
+#jade .discardTile .echo{opacity:0}
+#jade .discardTile.match .echo{opacity:1}
 #jade .discarding{animation:tea-throw .21s ease-out both}
 #jade .swapping{animation:tea-exchange .48s ease-out both}
 @keyframes tea-arrive{from{opacity:0;transform:translate(90px,67px)}}
@@ -457,6 +459,9 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .looks.foyer button{min-width:11.38cqw}
 #jade .looks.choices{width:100%;margin-bottom:.42cqw}
 #jade .looks.choices button{flex:1}
+#jade .choices .feature{display:block;font-size:clamp(10px,1.27cqw,20px);line-height:1.28;font-weight:500;margin-top:.22em}
+#jade .menu .choices button[aria-pressed=true] small{color:var(--text)}
+#jade[data-tight] .choices .feature{display:none}
 #jade .salon .soundspot{display:flex;align-items:center;gap:.75cqw;position:absolute;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));top:calc(4% + var(--safe-t));z-index:1}
 #jade .salon .soundspot button,#jade .salon .soundspot a{background:#03131fba;border:1px solid #fff7da55;box-shadow:0 .15cqw .83cqw #0001;border-radius:var(--curve);color:var(--paper)}
 #jade .salon .soundspot .profileTag{border-radius:3.6cqw}
@@ -522,6 +527,15 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .scenes button{padding-inline:.56cqw}
 #jade .controls button:hover,#jade .looks button[aria-pressed=false]:hover{color:var(--tint)}
 #jade .readRiver:active{background:#fff6ad1c}
+#jade .riverCard{pointer-events:all;cursor:zoom-in;touch-action:manipulation}
+#jade .menu.riverBox .zoomSeat{flex:none;min-height:clamp(25px,3.25cqw,46px);border:0;background:transparent;color:var(--tint);box-shadow:none;padding:.2cqw .7cqw;font-size:clamp(11px,1.59cqw,24px)}
+#jade .menu .riverView.oneSeat{display:block}
+#jade .oneSeat .publicTiles{padding:1cqw .4cqw;gap:.6cqw}
+#jade .oneSeat .publicTiles svg{width:10.35%;max-width:108px}
+#jade .oneSeat .publicRow>div:first-child,#jade .oneSeat .publicRow .shownSets{font-size:clamp(14px,2.2cqw,30px)}
+#jade[data-inset] .controls button .tiny{display:none}
+#jade[data-inset] .controls button{padding-inline:.74cqw;width:5.8cqw;min-width:0}
+#jade[data-inset] .controls{right:calc(var(--safe-r) + .24cqw)}
 #jade .publicRow .shownSets{color:var(--tint)}
 #jade .publicTiles .newest{outline-color:var(--tint)}
 #jade .waitTile{background:var(--well);border-radius:min(var(--curve),1.2cqw);border-color:var(--edge);color:var(--paper)}

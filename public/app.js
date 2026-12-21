@@ -61,7 +61,7 @@ function wan(n){
 const themes={
  jade:{title:'竹影茶庭',note:'竹青绒面 · 立体手牌',trim:'#ffd690',dim:'#15392d',light:'#a1f5d8',
   gilt:'#fffad1 #dea857 #ffe88b #b87639',panel:'#244b42 #0b302f #062529',back:'#75ddb0 #139363 #026344',toe:'#007247 #063f31',face:'#ffffff #fffef4 #fff6df #f6e7c4',edge:'#fffaeb #dccc9a #a08252'},
- moon:{title:'月下锦鲤',note:'蓝湖月色 · 正向大牌',trim:'#a4e9ff',dim:'#101c43',light:'#b9eeff',
+ moon:{title:'月下锦鲤',note:'蓝湖月色 · 正向横排',trim:'#a4e9ff',dim:'#101c43',light:'#b9eeff',
   gilt:'#d8ffff #809ce3 #a3ffff #6685da',panel:'#253e77 #132e61 #121c43',back:'#a4e4fc #4e90d4 #434ea7',toe:'#486db4 #132688',face:'#ffffff #ffffff #f4fbff #d1e5f9',edge:'#ebf5ff #bfd7e9 #7688ab'},
  silk:{title:'锦城灯火',note:'朱红蜀锦 · 四方牌面',trim:'#ffdb8c',dim:'#3e1520',light:'#ffd6a6',
   gilt:'#fffcbb #e1943d #ffe898 #91461f',panel:'#682837 #4b1023 #2b0717',back:'#ffce6a #e38422 #ae451a',toe:'#b7431f #772025',face:'#fffffc #fffef4 #fff3da #ffe9bf',edge:'#fff8cf #d9b769 #9c572f'}
@@ -177,6 +177,7 @@ function fitTable(){
  root.toggleAttribute('data-roomy',next>750)
  root.toggleAttribute('data-short',next<690)
  root.toggleAttribute('data-tight',next<552)
+ root.toggleAttribute('data-inset',padR>32)
  const set=(k,v)=>root.style.setProperty('--'+k,v)
  for(let i=0;i<4;i++){
   set('seat'+i,(seatY(i)*100/tableH)+'%')
@@ -420,7 +421,7 @@ function compass(g,d,left,ask=false){
 function sideField(sets=0){
  const z=arena()
  const top=Math.max(z.top+8,seatY(2)+seatRadius()+9)
- const edge=z.bottom-(compact()?92:109)
+ const edge=z.bottom-(sidePanel()?112:92)
  const band=sets&&!showRail()?clamp((edge-top)*.36,39,82):0
  return {top,edge,band}
 }
@@ -469,7 +470,7 @@ function riverPositions(d,n,sets=0){
   return {cx:angle===180?1600-x:x,cy:first+Math.floor(j/cols)*u*1.22*(d===2?-1:1),u,angle}
  })
 }
-function river(p,d,s,last){
+function river(p,d,last){
  if(!p.river.length)return ''
  const layout=riverPositions(d,p.river.length,p.meld.length)
  return p.river.map((t,j)=>{
@@ -479,7 +480,7 @@ function river(p,d,s,last){
   const w=u*.973,h=u*1.195
   const shade=rect(-w/2,-h/2,w,h,u*.105,'#030c15','opacity=".58"')
   const face=faceAt(t,0,0,w,h)
-  const mark=recent||s===t?rect(-w/2,-h/2,w,h,u*.1,recent?'#ffba181a':'#ffd43355',edge(recent?'#ff8325':'#ffdd31',Math.min(4,u*.09))):''
+  const mark=rect(-w/2,-h/2,w,h,u*.1,recent?'#ffba181a':'#ffd43355',edge(recent?'#ff8325':'#ffdd31',Math.min(4,u*.09))+(recent?'':' class="echo"'))
   const flag=recent?path('M'+(w*.06)+' '+(-h*.49)+'h'+(w*.43)+'v'+(w*.43)+'Z','#ec471c'):''
   return group('translate('+cx+' '+cy+')',group('',
    group('translate(.6 '+Math.min(u*.066,4)+') rotate('+angle+')',shade)+
@@ -488,14 +489,20 @@ function river(p,d,s,last){
  }).join('')
 }
 
-function board(g,focus){
+// The server state and table geometry determine the standing tiles and
+// rivers. A tap changes just the hand and the matching discard highlights.
+let drawnTable
+function board(g){
+ const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.turn,g.left,g.me,
+  g.players,g.log.at(-1),g.last,g.hand,g.offer,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
+ if(drawnTable?.view===view)return drawnTable.art
  const swapping=g.phase==='swap'||(g.phase==='choose'&&g.direction)
  const active=swapping||g.phase==='choose'?-1:(g.turn+4-g.me)%4
  const last=mostRecent(g)
  let content=''
  for(let i=0;i<4;i++){
   const p=g.players[i],d=(i+4-g.me)%4
-  content+=racks(p,d,g)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
+  content+=racks(p,d,g)+river(p,d,last?.i===i)+seat(p,d,i,active===d)
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
  const guide=demo&&$('.scenes')?.hidden
@@ -510,6 +517,7 @@ function board(g,focus){
   path('M216 -13V13','none',edge('#ffffff55',1.4))+
   txt(250,8,(g.round||1)+' 局',21,tint().light,'sans-serif',500))
  content+=(swapping?swapBoard(g):compass(g,active,g.left,g.phase==='ask'))+badge
+ drawnTable={view,art:content}
  return content
 }
 
@@ -785,7 +793,7 @@ function symbol(s){
 }
 function looks(place){
  return '<div class="looks '+place+'" role="group" aria-label="牌桌风格">'+
-  Object.entries(themes).map(([id,q])=>'<button type="button" data-ui="look-'+id+'" title="'+q.note+'" aria-pressed="'+(skin===id)+'">'+symbol(skinIcons[id])+'<span>'+q.title+'</span></button>').join('')+'</div>'
+  Object.entries(themes).map(([id,q])=>'<button type="button" data-ui="look-'+id+'" title="'+q.note+'" aria-pressed="'+(skin===id)+'">'+symbol(skinIcons[id])+'<span>'+q.title+(place==='choices'?'<small class="feature">'+q.note.split(' · ')[1]+'</small>':'')+'</span></button>').join('')+'</div>'
 }
 function setLook(key,redraw=true){
  if(!Object.hasOwn(themes,key))return
@@ -820,7 +828,7 @@ function wordmark(){
   group('translate(453 14) rotate(6)',rect(0,0,41,43,6,'#bd3021',edge('#ffe7a3',1.8))+txt(20.5,32,'蜀',28,'#fff3cd',serif,700))+'</svg><span class="announce">竹里川麻</span>'
 }
 function lobby(){
- lastView=null;raised=null;launched=null
+ lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
   btn('wait','入座试一局','hot mainChoice')+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
@@ -972,20 +980,23 @@ function waits(g,idx){
 
 
 // This panel only uses public discards already visible at the table.
-function riverPanel(g){
+let readerSeat=-1
+function riverPanel(g,only=-1){
  const last=mostRecent(g)
  const rows=range(4,d=>{
   const i=(g.me+d)%4,q=g.players[i]
-  if(!q)return ''
+  if(!q||(only>=0&&d!==only))return ''
   const tiles=q.river.map((t,j)=>{
    const now=last?.i===i&&j===q.river.length-1
    return '<svg class="'+(now?'newest':'past')+'" viewBox="0 0 80 111" role="img" aria-label="'+label(t)+(now?' 最近打出':'')+'">'+use('z'+t,'')+'</svg>'
   }).join('')
   const who=['自己','下家','对家','上家'][d]
-  const melds=q.meld.map(m=>safe(m.kind)+(m.t==null?'':' '+label(m.t))).join('　')
-  return '<section class="publicRow"><div><b>'+who+' · '+safe(q.name)+'</b><small>'+q.river.length+' 张</small></div><div class="publicTiles">'+(tiles||'<small>暂未出牌</small>')+'</div>'+(melds?'<small class="shownSets">'+melds+'</small>':'')+'</section>'
+  const melds=q.meld.map(m=>safe(m.kind)+(m.kind==='暗杠'||m.t==null?'':' '+label(m.t))).join('　')
+  const count=q.river.length+' 张'
+  const detail=only>=0?'<small>'+count+'</small>':btn('river'+d,count+'　放大','zoomSeat')
+  return '<section class="publicRow"><div><b>'+who+' · '+safe(q.name)+'</b>'+detail+'</div><div class="publicTiles">'+(tiles||'<small>暂未出牌</small>')+'</div>'+(melds?'<small class="shownSets">'+melds+'</small>':'')+'</section>'
  })
- return '<div class="read riverView">'+rows+'</div>'
+ return '<div class="read riverView'+(only>=0?' oneSeat':'')+'">'+rows+'</div>'
 }
 const isSelfKong=a=>/^(暗杠|补杠)\d+$/.test(a)
 function actionRow(g){
@@ -997,6 +1008,8 @@ function actionRow(g){
 }
 function pop(k,keep=false){
  if(k)cancelStroke()
+ if(/^river[0-3]$/.test(k)){readerSeat=+k.at(-1);k='river'}
+ else if(k==='river'&&!keep)readerSeat=-1
  const prior=layer
  layer=k
  const panel=$('#overlay');panel.hidden=!k
@@ -1014,7 +1027,7 @@ function pop(k,keep=false){
   body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
  }
  if(k==='book')body='<div class="read">'+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分')).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
- if(k==='river')body=riverPanel(state)
+ if(k==='river')body=riverPanel(state,readerSeat)
  if(k==='chooseKong')body='<div class="waitChoices">'+state.actions.filter(isSelfKong).map(a=>{
   const t=Number(a.slice(2))
   return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')
@@ -1034,7 +1047,7 @@ function pop(k,keep=false){
  }
  if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
  const scroll=keep&&prior===k?$('.read')?.scrollTop:0
- const more=k==='book'?btn('river','牌河大图'):''
+ const more=k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
  const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+more+btn('close','返回','hot')+'</div>'
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
@@ -1095,6 +1108,10 @@ function mountTable(g,art,faces,buttons,ui,announce){
   if(same)node.innerHTML=source
   node._drawn=signature
  }
+ const focus=g.hand[selected]
+ for(const tile of root.querySelectorAll?.('.discardTile[data-kind]')||[]){
+  tile.classList.toggle('match',Number(tile.dataset.kind)===focus)
+ }
  const step=handMetrics().step,layout=cardLayout(g)
  bridgeHand(g,layout)
  for(const {x,i} of layout){
@@ -1129,7 +1146,7 @@ function render(){
  if(w||end){
  roster(g,w,title,seats)
  }else{
- const art=board(g,g.hand[selected]),faces=cards(g,selected)
+ const art=board(g),faces=cards(g,selected)
  // In browsers the selected state is patched without replacing the hit area.
  const pressed=i=>swap?picks.includes(i):i===selected
  const buttons=cardLayout(g).map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
@@ -1262,7 +1279,12 @@ document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancelStr
 root.addEventListener('click',e=>{
  if(swallowed&&e.detail){swallowed=false;e.preventDefault();return}
  const b=e.target.closest('button')
- if(!b||b.disabled)return
+ if(!b){
+  const hit=e.target.closest?.('.riverCard[data-side]')
+  if(hit&&state&&!layer)pop('river'+hit.dataset.side)
+  return
+ }
+ if(b.disabled)return
  if(['sound','music','softer','louder'].includes(b.dataset.ui))return toggle(b.dataset.ui)
  if(audioCtx&&audioCtx.state!=='running'&&(sound||music))audioReady()
  if(!demo&&busy&&busy!=='state'&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return
@@ -1288,6 +1310,7 @@ root.addEventListener('click',e=>{
  if(id==='resetSwap'){picks=[];return render()}
  if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
  if(id==='river'&&layer==='book')bookOrigin='book'
+ if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
  if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
  if(layer==='invite'&&['copy','share'].includes(id))return change(id)
  if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
@@ -1298,7 +1321,10 @@ root.addEventListener('click',e=>{
   fitTable()
   return
  }
- if(id==='theme')return setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
+ if(id==='theme'){
+  setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
+  return toast(tint().title+' · '+tint().note.split(' · ')[1])
+ }
  if(id.startsWith('look-'))return setLook(id.slice(5))
  if(id==='sort')sortOn=!sortOn
  else if(id==='hint')hints=!hints

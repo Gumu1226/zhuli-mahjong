@@ -28,7 +28,7 @@ def capture(p, name):
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
     pic=p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
-    if name in "moon-dense274 moon-dense371 jade-dense390".split():
+    if name in "moon-dense390 jade-dense390".split():
         import base64
         data=base64.b64encode(pic).decode()
         for j in range(0,len(data),6500):

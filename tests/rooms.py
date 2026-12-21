@@ -78,10 +78,24 @@ def check_room(p,origin,skin):
     snap(p,skin+'-table')
     frame(p,844,283,59,59,19)
     snap(p,skin+'-short')
+    for side in (3,1,2,0):
+        p.locator('.riverCard[data-side="'+str(side)+'"]').first.tap()
+        expect(p.locator('.oneSeat .publicRow')).to_have_count(1)
+        expect(p.locator('.oneSeat .publicTiles svg')).to_have_count(7)
+        if side==3:
+            snap(p,skin+'-loupe')
+            p.locator('.riverBox [data-ui=river]').tap()
+            expect(p.locator('.publicRow')).to_have_count(4)
+            p.locator('.publicRow [data-ui=river3]').tap()
+            expect(p.locator('.oneSeat .publicRow')).to_contain_text('上家')
+        p.locator('.riverBox [data-ui=close]').tap()
     frame(p,1180,820)
     snap(p,skin+'-tablet')
     frame(p,852,371)
+    fixed=p.locator('.riverCard').first.element_handle()
     p.locator('[data-pick="13"]').tap()
+    expect(p.locator('.discardTile.match[data-kind="16"]')).to_have_count(1)
+    assert fixed.evaluate('e=>e.isConnected'), 'tap must keep the on-table pieces'
     p.locator('[data-ui="menu"]').tap()
     expect(p.locator('.choices [aria-pressed="true"]')).to_have_attribute('data-ui','look-'+skin)
     snap(p,skin+'-menu')
@@ -109,6 +123,31 @@ def check_room(p,origin,skin):
     for label in ('展开底栏','收起底栏'):
         p.get_by_role('button',name=label).tap()
         expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
+    p.locator('[data-ui=undo]').tap()
+    assert p.locator('.discardTile.match').count()==0
+    p.emulate_media(reduced_motion='no-preference')
+    metrics=p.evaluate("""async () => {
+        const table=document.querySelector('.fieldLayer')
+        const first=table.querySelector('.riverCard')
+        const probe=document.querySelector('[data-pick="13"]')
+        const times=[]
+        for(let j=0;j<10;j++){
+            const t=performance.now()
+            probe.click()
+            document.querySelector('[data-ui=undo]').click()
+            times.push((performance.now()-t)/2)
+            await new Promise(ready=>requestAnimationFrame(ready))
+        }
+        if(!first.isConnected||!probe.isConnected) throw Error('tap replaced a stable element')
+        const chosen=document.querySelector('[data-pick="4"]')
+        chosen.click()
+        chosen.click()
+        const animationCount=[...document.querySelectorAll('.handLayer .grip')].filter(g=>g.getAnimations().length>0).length
+        const flights=document.querySelectorAll('.discardTile.toss0').length
+        return [animationCount,flights,times.sort((a,b)=>a-b)[5]]
+    }""")
+    assert metrics[0]==13 and metrics[1]==1,metrics
+    print('PASS motion, retained nodes, median click JS ms',skin,metrics,flush=True)
     print('PASS skin, preference, play, selection, river, room',skin,flush=True)
 
 def await_ready(p):
