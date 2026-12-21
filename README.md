@@ -60,6 +60,8 @@ node --test tests/*.test.mjs
 python3 -B -m unittest discover -s tests -p '*_test.py'
 ```
 
+场景图使用 WebP。为兼容原安装器的文件大小限制，图像分放在 `public/style.css` 和 `server.mjs` 末尾的 `scenery()` 中。替换后者的图片时要同步改对应的样式路径。文件名为原图 SHA-256 的前 24 位十六进制数加 `.webp`。服务器启动时会核对路径。在线样式只引用带版本的本地图片，构建离线版时将图片原样嵌回。
+
 覆盖规则、随机整局、资料编辑、换牌、动作校验、断线与回座、四个隔离客户端、计分、续局、更新保护和失败恢复。受控发牌只在 tests/fixture.mjs 中使用，正式入口随机洗牌。
 
 浏览器回归需要 Python Playwright、Chromium、WebKit 和中文字体。使用虚拟环境，并在仓库根目录执行以下命令。两种引擎都打开本机真实入口，四个独立的浏览器上下文分别扮演玩家。截图只使用本地测试数据。三桌对比图分别存到 `screens/rooms/compare-table.jpg` 和 `screens/rooms/compare-home.jpg`。密集碰杠和极端手牌用浏览器内的界面样本检查。
