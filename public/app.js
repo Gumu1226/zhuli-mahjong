@@ -640,7 +640,14 @@ function lobby(){
   input.onpaste=e=>{
    const clip=e.clipboardData?.getData('text')?.trim()
    if(!clip)return
-   const part=clip.startsWith(location.origin+'/#')?clip.slice((location.origin+'/#').length):clip.replace(/[\s-]/g,'')
+   let part=clip.replace(/[\s-]/g,'')
+   if(/^https?:\/\//i.test(clip)){
+    try{
+     const url=new URL(clip)
+     if(url.origin!==location.origin||url.pathname!=='/')return
+     part=url.hash.slice(1)
+    }catch{return}
+   }
    if(!/^[1-9]\d{7}$/.test(part))return
    e.preventDefault();input.value=part;targetRoom()
   }
@@ -1247,7 +1254,7 @@ async function api(op,action,watch=false) {
   }
   if(!state){
    pop('')
-   history.replaceState(null,'','#'+code)
+   history.replaceState(null,'','/#'+code)
   }
   if(!state||edit||state.profileVersion!==data.profileVersion){
    const me=data.players[data.me]

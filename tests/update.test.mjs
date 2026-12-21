@@ -179,3 +179,17 @@ test('首屏资源按浏览器能力压缩，解压逐字节相同，私有牌�
   assert.equal(JSON.parse(r.raw).players.length,1)
  }finally{app.closeAllConnections();app.close()}
 })
+
+test('分享应用追加查询参数后仍能打开好友链接，网站不返回局域网入口',async()=>{
+ await session(async({http})=>{
+  const home=await http('/')
+  const incoming=await http('/?from=groupmessage&isappinstalled=0')
+  assert.equal(incoming.status,200)
+  assert.equal(home.data,incoming.data)
+  assert.equal((await http('/phone?from=groupmessage')).status,302)
+  assert.equal((await http('/phone.js?share=1')).status,302)
+  assert.equal((await http('/practice?preview=1')).status,200)
+  assert.equal((await http('/api?from=share',{op:'create',name:'未分配'},true)).status,400)
+  assert.equal((await http('/healthz')).state,'open')
+ })
+})

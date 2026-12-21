@@ -143,7 +143,7 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
    const document={getElementById:id=>{assert(page.includes('id="'+id+'"'));return root},addEventListener:(k,v)=>ev[k]=v}
    const location={hash,href:httpBase+'/'+hash,protocol:site?'https:':'http:',hostname:site?'mahjong.acgncards.com':'127.0.0.1',origin:site?'https://mahjong.acgncards.com':httpBase}
    const localStorage={getItem:k=>storage[i].get(k),setItem:(k,v)=>storage[i].set(k,v)}
-   const context=vm.createContext({document,navigator:{},ResizeObserver,window:{},location,localStorage,AbortSignal,setInterval(){},clearTimeout(){},setTimeout(){},history:{replaceState:(_,__,h)=>location.hash=h},fetch:(path,opts)=>{
+   const context=vm.createContext({document,navigator:{},ResizeObserver,window:{},location,localStorage,AbortSignal,setInterval(){},clearTimeout(){},setTimeout(){},history:{replaceState:(_,__,h)=>{const u=new URL(h,location.href);location.href=u.href;location.hash=u.hash}},fetch:(path,opts)=>{
     if(offline)return Promise.reject(new Error('test disconnect'))
     return fetch(httpBase+path,opts)
    }})

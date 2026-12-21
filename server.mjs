@@ -130,6 +130,9 @@ export function server(deal, direction, clock = Date.now, site = false, release,
   return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    // Sharing apps may append campaign parameters before the room fragment.
+    // Only resolve an exact, allow-listed public resource. API routes stay exact.
+    const resource = req.method==="GET" ? req.url.split("?",1)[0] : "";
     if(site){
       if(req.headers.host!=="mahjong.acgncards.com" || req.socket.remoteAddress!=="127.0.0.1"){
         res.writeHead(421);return res.end();
@@ -147,7 +150,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         }
         res.setHeader("Content-Type","text/plain");return res.end("zhuli-mahjong ready");
       }
-      if(req.url==="/phone"||req.url.startsWith("/phone.")){
+      if(resource==="/phone"||resource.startsWith("/phone.")){
         res.writeHead(302,{Location:"/"});return res.end();
       }
     }
@@ -158,10 +161,10 @@ export function server(deal, direction, clock = Date.now, site = false, release,
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    if (req.method === "GET" && files.has(req.url)) {
-      const [mime, buf] = files.get(req.url);
+    if (files.has(resource)) {
+      const [mime, buf] = files.get(resource);
       res.setHeader("Content-Type", mime);
-      const variants=packed.get(req.url);
+      const variants=packed.get(resource);
       if (variants) {
         res.setHeader("Vary","Accept-Encoding");
         const coding=accepted(req.headers["accept-encoding"]);

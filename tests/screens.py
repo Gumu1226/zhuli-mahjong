@@ -42,6 +42,9 @@ def capture(p, name):
       collisions('.handKey','.handKey')
       collisions('.exposed','.handKey',2)
       collisions('.menuCap h3','.menuCap button')
+      const summary=document.querySelector('.bamboo')
+      if(summary&&summary.scrollHeight>summary.clientHeight+2)problems.push('summary scroll '+summary.scrollHeight+' in '+summary.clientHeight)
+      if(document.querySelector('.art #z0 text,.art #z1 text,.art #z2 text,.art #z8 text'))problems.push('system font in tile')
       if(document.querySelector('#overlay').hidden){
         for(const e of rows('.handKey')){
           const box=rect(e),face=rect(document.querySelector('[data-hand="'+e.dataset.pick+'"]'))
@@ -61,8 +64,8 @@ def capture(p, name):
         print("OCCLUSION",name,qa,flush=True)
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
-    data=p.screenshot(path=str(out),type="jpeg",quality=88,animations="disabled")
-    if os.getenv('BROWSER')=='webkit' and name in ['lobby','compactchoose','readySwap','waitOptions','picked','notch','table852x371','table1180x820','river','replies','end','wait']:
+    data=p.screenshot(path=str(out),type="jpeg",quality=90,animations="disabled")
+    if os.getenv('BROWSER')=='webkit' and name in ['lobby','invited','compactwait','compactend','compactchoose','readySwap','notch','table852x371','table1180x820','river','dense','wait']:
         # Small previews in collapsed CI groups for source reviews without ZIP extraction.
         print("::group::Screenshot "+name,flush=True)
         txt=base64.b64encode(data).decode()
@@ -77,6 +80,15 @@ def inspect(page, url):
     for w,h in [(844,390),(1180,820),(667,260),(852,274)]:
         page.set_viewport_size(dict(width=w,height=h))
         if w!=852:capture(page,'home'+str(w))
+    page.locator('#code').evaluate("""e=>{
+        const ev=new Event('paste',{cancelable:true})
+        Object.defineProperty(ev,'clipboardData',{value:{getData:()=>location.origin+'/?from=share#86753091'}})
+        e.dispatchEvent(ev)
+    }""")
+    expect(page.locator('#code')).to_have_value('86753091')
+    expect(page.locator('#jade[data-invited]')).to_have_count(1)
+    capture(page,'invited')
+    page.locator('#code').fill('')
     page.locator('.profileTag').tap()
     capture(page,'profile')
     page.locator('.profileBox [data-ui=close]').tap()
@@ -88,7 +100,7 @@ def inspect(page, url):
         el.style.setProperty('--safe-r','59px')
         el.style.setProperty('--safe-b','19px')
     }""")
-    for short in ('play','ask','choose','swap'):
+    for short in ('wait','end','play','ask','choose','swap'):
         page.locator('.scenes [data-ui="'+short+'"]').tap()
         capture(page,'compact'+short)
     page.locator('#jade').evaluate("""el=>{

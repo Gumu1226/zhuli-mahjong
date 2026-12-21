@@ -83,7 +83,8 @@ def game(browser,fixture):
                 solo.context.close()
             for i,p in enumerate(pages):
                 p.on('pageerror',lambda e: errors.append(str(e)))
-                p.goto(url if i in (0,2) else a.url)
+                invitation=a.url.replace('/#','/?from=groupmessage#') if i==1 else a.url
+                p.goto(url if i in (0,2) else invitation)
                 p.locator('.profileTag').tap()
                 expect(p.locator('.avatarChoice')).to_have_count(4)
                 p.locator('#profileName').fill('竹'+str(i))
