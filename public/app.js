@@ -121,9 +121,12 @@ let tableH=750, padL=0, padR=0, bleedT=0, bleedB=0
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const gapY=()=>tableH-750
 const compact=()=>tableH<740
+// Tall landscapes can show a larger tile face while keeping the physical
+// height/width ratio. The hand, the hit areas, and the centre scale together.
+const extraRoom=()=>clamp((tableH-830)/230,0,1)
 function handMetrics(){
- const h=compact()?clamp(Math.round(tableH*.235),102,139):139
- const step=Math.min(99,h*.851,(1600-2*Math.max(padL,padR)-40)/14)
+ const h=compact()?clamp(Math.round(tableH*.235),102,139):139+Math.round(13*extraRoom())
+ const step=Math.min(99+8*extraRoom(),h*.851,(1600-2*Math.max(padL,padR)-40)/14)
  const lift=compact()?Math.round(h*.145):22
  const base=compact()?15.5:31.5
  const y=tableH-base-h*.5
@@ -135,8 +138,8 @@ function arena(){
  const bottom=handMetrics().top-12
  const mid=(top+bottom)*.5
  const span=bottom-top
- const hubH=clamp(span*(skin==='moon'?.34:.36),85,185)
- const hubW=clamp(2*hubH+42,242,336)
+ const hubH=clamp(span*(skin==='moon'?.34:.36),85,185+21*extraRoom())
+ const hubW=clamp(2*hubH+42,242,336+40*extraRoom())
  const railPad=Math.max(padL,padR)
  const rackX=showRail()?Math.min(352,303+railPad*.4):railPad+(sidePanel()?158:222)
  return {top,bottom,mid,span,hubH,hubW,rackX}
@@ -154,7 +157,7 @@ const seatRadius=()=>miniPanel()?clamp(Math.round(36+(tableH-470)*.08),35,44):cl
 const sideRadius=()=>miniPanel()?clamp(Math.round(33+(tableH-476)*.12),31,43):seatRadius()
 function seatY(d){
  const {mid,bottom}=arena(),r=seatRadius()
- if(d===0)return compact()?bottom-r-4:tableH-245
+ if(d===0)return compact()?bottom-r-4:bottom-40.5
  if(d===2)return compact()?r+5:55
  if(miniPanel())return 83+sideRadius()+clamp((tableH-470)*.38,0,39)
  if(sidePanel())return clamp(mid-60,159,bottom-213)
@@ -385,7 +388,7 @@ function compass(g,d,left,ask=false){
  const turn=ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=responding||d===0&&!ask
- const radius=clamp(h*.405,32,71)
+ const radius=clamp(h*.405,32,71+9*extraRoom())
  const tx=last?(moon?h*.46:radius*.92):0
  const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
  const title=last?source+' '+label(last.t):'血战到底'
@@ -413,7 +416,7 @@ function compass(g,d,left,ask=false){
  if(last){
   body+=group('translate('+slot+' 0)',faceAt(last.t,0,0,radius*1.45,radius*2.01),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
  }
- const word=clamp(h*.189,17,31)
+ const word=clamp(h*.189,17,31+3*extraRoom())
  const titleSize=moon&&last?Math.min(word,half*.177):word
  body+=txt(tx,-h*.203,title,titleSize,'#fffefa','sans-serif',700)+
    txt(tx,h*.048,turn,word,bright?z:'#e5faff','sans-serif',650)+
@@ -450,11 +453,12 @@ function riverGrid(d,n,sets=0){
  const center=side?(d===1?1600-(inside+outer)/2:(inside+outer)/2):800
  // Allocate a complete row from the first discard. A second tile must not
  // move the first one. Phone sides read horizontally in the moon room.
- const preferred=side?(w>325?5:4):7
+ const spacious=tableH>=960
+ const preferred=side?(w>325?5:4)-(spacious?1:0):spacious?6:7
  const max=side?8:14
  let cols=preferred,u=0
  for(let i=preferred;i<=max;i++){
-  const unit=Math.min(68,w/i,h/(Math.ceil(n/i)*1.22))
+  const unit=Math.min(68+16*extraRoom(),w/i,h/(Math.ceil(n/i)*1.22))
   if(unit>u*1.06){u=unit;cols=i}
  }
  const rows=Math.ceil(n/cols)
@@ -1220,6 +1224,7 @@ function submitTile(i,up=0,dx=0){
  send('打'+card.t)
 }
 function clearPending(){
+ root.removeAttribute?.('data-drag-edge')
  const tile=$('[data-pending]')
  tile?.querySelector?.('.grip')?.removeAttribute('transform')
  tile?.removeAttribute?.('data-pending')
@@ -1266,6 +1271,7 @@ function cancelStroke(discardClick=true,commit=false){
  old.face.removeAttribute('data-push')
  if(old.drag){
   root.removeAttribute('data-dragging')
+  if(!commit||demo)root.removeAttribute('data-drag-edge')
   if(old.hint)old.hint.hidden=true
   if(!commit&&old.grip.isConnected&&globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
    old.grip.animate?.([{transform:'translate('+old.tx+'px,'+old.ty+'px)'},{transform:'translate(0,0)'}],
@@ -1284,9 +1290,11 @@ root.addEventListener('pointerdown',e=>{
  const face=$('[data-hand="'+i+'"]'),grip=face?.querySelector('.grip')
  if(!grip)return
  for(const tween of grip.getAnimations?.()||[])tween.cancel()
- const rect=target.getBoundingClientRect(),width=$('#desk').getBoundingClientRect().width
+ const rect=target.getBoundingClientRect(),board=$('#desk').getBoundingClientRect()
+ const width=board.width,position=(rect.x+rect.width/2-board.left)/width
  stroke={i,face,grip,target,id:e.pointerId,x:e.clientX,y:e.clientY,h:rect.height,scale:1600/width,
-  round:state.round,v:state.version,hand:state.hand.join(','),drag:false,hint:$('.dragHint'),kind:label(state.hand[i])}
+  round:state.round,v:state.version,hand:state.hand.join(','),drag:false,hint:$('.dragHint'),kind:label(state.hand[i]),
+  edge:position<.26?'left':position>.61?'right':'middle'}
  try{target.setPointerCapture(e.pointerId)}catch{}
 })
 root.addEventListener('pointermove',e=>{
@@ -1294,6 +1302,7 @@ root.addEventListener('pointermove',e=>{
  if(!s||e.pointerId!==s.id)return
  const dx=e.clientX-s.x,dy=e.clientY-s.y
  if(!s.drag&&dx*dx+dy*dy<100)return
+ if(!s.drag)root.setAttribute('data-drag-edge',s.edge)
  s.drag=true
  if(e.cancelable)e.preventDefault()
  const {step,h}=handMetrics()

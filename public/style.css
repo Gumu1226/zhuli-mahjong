@@ -534,7 +534,9 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .scenes button[data-ui=theme]{color:var(--tint);border-color:var(--edge);border-radius:var(--curve)}
 #jade .scenes button{padding-inline:.56cqw}
 #jade .dragHint[hidden]{display:none}
-#jade[data-dragging] .moveLayer :is(.move,.stat:not(.dragHint)){visibility:hidden}
+#jade[data-dragging] .moveLayer :is(.move,.tips,.stat:not(.dragHint)){visibility:hidden}
+#jade[data-drag-edge=left] :is(.at0,[data-seat="0"]){opacity:0;pointer-events:none}
+#jade[data-drag-edge=right] .stat.dragHint{right:auto;left:max(17cqw,calc(var(--safe-l) + 14cqw))}
 #jade .stat.dragHint{font-weight:700;color:var(--paper);border:1px solid var(--edge);background:var(--well);padding:.7cqw 1.35cqw;white-space:nowrap}
 #jade[data-dragging=release] .stat.dragHint{color:#fff1b7;border-color:#ffc260;background:#231a12f0}
 #jade .controls button:hover,#jade .looks button[aria-pressed=false]:hover{color:var(--tint)}

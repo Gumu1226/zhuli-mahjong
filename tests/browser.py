@@ -21,6 +21,7 @@ def drag_tile(p,key,dx,dy,return_hand=False):
     def check_ready():
         expect(p.locator('.dragHint')).to_be_visible()
         expect(p.locator('.dragHint')).to_contain_text('松手打出')
+        assert p.locator('.boardFaces .at0.portrait').evaluate("e=>getComputedStyle(e).opacity==='0'")
         local_frame(p,'swipe')
     def check_cancel():
         expect(p.locator('.dragHint')).to_contain_text('松手取消')
@@ -233,6 +234,8 @@ def game(browser,fixture):
                 drag_tile(a,first,3,-65)
                 expect(b.locator('[data-a="胡"]')).to_be_visible()
                 expect(a.locator('.handKey')).to_have_count(13)
+                expect(a.locator('#jade[data-drag-edge]')).to_have_count(0)
+                expect(a.locator('.boardFaces .at0.portrait')).to_have_css('opacity','1')
                 assert len(state(a)['players'][0]['river'])==1
                 assert a.locator('#jade').evaluate("el=>el.style.getPropertyValue('--throw-x').endsWith('px')")
                 assert b.locator('#jade').evaluate("el=>el.style.getPropertyValue('--from-x').endsWith('px')")

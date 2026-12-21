@@ -182,6 +182,8 @@ def check_room(p,origin,skin):
     print('PASS rotation, eleven landscape sizes, safe area',skin,flush=True)
     frame(p,844,283,59,59,19)
     snap(p,skin+'-short')
+    if skin=='moon':
+        assert p.locator('[data-side="3"].riverCard').first.bounding_box()['width']>=29
     for side in (3,1,2,0):
         p.locator('.riverCard[data-side="'+str(side)+'"]').first.tap()
         expect(p.locator('.oneSeat .publicRow')).to_have_count(1)
@@ -193,9 +195,27 @@ def check_room(p,origin,skin):
             p.locator('.publicRow').filter(has=p.locator('[data-ui=river3]')).tap()
             expect(p.locator('.oneSeat .publicRow')).to_contain_text('上家')
         p.locator('.riverBox [data-ui=close]').tap()
+    frame(p,852,371,59,59,21)
+    snap(p,skin+'-safe')
+    if skin=='moon':
+        assert p.locator('[data-side="3"].riverCard').first.bounding_box()['width']>=30
     frame(p,1180,820)
     snap(p,skin+'-tablet')
     frame(p,852,371)
+    key=p.locator('[data-pick="13"]')
+    box=key.bounding_box()
+    x,y=box['x']+.5*box['width'],box['y']+.5*box['height']
+    p.mouse.move(x,y)
+    p.mouse.down()
+    p.mouse.move(x-4,y-70,steps=6)
+    expect(p.locator('.dragHint')).to_contain_text('松手打出')
+    assert p.locator('.dragHint').bounding_box()['x']<x/2
+    snap(p,skin+'-stroke')
+    p.mouse.move(x,y,steps=7)
+    expect(p.locator('.dragHint')).to_contain_text('松手取消')
+    p.mouse.up()
+    expect(p.locator('#jade[data-drag-edge]')).to_have_count(0)
+    expect(p.locator('.handKey')).to_have_count(14)
     fixed=p.locator('.riverCard').first.element_handle()
     p.locator('[data-pick="8"]').tap()
     expect(p.locator('.discardTile.match[data-kind="9"]')).to_have_count(2)
