@@ -38,7 +38,7 @@ jobs:
           "$RUNNER_TEMP/pw/bin/playwright" install --with-deps "$BROWSER"
       - name: Exercise presets and render synthetic rooms
         env:
-          REPORT_FRAMES: ${{ matrix.browser == 'webkit' && 'compare-table moon-friends moon-loupe moon-ask jade-table' || 'compare-home silk-friends moon-menu silk-table moon-table' }}
+          REPORT_FRAMES: ${{ matrix.browser == 'webkit' && 'compare-table jade-table jade-short jade-tablet moon-short' || 'silk-table silk-tablet moon-tablet jade-selection' }}
         run: |
           node build.mjs
           python tests/rooms.py

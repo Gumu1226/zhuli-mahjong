@@ -134,12 +134,13 @@ def check_room(p,origin,skin):
     snap(p,skin+'-table')
     if skin=='moon':
         expect(p.locator('.rack')).to_have_count(0)
+    if skin!='silk':
         for side in (1,3):
             row=p.locator('.riverCard[data-side="'+str(side)+'"]')
             left=row.first.bounding_box()
             next_tile=row.nth(1).bounding_box()
             assert abs(left['y']-next_tile['y'])<1 and left['x']+left['width']<next_tile['x']+2
-    else:
+    if skin!='moon':
         for side in (1,3):
             tiles=p.locator('.side'+str(side)+' .standing')
             expect(tiles).to_have_count(13)

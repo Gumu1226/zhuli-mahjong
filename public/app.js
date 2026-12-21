@@ -71,7 +71,7 @@ let skin=defaultSkin
 const tint=()=>themes[skin]
 const sidePanel=()=>tableH>=570
 const showRail=()=>skin!=='moon'&&tableH>=570&&Math.max(padL,padR)<158
-const orientRiver=d=>skin==='moon'?0:([0,-90,skin==='silk'?180:0,90][d])
+const orientRiver=d=>skin==='silk'?[0,-90,180,90][d]:0
 // The unmarked top is ivory. The contrasting foot shows the glaze on the
 // other side even when a tile is lying flat in a discard pile.
 function tiles(){
@@ -416,8 +416,8 @@ function compass(g,d,left,ask=false){
  return group('translate(800 '+mid+')',body,'class="turnIndicator"')
 }
 
-// The physical table lays each side's discards in reading order from
-// that seat. The moon room faces every tile toward the local reader.
+// Silk follows the orientation of each seat. Jade keeps standing hands
+// but turns the discards face-up to the reader, like the spacious moon room.
 function sideField(sets=0){
  const z=arena()
  const top=Math.max(z.top+8,seatY(2)+seatRadius()+9)
@@ -428,7 +428,7 @@ function sideField(sets=0){
 function riverGrid(d,n,sets=0){
  const {top,bottom,mid,hubH,rackX}=arena()
  const side=d%2===1
- const inside=538,outer=rackX+(showRail()?47:30)
+ const inside=538,outer=rackX+(showRail()&&skin==='silk'?47:30)
  const w=side?inside-outer:504
  const field=sideField(sets)
  const oppTop=centeredOpponent()?field.top+3:top+4
@@ -477,6 +477,14 @@ function river(p,d,last){
   const {cx,cy,u,angle}=layout[j]
   const recent=last&&j===p.river.length-1
   const fx=recent&&justDiscarded?' discarding toss'+d:''
+  if(fx&&d!==0){
+   const {rackX,mid}=arena()
+   const rail=showRail()?rackX-54:(d===3?padL:padR)+110
+   const x=d===2?800:d===3?rail:1600-rail
+   const y=d===2?48:mid-48
+   root.style.setProperty('--from-x',(x-cx).toFixed(1)+'px')
+   root.style.setProperty('--from-y',(y-cy).toFixed(1)+'px')
+  }
   const w=u*.973,h=u*1.195
   const shade=rect(-w/2,-h/2,w,h,u*.105,'#030c15','opacity=".58"')
   const face=faceAt(t,0,0,w,h)
@@ -799,6 +807,7 @@ function setLook(key,redraw=true){
  if(!Object.hasOwn(themes,key))return
  skin=key
  root.setAttribute?.('data-skin',skin)
+ document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
  for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))
  if(!redraw)return
  persist('zhuli-look',skin)
@@ -1186,8 +1195,20 @@ function submitTile(i,up=0){
  const y=card.y-(selected===i?lift:0)-clamp(up,0,h*1.1)
  launched={geometry,x:card.x,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
  if(demo)selected=i
- else $('[data-hand="'+i+'"]')?.setAttribute?.('data-pending','')
+ else{
+  const face=$('[data-hand="'+i+'"]')
+  face?.setAttribute?.('data-pending','')
+  if(up>0){
+   const grip=face?.querySelector?.('.grip')
+   grip?.setAttribute('transform','translate(0 '+(-clamp(up,0,h*1.1)*139/h).toFixed(1)+')')
+  }
+ }
  send('打'+card.t)
+}
+function clearPending(){
+ const tile=$('[data-pending]')
+ tile?.querySelector?.('.grip')?.removeAttribute('transform')
+ tile?.removeAttribute?.('data-pending')
 }
 function pointOfRelease(g){
  const q=g.players[g.me],n=q.river.length
@@ -1545,7 +1566,7 @@ async function api(op,action,watch=false) {
   }
   busy=false
   if(op==='act'){
-   $('[data-pending]')?.removeAttribute?.('data-pending')
+   clearPending()
    if(!done)launched=null
   }
   root.toggleAttribute('data-sending',false)
@@ -1555,7 +1576,7 @@ async function api(op,action,watch=false) {
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
   else if(n&&state){
    launched=null
-   $('[data-pending]')?.removeAttribute?.('data-pending')
+   clearPending()
    if(done)toast('牌局已更新，请重新选择')
   }
   watchAgain()

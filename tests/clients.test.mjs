@@ -534,8 +534,8 @@ test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留�
    for(let i=0;i<n;i++){
     const a=cards[i]
     assert(a.u>0)
-    assert.equal(a.angle,theme==='moon'?0:[0,-90,theme==='silk'?180:0,90][d])
-    if(theme==='moon'&&d%2&&i===1)assert(a.cy===cards[0].cy&&a.cx>cards[0].cx)
+    assert.equal(a.angle,theme==='silk'?[0,-90,180,90][d]:0)
+    if(theme!=='silk'&&d%2&&i===1)assert(a.cy===cards[0].cy&&a.cx>cards[0].cx)
     const w=a.u*(Math.abs(a.angle)===90?1.195:.973)
     const height=a.u*(Math.abs(a.angle)===90?.973:1.195)
     assert(a.cx>=w/2&&a.cx<=1600-w/2&&a.cy>=height/2&&a.cy<=z.bottom-height/2)
