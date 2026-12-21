@@ -1,6 +1,7 @@
 """Verify the three selectable rooms against the actual entry and demo UI."""
 import base64
 import os
+import re
 import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -34,6 +35,9 @@ def snap(p,name):
 
 def report(name,data):
     print("ROOM",name,len(data),flush=True)
+    if name in ("compare-home","moon-home","moon-tinyhome","moon-friends","guest-profile"):
+        b=base64.b64encode(data).decode("ascii")
+        for j in range(0,len(b),6500):print('PREVIEW/'+name+'/'+str(j)+'/'+b[j:j+6500],flush=True)
 
 def scene(p,key):
     if not p.locator('.scenes').is_visible():
@@ -109,19 +113,24 @@ def check_room(p,origin,skin):
     p.remove_listener('request',observe)
     print('PASS cold lobby loads exactly two distinct images',flush=True)
     tab=p.locator('.foyer [data-ui="look-'+skin+'"]')
-    p.locator('#name').fill('山岚')
+    expect(p.locator('#name')).to_have_count(0)
+    expect(p.locator('.brand input')).to_have_count(1)
+    expect(p.locator('#code')).to_be_visible()
+    nickname=p.locator('.profileTag small').inner_text()
+    assert re.fullmatch('竹友[0-9]{2}',nickname)
     tab.tap()
     expect(tab).to_have_attribute('aria-pressed','true')
-    expect(p.locator('#name')).to_have_value('山岚')
+    expect(p.locator('.profileTag small')).to_have_text(nickname)
     p.reload()
     expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
     frame(p,852,371)
     await_ready(p)
     snap(p,skin+'-home')
-    p.locator('#name').fill('清风')
+    expect(p.locator('.profileTag small')).to_have_text(nickname)
     p.locator('#create').tap()
     expect(p.locator('[data-ui=invite]')).to_be_visible()
     expect(p.locator('.guest .vacant')).to_have_count(3)
+    expect(p.locator('.guest').first).to_contain_text(nickname)
     snap(p,skin+'-friends')
     p.locator('.guest.empty').first.tap(position={'x':15,'y':16})
     expect(p.locator('[data-ui=copyCode]')).to_contain_text(p.url.split('#')[1])
@@ -143,6 +152,7 @@ def check_room(p,origin,skin):
     await_ready(p)
     p.reload()
     await_ready(p)
+    expect(p.locator('.profileTag small')).to_have_text(nickname)
     frame(p,844,283,59,59,19)
     snap(p,skin+'-tinyhome')
     p.get_by_role('button',name='试一局',exact=True).tap()
@@ -297,6 +307,89 @@ def check_room(p,origin,skin):
     print('PASS motion, retained nodes, median click JS ms',skin,metrics,flush=True)
     print('PASS skin, preference, play, selection, river, room',skin,flush=True)
 
+def check_guests(browser,origin):
+    """Force a collision in four isolated profiles, using the normal live entry."""
+    names=['竹友98','竹友99','竹友00','竹友01']
+    pages=[]
+    def new_page():
+        p=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,reduced_motion='reduce')
+        pages.append(p)
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.set_default_timeout(6800)
+        return p
+    try:
+        for i,nickname in enumerate(names):
+            p=new_page()
+            p.add_init_script("if(!localStorage.getItem('bamboo-guest'))localStorage.setItem('bamboo-guest','竹友98')")
+            p.goto(origin if i in (0,2) else pages[0].url)
+            await_ready(p)
+            expect(p.locator('.profileTag small')).to_have_text('竹友98')
+            expect(p.locator('.salon input')).to_have_count(1)
+            if i:
+                if i==2:p.locator('#code').fill(code)
+                expect(p.locator('#code')).to_have_value(code)
+                if i==3:
+                    p.locator('.profileTag').tap()
+                    expect(p.locator('#profileName')).to_have_value('竹友98')
+                    p.locator('.avatarChoice').nth(2).tap()
+                    snap(p,'guest-profile')
+                    p.locator('.profileBox [data-ui=saveProfile]').tap()
+                    expect(p.locator('#code')).to_have_value(code)
+                    expect(p.locator('.profileTag .p2')).to_be_visible()
+            p.locator('#join' if i else '#create').tap()
+            expect(p.locator('.guest').nth(i)).to_contain_text(nickname+'（我）')
+            if not i:code=p.url.split('#')[1]
+            assert p.evaluate("localStorage.getItem('bamboo-guest')")==nickname
+            assert p.evaluate("localStorage.getItem('bamboo-nick')") is None
+        for i,p in enumerate(pages):
+            expect(p.locator('.guest:not(.empty)')).to_have_count(4)
+            for j,nickname in enumerate(names):
+                expect(p.locator('.guest').nth(j)).to_contain_text(nickname)
+        p=pages[3]
+        seat=p.evaluate("localStorage.getItem('bamboo-'+location.hash.slice(1))")
+        p.reload()
+        expect(p.locator('.guest').nth(3)).to_contain_text('竹友01（我）')
+        expect(p.locator('.guest').nth(3).locator('.p2')).to_be_visible()
+        assert seat and seat==p.evaluate("localStorage.getItem('bamboo-'+location.hash.slice(1))")
+        assert p.evaluate("localStorage.getItem('bamboo-nick')") is None
+        for p in pages:p.get_by_role('button',name='准备',exact=True).tap()
+        for i,p in enumerate(pages):expect(p.locator('.handKey')).to_have_count(13+(i==0))
+        print('PASS four guest seats, collision, avatar, refresh and deal',flush=True)
+    finally:
+        for p in pages:p.context.close()
+
+    pages.clear()
+    try:
+        for i in range(2):
+            p=new_page()
+            p.goto(origin)
+            if i:p.locator('#code').fill(code)
+            p.locator('.profileTag').tap()
+            p.locator('#profileName').fill('晚风')
+            p.locator('.profileBox [data-ui=saveProfile]').tap()
+            expect(p.locator('.profileTag small')).to_have_text('晚风')
+            if not i:
+                p.reload()
+                expect(p.locator('.profileTag small')).to_have_text('晚风')
+                p.locator('#create').tap()
+                expect(p.locator('.guest').first).to_contain_text('晚风')
+                code=p.url.split('#')[1]
+        expect(p.locator('#code')).to_have_value(code)
+        p.locator('#join').tap()
+        expect(p.locator('#profileHint')).to_contain_text('同桌')
+        expect(p.locator('#profileName')).to_have_value('晚风')
+        assert p.evaluate("localStorage.getItem('bamboo-nick')")=='晚风'
+        expect(pages[0].locator('.guest:not(.empty)')).to_have_count(1)
+        p.locator('#profileName').fill('清风')
+        p.locator('.profileBox [data-ui=saveProfile]').tap()
+        expect(p.locator('#code')).to_have_value(code)
+        p.locator('#join').tap()
+        expect(p.locator('.guest').nth(1)).to_contain_text('清风（我）')
+        expect(pages[0].locator('.guest').nth(1)).to_contain_text('清风')
+        print('PASS custom nickname saved, conflict prompts edit, room code retained',flush=True)
+    finally:
+        for p in pages:p.context.close()
+
 def await_ready(p):
     expect(p.locator('#create')).to_be_visible()
     expect(p.locator('.foyer button')).to_have_count(3)
@@ -318,6 +411,7 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),st
                     print('PAGE',p.locator('body').inner_text()[:320],flush=True)
                     raise
                 finally:p.context.close()
+            check_guests(browser,origin)
             retina=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,device_scale_factor=3,reduced_motion='reduce')
             retina.goto(origin+'/practice?table=moon&scene=play')
             expect(retina.locator('.handKey')).to_have_count(14)

@@ -240,6 +240,9 @@ export function server(deal, direction, clock = Date.now, site = false, release,
           typeof name === "string" && /^[\p{L}\p{N}_-]{1,10}$/u.test(name),
           "昵称限 1–10 个文字、数字、下划线或短横线",
         );
+        if (body.autoNick !== undefined) {
+          check(fresh && body.autoNick === true && /^竹友[0-9]{2}$/.test(name), "默认昵称无效");
+        }
         if (op === "create") {
           // Synchronous check after the request body is complete. No await until rooms.set.
           check(!site || !release?.paused(), "牌桌正在更新，请稍后再建房");
@@ -268,6 +271,14 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       check(g, "房间不存在或已过期");
       if (fresh) {
         check(g.phase === "wait","本桌已开局，请使用原浏览器回座");
+        // Resolve generated names only. This and seat creation are synchronous,
+        // so even concurrent joins cannot claim the same display name.
+        if (body.autoNick === true) {
+          const start = Number(name.slice(2));
+          for (let n = 1; n <= g.players.length && g.players.some(q => q.name === name); n++) {
+            name = "竹友" + String((start + n) % 100).padStart(2, "0");
+          }
+        }
         check(
           !g.players.some((q) => q.name === name),
           "昵称已占用，请在原浏览器恢复",

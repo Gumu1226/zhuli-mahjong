@@ -740,14 +740,29 @@ let savedNick=stored('bamboo-nick'),savedAvatar=stored('bamboo-avatar')
 savedNick=validNick(savedNick)?savedNick:''
 savedAvatar=typeof savedAvatar==='string'&&/^[0-3]$/.test(savedAvatar)?+savedAvatar:undefined
 let draftFace=0,draftVersion=0,savingProfile=false
-const profileName=()=>savedNick||(demo?'阿竹':'')
-function rememberProfile(name,avatar){
+// A generated name is not a profile choice. Keep it separate so a
+// collision may change its number, never a name the player has chosen.
+let guestNick=stored('bamboo-guest')
+if(!/^竹友[0-9]{2}$/.test(guestNick))guestNick=''
+function profileName(){
+ if(savedNick)return savedNick
+ if(guestNick)return guestNick
+ if(demo)return '阿竹'
+ guestNick='竹友'+(10+Math.floor(Math.random()*90))
+ persist('bamboo-guest',guestNick)
+ return guestNick
+}
+function rememberProfile(name,avatar,automatic=false){
  if(!validNick(name)||!validFace(avatar))return
- savedNick=name;savedAvatar=avatar
- persist('bamboo-nick',name);persist('bamboo-avatar',String(avatar))
+ if(!savedNick&&(automatic||name===guestNick)&&/^竹友[0-9]{2}$/.test(name)){
+  guestNick=name;persist('bamboo-guest',name)
+ }else{
+  savedNick=name;persist('bamboo-nick',name)
+ }
+ savedAvatar=avatar;persist('bamboo-avatar',String(avatar))
 }
 function badge(){
- return portrait(savedAvatar??0)+'<span><b>我的资料</b><small>'+safe(profileName()||'选头像 · 改昵称')+'</small></span>'
+ return portrait(savedAvatar??0)+'<span><b>我的资料</b><small>'+safe(profileName())+'</small></span>'
 }
 function drawChoices(){
  const names=['青衣女子','剑客','熊猫','银发姑娘']
@@ -761,7 +776,10 @@ function profileDialog(panel){
   '<label for="profileName">昵称<input id="profileName" placeholder="输入昵称" maxlength="10" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>'+
   '<div id="avatarOptions" role="group" aria-label="选择头像"></div><small id="profileHint" role="status">昵称限 1–10 个字，同桌可选相同头像</small>'+
   '<div class="navrow">'+btn('close','取消')+btn('saveProfile','保存','hot')+'</div></div>'
- $('#profileName').value=p?.name??(demo?profileName():$('#name').value)
+ $('#profileName').value=p?.name??profileName()
+ if(!savedNick&&guestNick&&$('#profileName').value===guestNick){
+  $('#profileName').onfocus=e=>{e.target.select?.();e.target.onfocus=null}
+ }
  $('#profileName').oninput=()=>{
   const hint=$('#profileHint')
   if(hint.className==='problem'){
@@ -800,10 +818,7 @@ function saveProfile(){
  if(state)applyProfile(state,state.players[state.me],name,avatar)
  pop('')
  if(state)render()
- else{
-  if(!demo)$('#name').value=name
-  $('.profileTag').innerHTML=badge()
- }
+ else $('.profileTag').innerHTML=badge()
  toast('资料已保存')
 }
 
@@ -863,11 +878,9 @@ function lobby(){
  const entry=demo?
   btn('wait','入座试一局','hot mainChoice')+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
-  `<input aria-label="昵称" placeholder="你的昵称" id="name" autocomplete="nickname" maxlength="10" autocapitalize="off" enterkeyhint="go" spellcheck="false"><button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
+  `<button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
  $('#desk').innerHTML=svg(defs())+`<div class="salon"><div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">四人好友房　·　血战到底</div>${entry}</div></div>`
  if(!demo){
-  $('#name').value=profileName()
-  $('#name').oninput=()=>{$('.profileTag small').textContent=$('#name').value.trim()||'选头像 · 改昵称'}
   const input=$('#code')
   input.value=code
   const targetRoom=()=>root.toggleAttribute('data-invited',/^[1-9]\d{7}$/.test(input.value.trim()))
@@ -1412,7 +1425,6 @@ root.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}
  if(e.key==='Enter'&&!layer&&!demo&&!e.isComposing&&e.keyCode!==229){
   if(e.target?.id==='code'){e.preventDefault();$('#join').click()}
-  else if(e.target?.id==='name'){e.preventDefault();$($('#code').value.trim()?'#join':'#create').click()}
  }
 })
 
@@ -1547,11 +1559,11 @@ async function api(op,action,watch=false) {
  }
  const fresh=op==='create'||op==='join'
  const edit=op==='profile'
- const name=fresh?$('#name').value.trim():edit?action.name:undefined
+ const autoNick=fresh&&!savedNick
+ const name=fresh?profileName():edit?action.name:undefined
  const avatar=fresh?savedAvatar:edit?action.avatar:undefined
  if(fresh){
-  if(!validNick(name)){$('#name').focus?.();return toast('昵称填 1–10 个汉字、字母、数字、下划线或短横线')}
-  try{localStorage.setItem('bamboo-nick',stored('bamboo-nick')||'')}catch{return toast('浏览器不能保存座位，请允许本站存储')}
+  try{localStorage.setItem(autoNick?'bamboo-guest':'bamboo-nick',name)}catch{return toast('浏览器不能保存座位，请允许本站存储')}
  }
  if(edit)profileBusy(true)
  const controller=globalThis.AbortController?new AbortController():{}
@@ -1563,7 +1575,7 @@ async function api(op,action,watch=false) {
  try{
   const r=await fetch('/api',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({op,waitFor:watch&&state&&!broken?notice:undefined,code:op==='create'?undefined:code,name,avatar,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
+   body:JSON.stringify({op,waitFor:watch&&state&&!broken?notice:undefined,code:op==='create'?undefined:code,name,avatar,autoNick:autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
     action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version}),
    signal:controller.signal||globalThis.AbortSignal?.timeout?.(6500)
   })
@@ -1574,7 +1586,10 @@ async function api(op,action,watch=false) {
   if(data.error){
    if(op==='state'&&/过期|不存在|凭据无效/.test(data.error))forget()
    if(edit)profileError(data.error)
-   else toast(data.error)
+   else if(op==='join'&&data.error.startsWith('昵称已占用')){
+    pop('profile')
+    profileError('同桌已有人用这个昵称，请改名后再点加入')
+   }else toast(data.error)
    return
   }
   if(data.leftRoom){forget();toast('已离开房间');return}
@@ -1589,7 +1604,7 @@ async function api(op,action,watch=false) {
   }
   if(!state||edit||state.profileVersion!==data.profileVersion){
    const me=data.players[data.me]
-   rememberProfile(me.name,me.avatar)
+   rememberProfile(me.name,me.avatar,autoNick)
   }
   if(edit){pop('');toast('资料已保存')}
   if(JSON.stringify(state)!==JSON.stringify(data)){

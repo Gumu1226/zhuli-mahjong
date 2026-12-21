@@ -126,7 +126,8 @@ def game(browser,fixture):
                   return dialog.scrollWidth<=dialog.clientWidth+1 && dialog.scrollHeight<=dialog.clientHeight+1 && save.bottom<box.bottom && faces.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=box.left&&r.right<=box.right&&(!i||r.left>faces[i-1].right))
                 }""")
                 click(p,'保存')
-                expect(p.locator('#name')).to_have_value('竹'+str(i))
+                expect(p.locator('.profileTag small')).to_have_text('竹'+str(i))
+                expect(p.locator('#name')).to_have_count(0)
                 if i==2:p.locator('#code').fill(a.url.split('#')[1])
                 if i:
                     expect(p.locator('#jade[data-invited]')).to_have_count(1)
