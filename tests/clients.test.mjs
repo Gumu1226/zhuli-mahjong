@@ -176,7 +176,8 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
    await u.trigger({ui:'avatar'+(i===2?3:i)})
    await u.trigger({ui:'saveProfile'})
    if(i===2)assert.equal(u.node('#code').value,clientsUI[0].location.hash.slice(1))
-   const q=await u.trigger({id:i?'join':'create'})
+   if(!i)await u.trigger({id:'create'})
+   const q=await u.trigger(i?{id:'join'}:{ui:'confirmRoom'})
    assert.equal(q.players[i].avatar,i===2?3:i)
    assert.equal(q.me,i)
    if(i===0){

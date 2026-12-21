@@ -172,6 +172,7 @@ def stress(browser,url,errors):
         expect(badge).to_have_text(names[0])
         assert badge.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         p.locator('#create').tap()
+        p.locator('[data-ui=confirmRoom]').tap()
         expect(p.locator('.handKey')).to_have_count(len(hand))
         p.locator('#jade').evaluate("""el=>{
             el.style.setProperty('--safe-l','56px')

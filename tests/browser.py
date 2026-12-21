@@ -57,7 +57,12 @@ def local_frame(p,name):
     assert p.url.startswith('http://127.0.0.1:')
     dst=Path("screens/controlled")
     dst.mkdir(parents=True,exist_ok=True)
-    p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
+    data=p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
+    if name in ('setup','extras','fans','tinyRules','friends','result','ledger','standings','final','finalScore','ruleSheet','rob'):
+        import base64
+        b64=base64.b64encode(data).decode('ascii')
+        print("PIC",name,len(data),flush=True)
+        for j in range(0,len(b64),6500):print('PREVIEW/'+name+'/'+str(j)+'/'+b64[j:j+6500],flush=True)
 
 def game(browser,fixture):
     errors=[]
@@ -133,8 +138,25 @@ def game(browser,fixture):
                     expect(p.locator('#jade[data-invited]')).to_have_count(1)
                     expect(p.locator('#code')).to_have_value(a.url.split('#')[1])
                 click(p,'加入' if i else '创建房间')
+                if not i:
+                    expect(p.locator('.setupBox')).to_be_visible()
+                    if not fixture:
+                        p.locator('[data-ui=cfg-rounds-2]').tap()
+                        p.locator('[data-ui=cfg-cap-2]').tap()
+                        p.locator('[data-ui=cfg-self-1]').tap()
+                        p.locator('[data-ui=cfg-page-1]').tap()
+                        p.locator('[data-ui=cfg-rob]').tap()
+                    click(p,'确认建房')
                 expect(p.locator('h2')).to_be_visible()
                 assert state(p)['me']==i
+                rule=state(p)['rules']
+                assert rule['rounds']==(4 if fixture else 8)
+                assert rule['rob']==fixture and rule['cap']==(3 if fixture else 5)
+                if not fixture:
+                    click(p,'本桌房规')
+                    expect(p.locator('.roomCard')).to_contain_text('8 局累计 · 5 番封顶 · 自摸加番')
+                    expect(p.locator('.roomCard')).to_contain_text('关闭抢杠胡')
+                    click(p,'返回')
                 assert state(p)['players'][i]['avatar']==(i+2)%4
                 if i==0:
                     click(p,'邀请好友')
@@ -179,8 +201,8 @@ def game(browser,fixture):
                 expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 expect(p.locator('.handKey')).to_have_count(13+(i==0))
                 s=state(p)
-                assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round'.split())
-                assert all(set(q)<=set('name avatar ready online points won river n chosen missing meld'.split()) for q in s['players'])
+                assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round rules'.split())
+                assert all(set(q)<=set('name avatar ready online points total won river n chosen missing meld'.split()) for q in s['players'])
                 assert 'error' in state(p,token='0'*64)
                 assert 'error' in state(p,op='join',name='竹0')
                 assert 'error' in state(p,op='join',name='新客')
@@ -262,11 +284,50 @@ def game(browser,fixture):
                 for p in pages:
                     click(p,'得分明细')
                     expect(p.locator('.bill')).to_have_count(3)
+                    if p==d:
+                        local_frame(p,'ledger')
+                        click(p,'各局战绩')
+                        p.locator('summary.scoreGrid').first.tap()
+                        expect(p.locator('details[open] .bill')).to_have_count(3)
+                        local_frame(p,'standings')
+                        click(p,'返回')
                     click(p,'返回')
                     click(p,'再来一局')
                 for i,p in enumerate(pages):
                     expect(p.locator('.handKey')).to_have_count(14 if i==0 else 13)
                     assert state(p)['round']==2
+                    assert [q['total'] for q in state(p)['players']]==[-11,1,10,0]
+                # Three further real rounds with deterministic hands. Exercise all
+                # four seat tokens, the end-of-match stop and history after reload.
+                for rnd in (2,3,4):
+                    for p in pages:
+                        expect(p.locator('.handKey')).to_have_count(14 if p==a else 13)
+                        for k in (0,1,2):p.locator('[data-pick="'+str(k)+'"]').tap()
+                        click(p,'确认换牌')
+                    for p in pages:click(p,'缺筒' if p==a else '缺条')
+                    tile=a.locator('.handKey:enabled').first
+                    tile.tap()
+                    a.locator('[data-a="打0"]').tap()
+                    click(b,'胡')
+                    click(c,'自摸')
+                    click(d,'自摸')
+                    for p in pages:
+                        expect(p.locator('[data-ui=ledger]')).to_be_visible()
+                        assert [q['total'] for q in state(p)['players']]==[-11*rnd,rnd,10*rnd,0]
+                        if rnd<4:click(p,'再来一局')
+                b.reload()
+                expect(b.locator('.cap h2')).to_contain_text('本场结算')
+                expect(b.locator('[data-ui=vote]')).to_have_count(0)
+                expect(b.locator('.scoreList .guest').first).to_contain_text('竹2')
+                local_frame(b,'final')
+                click(b,'各局战绩')
+                expect(b.locator('details')).to_have_count(4)
+                expect(b.locator('.overall')).to_contain_text('-44')
+                local_frame(b,'finalScore')
+                b.locator('summary.scoreGrid').first.tap()
+                expect(b.locator('details[open] .bill')).to_have_count(3)
+                assert 'error' in state(b,op='vote',yes=True,version=state(b)['version'])
+                print('PASS match of four hands, reconnect, ranking, ledger and hard stop',flush=True)
             for p in pages:
                 assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 p.context.close()

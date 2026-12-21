@@ -200,5 +200,5 @@ test("牌墙耗尽时最后一张能胡，不能碰杠",()=>{
  assert.deepEqual(actions(g,c),[])
  assert.deepEqual(actions(g,b),['胡','过'])
  act(g,b,'胡');assert.equal(g.phase,'end')
- assert.equal(b.points,1);assert.equal(a.points,-1)
+ assert.equal(b.points,2);assert.equal(a.points,-2);assert.match(b.won,/海底炮/)
 })
