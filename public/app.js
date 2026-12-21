@@ -233,9 +233,10 @@ function racks(p,d){
  if(!d){
   if(!sets)return ''
   const {step,y}=handMetrics()
-  const available=(1600-Math.max(p.n,2)*step-36)/2-padL-20
+  const available=(1600-Math.max(p.n,2)*step-36)/2-padL-24
   const size=clamp(available/(3.32*sets),30,57)
-  return p.meld.map((m,j)=>group('translate('+(padL+12+(j*3.28+1.55)*size)+' '+(y+7)+')',meldSet(m,size))).join('')
+  const left=Math.max(padL+20,(1600-p.n*step-34)*.5-3.28*sets*size-22)
+  return p.meld.map((m,j)=>group('translate('+(left+(j*3.28+1.55)*size)+' '+(y+7)+')',meldSet(m,size),'class="exposed"')).join('')
  }
  const count=n+3.22*sets
  if(!count)return ''
@@ -252,12 +253,15 @@ function racks(p,d){
  const step=Math.max(7,Math.min(39,available/14))
  const middle=start+available/2
  const pos=j=>middle+(j-count/2)*step
- const half=clamp(11+step*.68,18,32)
+ const half=clamp(7+step*.78,15,31)
  const silk=rect(x-half,pos(0)-4,2*half,count*step+12,7,'#031f25','opacity=".38"')
  const stack=range(n,j=>use('flank','translate('+x+' '+pos(j+.52)+') scale('+(d===3?-1:1)*half/31+' '+step/34+')'))
  const groups=p.meld.map((m,j)=>{
-  const size=Math.min(36,step*.98)
-  return group('translate('+x+' '+pos(n+j*3.22+1.65)+') rotate('+(d===3?90:-90)+')',meldSet(m,size))
+  const h=3.22*step
+  const size=Math.min(36,h*.65)
+  const many=m.kind==='碰'?3:4
+  const pieces=range(many,k=>faceAt(m.t,(d===1?1:-1)*((many-1)*.5-k)*size*.187,k*size*.04,size,size*1.29))
+  return group('translate('+x+' '+pos(n+j*3.22+1.55)+')',pieces,'class="exposed" aria-label="'+m.kind+(m.t!=null?label(m.t):'')+'"')
  }).join('')
  return group('',silk+stack+groups,'class="rack side'+d+'"')
 }
@@ -278,13 +282,13 @@ function compass(g,d,left,ask=false){
   rect(-half,-h/2,w,h,20,'url(#metal)',edge(bright?'#ffe799':'#c6a875',3))+
   rect(-half+7,-h/2+7,w-14,h-14,14,'url(#glass)',edge('#d7b87a',1)+' opacity=".83"')
  if(last){
-   content+=group('',faceAt(last.t,-half+16+fw/2,0,fw,fh),'class="lastFace'+(motion?' newFace':'')+'"')
+   content+=group('',faceAt(last.t,-half+16+fw/2,0,fw,fh),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
  }
  content+=txt(tx,-h*.205,title,base,gold,'sans-serif',700)+
    txt(tx,h*.080,'余 '+left+' 张',sm+1,'#f0f6ee','sans-serif',600)+
    txt(tx,h*.345,text,sm,bright?'#ffe789':'#abf2da','sans-serif',600)
  if(g.phase==='play'||g.phase==='ask'){
-  content+=group('translate('+(half-22)+' '+(-h/2+21)+')',disk(-2,-2,6,'none',edge('#ebd598',2.5))+path('M2 2L8 8M-5 -2H1M-2 -5V1','none',edge('#ebd598',2.5)))
+  content+=group('translate('+(half-23)+' '+(h/2-23)+')',disk(-2,-2,6,'none',edge('#ebd598',2.5))+path('M2 2L8 8M-5 -2H1M-2 -5V1','none',edge('#ebd598',2.5)))
  }
  if(d>=0){
    const a=[0,-90,180,90][d]
@@ -321,7 +325,7 @@ function river(p,d,s,last){
  return p.river.map((t,j)=>{
   const cx=x0+(j%cols)*u,cy=first+Math.floor(j/cols)*u*1.22*(d===2?-1:1)
   const recent=last&&j===p.river.length-1
-  const fx=recent&&['discard','draw'].includes(motion)?' discarding toss'+d:''
+  const fx=recent&&justDiscarded?' discarding toss'+d:''
   return group('translate('+cx+' '+cy+')',group('',
     rect(-u*.5,-u*.53,u*.99,u*1.2,5,'#001f26','opacity=".65"')+
     faceAt(t,0,0,u*.982,u*1.208)+
@@ -423,7 +427,7 @@ function score(p, extra) {
   };
 }
 
-let audioCtx,master,musicBus,pulse,phr=0,motion='',lastView,fxTimeout,broken=false
+let audioCtx,master,musicBus,pulse,phr=0,motion='',justDiscarded=false,lastView,fxTimeout,broken=false
 let sound=false,music=false,volume=65
 const stored=key=>{try{return globalThis.localStorage?.getItem(key)}catch{return null}}
 const persist=(key,value)=>{try{globalThis.localStorage?.setItem(key,value)}catch{}}
@@ -501,7 +505,9 @@ function effects(g){
  const prev=lastView
  const tail=g.log.at(-1)||''
  const stamp=[g.round,g.left,g.log.length,tail.split(' ')[1]].join('|')
- lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round}
+ const discard=(g.last&&tail.includes(' 打出 '))?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
+ justDiscarded=!!(prev&&discard&&prev.discard!==discard)
+ lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard}
  if(g.phase==='wait')return
  if(g.phase==='swap'&&prev?.phase!=='swap'){motion='deal';clickTile(5);return}
  if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
@@ -513,7 +519,7 @@ function effects(g){
   shout(event);clickTile(2)
   const notes=event==='碰'?[440,660]:event.includes('杠')?[392,494,784]:[587,740,880,1174]
   if(sound)notes.forEach((f,i)=>pluck(f,.48,.12,i*.086))
- }else if(tail.includes(' 打出 ')&&g.last){
+ }else if(justDiscarded){
   if(!motion)motion='discard'
   clickTile()
  }
@@ -718,9 +724,18 @@ function riverPanel(g){
    return '<svg class="'+(now?'newest':'past')+'" viewBox="0 0 80 111" role="img" aria-label="'+label(t)+(now?' 最近打出':'')+'">'+use('z'+t,'')+'</svg>'
   }).join('')
   const who=['自己','下家','对家','上家'][d]
-  return '<section class="publicRow"><div><b>'+who+' · '+safe(q.name)+'</b><small>'+q.river.length+' 张</small></div><div class="publicTiles">'+(tiles||'<small>暂未出牌</small>')+'</div></section>'
+  const melds=q.meld.map(m=>safe(m.kind)+(m.t==null?'':' '+label(m.t))).join('　')
+  return '<section class="publicRow"><div><b>'+who+' · '+safe(q.name)+'</b><small>'+q.river.length+' 张</small></div><div class="publicTiles">'+(tiles||'<small>暂未出牌</small>')+'</div>'+(melds?'<small class="shownSets">'+melds+'</small>':'')+'</section>'
  })
  return '<div class="read riverView">'+rows+'</div>'
+}
+const isSelfKong=a=>/^(暗杠|补杠)\d+$/.test(a)
+function actionRow(g){
+ const more=g.actions.filter(a=>!a.startsWith('打'))
+ const kongs=more.filter(isSelfKong)
+ const visible=kongs.length>1?more.filter(a=>!isSelfKong(a)):more
+ return visible.map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')+
+   (kongs.length>1?btn('chooseKong','选杠','hot'):'')
 }
 function pop(k,keep=false){
  if(k)cancelStroke()
@@ -734,7 +749,7 @@ function pop(k,keep=false){
   if(!keep||prior!==k)profileDialog(panel)
   return
  }
- const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',rules:'试玩规则',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',leaveConfirm:'要离开房间吗？'}
+ const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',chooseKong:'选择杠牌',rules:'试玩规则',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',leaveConfirm:'要离开房间吗？'}
  let body=''
  if(k==='menu')body=line('桌布',btn('theme',night?'月夜蓝':'竹影青'))+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio'){
@@ -742,16 +757,28 @@ function pop(k,keep=false){
  }
  if(k==='book')body='<div class="read">'+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分')).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
  if(k==='river')body=riverPanel(state)
+ if(k==='chooseKong')body='<div class="waitChoices">'+state.actions.filter(isSelfKong).map(a=>{
+  const t=Number(a.slice(2))
+  return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')
+ }).join('')+'</div>'
  if(k==='rules')body='<div class="read">'+safe(rules)+'</div>'
  if(k==='device'&&demo)body=deviceView()
  if(k==='ledger')body=ledgerView(state)
  if(k==='leaveConfirm')body='<div class="read">离开后会释放座位，重新加入需要有空位。</div><div class="navrow">'+btn('leave','确认离开','win')+'</div>'
  if(k==='invite'&&!demo)body=inviteView()
- if(k==='waiting')body='<div class="read">'+waits(state,selected).join('　')+'<br>只扣除了手牌和已公开的牌，未见的牌也可能在其他玩家手中。</div>'
+ if(k==='waiting'){
+  const choices=waits(state,selected).map(mark=>{
+   const [name,n]=mark.split('×')
+   const t='万筒条'.indexOf(name[1])*9+Number(name[0])-1
+   return '<div class="waitTile"><svg viewBox="0 0 80 111" aria-label="'+name+'">'+use('z'+t,'')+'</svg><b>'+name+' × '+n+'</b></div>'
+  })
+  body='<div class="read"><div class="waitChoices">'+choices.join('')+'</div><small>未见张数已扣除自己的手牌和公开牌，也可能在其他人手里。</small></div>'
+ }
  if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
  const scroll=keep&&prior===k?$('.read')?.scrollTop:0
  const more=k==='book'?btn('river','牌河大图'):''
- panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true"><h3>${names[k]}</h3>${body}<div class="navrow">${more}${btn('close','返回','hot')}</div></div>`
+ const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+more+btn('close','返回','hot')+'</div>'
+ panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
 }
 
@@ -796,6 +823,7 @@ function render(){
  if(layer&&layer!=='profile'&&(
     phase!=='wait'&&['invite','leaveConfirm'].includes(layer)||
     phase!=='end'&&layer==='ledger'||
+    layer==='chooseKong'&&!g.actions.some(isSelfKong)||
     (phase==='end'&&lastView?.phase!=='end')||
     (phase==='swap'&&lastView?.phase!=='swap')||
     layer==='waiting'&&(!['play','ask'].includes(phase)||p.won||!waits(g,selected).length)
@@ -815,7 +843,7 @@ function render(){
  // In browsers the selected state is patched without replacing the hit area.
  const pressed=i=>swap?picks.includes(i):i===selected
  const buttons=cardLayout(g).map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
- let moves=swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):g.actions.filter(a=>!a.startsWith('打')).map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')
+ let moves=swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):actionRow(g)
  if(demo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
  if(selected!=null&&can)moves=action('打'+g.hand[selected],'打出 '+label(g.hand[selected]),'hot')+btn('undo','重选')
  const absent=g.players.filter(q=>!q.online&&!q.won)
@@ -824,12 +852,13 @@ function render(){
  const missing=can&&g.hand.some(t=>suit(t)===p.missing)
  const info=safe(can?(missing?'先出缺门 · '+('万筒条'[p.missing]):'点选或上滑出牌'):p.won?'已胡 · 观战':g.responded?'已回应，等待其他人':who||(phase==='play'?'等待'+shortName(g.players[g.turn])+'出牌':phase==='ask'?'等待回应':title))
  const listen=hints&&!swap&&!p.won&&phase!=='choose'?waits(g,selected):[]
- let tip=listen.length?`<button class="tips" data-ui="waiting">听　${listen.slice(0,2).join('　')}${listen.length>2?' …':''}</button>`:''
+ const hint=listen.length===1?listen[0]:listen.length+' 种牌'
+ let tip=listen.length?`<button class="tips" data-ui="waiting">听　${hint} ›</button>`:''
  if(can&&missing&&!listen.length&&moves)tip='<div class="tips">先打完'+('万筒条'[p.missing])+'</div>'
  if(phase==='ask'&&moves&&tableH>530)tip=`<div class="tips">${safe(shortName(g.players[g.turn]))} · ${label(g.last.t)}</div>`
  if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
  const shortcut=!swap&&phase!=='choose'?'<button class="readRiver" aria-label="放大查看四家出牌" data-ui="river"></button>':''
- const tools=shortcut+tip+(moves?'<div class="move">'+moves+'</div>':'<div class="stat">'+info+'</div>')
+ const tools=shortcut+tip+(moves?'<div class="move'+(phase==='ask'&&g.actions.length===4?' fourMoves':'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
  mountTable(g,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true)
@@ -917,7 +946,7 @@ root.addEventListener('click',e=>{
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
  if(b.dataset.pick!=null)clickTile()
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
- if(b.dataset.a){send(b.dataset.a);return}
+ if(b.dataset.a){if(layer==='chooseKong')pop('');send(b.dataset.a);return}
  const id=b.dataset.ui
  if(!id)return
  if(savingProfile&&layer==='profile')return
@@ -934,7 +963,7 @@ root.addEventListener('click',e=>{
  if(id==='river'&&layer==='book')bookOrigin='book'
  if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
  if(layer==='invite'&&['copy','share'].includes(id))return change(id)
- if(['rules','menu','book','river','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
+ if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
  if(id==='theme')night=!night
  else if(id==='sort')sortOn=!sortOn
  else if(id==='hint')hints=!hints

@@ -40,6 +40,8 @@ def capture(p, name):
       collisions('[data-seat]','[data-seat],.controls,.move,.stat,.tips',4)
       collisions('.controls','.rack',3)
       collisions('.handKey','.handKey')
+      collisions('.exposed','.handKey',2)
+      collisions('.menuCap h3','.menuCap button')
       if(document.querySelector('#overlay').hidden){
         for(const e of rows('.handKey')){
           const box=rect(e),face=rect(document.querySelector('[data-hand="'+e.dataset.pick+'"]'))
@@ -60,7 +62,7 @@ def capture(p, name):
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
     data=p.screenshot(path=str(out),type="jpeg",quality=88,animations="disabled")
-    if os.getenv('BROWSER')=='webkit' and name not in ['table852x274','table667x268','kong','watch','wait','end']:
+    if os.getenv('BROWSER')=='webkit' and name in ['home844','home1180','home667','profile','notch','river','menu','tiles','picked','dense','replies','multiple','kongOptions','meld']:
         # Small previews in collapsed CI groups for source reviews without ZIP extraction.
         print("::group::Screenshot "+name,flush=True)
         txt=base64.b64encode(data).decode()
@@ -72,6 +74,12 @@ def inspect(page, url):
     page.goto(url)
     expect(page.locator('#create')).to_be_visible()
     capture(page,'lobby')
+    for w,h in [(844,390),(1180,820),(667,260),(852,274)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        if w!=852:capture(page,'home'+str(w))
+    page.locator('.profileTag').tap()
+    capture(page,'profile')
+    page.locator('.profileBox [data-ui=close]').tap()
     page.get_by_role('button',name='试一局',exact=True).tap()
     expect(page.locator('.scenes')).to_be_visible()
     for scene in ['play','ask','swap','choose','watch','kong','end','wait']:
@@ -103,6 +111,8 @@ def inspect(page, url):
             expect(page.locator('.riverView')).to_be_visible()
             expect(page.locator('.publicTiles svg')).to_have_count(28)
             capture(page,'river')
+            if not page.locator('.riverView').evaluate('e=>e.scrollHeight<=e.clientHeight+1'):
+                issues.append('short discard panel should fit seven tiles per player without scrolling')
             page.locator('[data-ui="close"]').tap()
             page.locator('.handKey').last.tap()
             expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(1)
@@ -114,6 +124,9 @@ def inspect(page, url):
             page.locator('[data-ui="undo"]').tap()
             page.locator('.controls [data-ui="menu"]').tap()
             capture(page,'menu')
+            page.locator('.menu [data-ui="tiles"]').tap()
+            capture(page,'tiles')
+            page.locator('.menu [data-ui="close"]').tap()
             page.locator('[data-ui="theme"]').tap()
             page.locator('[data-ui="close"]').tap()
             capture(page,'night')
@@ -124,6 +137,65 @@ def inspect(page, url):
             page.locator('[data-a="碰"]').tap()
             capture(page,'meld')
         bar.evaluate('(e)=>e.hidden=false')
+
+
+def stress(browser,url,errors):
+    """Layout-only projections, separate from four-player gameplay tests.
+
+    Force rare UI combinations without introducing a test mode on the server.
+    No game in these examples is played or used as a scoring fixture.
+    """
+    for scene in ('multiple','dense','replies'):
+        p=browser.new_page(viewport=dict(width=852,height=274),has_touch=True,is_mobile=True,reduced_motion='reduce')
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        names=['山野有雾十里听风归来','竹影照青山','竹里茶客','夏夜流萤']
+        players=[dict(name=name,avatar=i,online=True,points=[18,-24,0,6][i],n=13,
+                      river=[(i*9+k)%27 for k in range([13,16,11,17][i])],missing=i%3,meld=[])
+                 for i,name in enumerate(names)]
+        actions=['自摸','暗杠0','暗杠1','暗杠2','打2']
+        hand=[0,1,2]*4+[9,9]
+        if scene=='dense':
+            for i,q in enumerate(players):
+                q['meld']=[dict(kind='碰',t=i),dict(kind='暗杠'),dict(kind='杠',t=i+10)][:3-(i%2)]
+                q['n']=13-3*len(q['meld'])
+            hand=[0,1,2,9,9]
+            actions=['打0','打1','打2','打9']
+            players[3]['online']=False
+        if scene=='replies':
+            hand=[0,1,2]*3+[6,7,8,9]
+            actions=['胡','杠','碰','过']
+        players[0]['n']=len(hand)
+        last=players[3]['river'][-1]
+        g=dict(code='65743912',version=132,me=0,round=3,profileVersion=0,players=players,
+               phase='ask' if scene=='replies' else 'play',turn=3 if scene=='replies' else 0,
+               hand=hand,left=3,actions=actions,log=[names[3]+' 打出 示例牌'],last=dict(i=3,t=last),ledger=[])
+        def projected(route):
+            fresh=route.request.post_data_json['op']=='create'
+            route.fulfill(json=dict(g,token='f'*64) if fresh else g)
+        p.route(url+'/api',projected)
+        p.goto(url)
+        p.locator('#name').fill(names[0])
+        p.locator('#create').tap()
+        expect(p.locator('.handKey')).to_have_count(len(hand))
+        p.locator('#jade').evaluate("""el=>{
+            el.style.setProperty('--safe-l','56px')
+            el.style.setProperty('--safe-r','56px')
+            el.style.setProperty('--safe-b','18px')
+        }""")
+        capture(p,scene)
+        if scene=='multiple':
+            p.locator('[data-ui="chooseKong"]').tap()
+            expect(p.locator('.chooseKongBox .waitTile')).to_have_count(3)
+            capture(p,'kongOptions')
+        if scene=='replies':
+            p.locator('.controls [data-ui="book"]').tap()
+            p.locator('.bookBox [data-ui="river"]').tap()
+            expect(p.locator('.riverView')).to_be_visible()
+            p.locator('.riverView').evaluate('e=>e.scrollTop=e.scrollHeight')
+            assert p.locator('.riverView').evaluate('e=>e.scrollTop>0')
+            p.locator('.riverBox [data-ui="close"]').tap()
+            expect(p.locator('.bookBox')).to_be_visible()
+        p.context.close()
 
 Path('screens').mkdir(exist_ok=True)
 with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),stdout=subprocess.PIPE,text=True) as proc:
@@ -136,6 +208,7 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
             errors=[]
             page.on('pageerror',lambda e:errors.append(str(e)))
             inspect(page,url)
+            stress(browser,url,errors)
             assert not errors,errors
             assert not issues,issues
             browser.close()

@@ -391,3 +391,41 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .riverBox .navrow{margin-top:.66cqw}
 #jade .riverBox .navrow button{min-width:16cqw}
 @media(min-aspect-ratio:27/10){#jade:has(.scenes:not([hidden])){--demo-h:clamp(31px,4.45cqw,52px)}}
+
+/* Keep dialog actions visible, even when the hand or the event log is long. */
+#jade .menuCap{display:flex;align-items:center;gap:1cqw;margin:0 0 .65cqw;position:relative}
+#jade .menuCap h3{flex:1;margin:0;letter-spacing:.11em;line-height:1.2;font-size:clamp(15px,2.52cqw,38px)}
+#jade .menuCap button{min-height:clamp(34px,4.7cqw,72px);padding:.36cqw 1.45cqw}
+#jade .menu .read{max-height:calc(var(--safe-h)*.93 - 9.6cqw);scrollbar-width:thin;scrollbar-color:#acbfac transparent}
+#jade .menu.ledgerBox .read{max-height:calc(var(--safe-h)*.93 - 14cqw)}
+#jade .menu .read.riverView{max-height:calc(var(--safe-h)*.94 - 8.5cqw);gap:.85cqw 2cqw}
+#jade .menu.riverBox .menuCap h3{margin:0}
+#jade .publicTiles svg{width:11.22%}
+#jade .publicRow .shownSets{color:#ffe595;white-space:normal;font-size:clamp(12px,1.75cqw,26px);margin-block:.3cqw}
+#jade .waitChoices{display:flex;gap:1.65cqw;justify-content:center;flex-wrap:wrap;margin:.6cqw auto 1.4cqw}
+#jade .waitTile{display:grid;justify-items:center;align-items:center;gap:.5cqw;font-size:max(14px,1.9cqw)}
+#jade .waitTile svg{display:block;width:clamp(36px,6.3cqw,94px);aspect-ratio:80/111}
+#jade .sample{overflow:auto;overscroll-behavior:contain}
+#jade .menu.tilesBox{width:73%}
+#jade .menu .sample{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:.6cqw;justify-items:center;max-height:calc(var(--safe-h)*.94 - 8.7cqw)}
+#jade .menu .sample svg{width:min(100%,(var(--safe-h) - 12cqw)*.222);height:auto;aspect-ratio:80/111}
+#jade .menu.deviceBox{width:68%}
+#jade .panel{background:radial-gradient(ellipse at center,#041d2660 1%,#02121ac4 80%)}
+#jade .publicTiles .newest{outline-color:#ffae4a;box-shadow:0 0 1.3cqw #ffbd58aa}
+#jade .read .line:first-child{margin-top:.25cqw}
+#jade .menuCap button:not(.hot){color:#f5e9c0}
+#jade .menuCap button.hot{min-width:8.55cqw}
+#jade .menu button:focus-visible,#jade .controls button:focus-visible,#jade .brand button:focus-visible{outline:2px solid #ffe59d;outline-offset:2px}
+@media(min-aspect-ratio:3/1){
+ #jade .menu .read.riverView{gap:.55cqw 1.6cqw}
+ #jade .publicTiles svg{width:min(11.22%,(var(--safe-h) - 16cqw)*.303)}
+ #jade .menuCap button{min-height:max(31px,4cqw)}
+ #jade .menu .line button{min-height:max(30px,4cqw)}
+}
+
+#jade .move.fourMoves{width:calc(33.1cqw - max(2.1cqw,var(--safe-r) + .7cqw));gap:.63cqw}
+#jade .move.fourMoves button{min-width:0;flex:1;padding-inline:.3cqw}
+#jade .chooseKongBox .waitChoices{gap:1cqw;justify-content:space-evenly}
+#jade .chooseKongBox .waitTile{display:grid;grid-template-columns:1fr;min-width:max(74px,11.7cqw);padding:1.25cqw 1cqw;gap:.6cqw}
+#jade .chooseKongBox .waitTile svg{width:max(36px,min(6.7cqw,var(--safe-h)*.24))}
+#jade .chooseKongBox .waitTile b{font-size:max(13px,1.96cqw);color:#ffe6aa}

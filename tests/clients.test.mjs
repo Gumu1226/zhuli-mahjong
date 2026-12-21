@@ -301,7 +301,7 @@ test('声音设置只保留牌桌音效、背景音乐和音量，动作仍有�
  const go=ui=>tap({ui})
  go('audio')
  const menu=()=>node('#overlay').innerHTML
- assert.deepEqual([...menu().matchAll(/data-ui="([^"]+)"/g)].map(m=>m[1]),['sound','music','softer','louder','close'])
+ assert.deepEqual([...menu().matchAll(/data-ui="([^"]+)"/g)].map(m=>m[1]),['close','sound','music','softer','louder'])
  assert.equal(starts,0)
  go('sound');assert(starts>0)
  const count=starts
@@ -407,4 +407,64 @@ test('iPad 和 iPhone 横屏切换时手牌、头像及响应按钮始终对齐�
  assert.equal(state().players[0].name,'横屏')
  tap({ui:'ask'})
  assert(node('#desk').innerHTML.includes('data-a="胡"'))
+})
+
+test('放大牌河只显示四家的桌面牌，暗杠不显示牌值，记录可返回',()=>{
+ const {tap,node,state}=demoHarness(readDemo())
+ const go=ui=>tap({ui})
+ go('play')
+ const g=state()
+ g.players[1].meld=[{kind:'暗杠'},{kind:'碰',t:3}]
+ go('book');go('river')
+ const p=node('#overlay').innerHTML
+ assert.equal((p.match(/class="publicRow"/g)||[]).length,4)
+ assert.equal((p.match(/<svg /g)||[]).length,g.players.reduce((n,q)=>n+q.river.length,0))
+ assert.equal((p.match(/class="newest"/g)||[]).length,1)
+ assert.match(p,/暗杠　碰 4万/)
+ assert(!p.includes('undefined'))
+ go('close');assert(node('#overlay').innerHTML.includes('牌局记录'))
+ go('close');assert.equal(node('#overlay').innerHTML,'')
+})
+test('万字统一为轮廓路径，低高度和刘海场景保留全部手牌，桌心和弃牌不相交',()=>{
+ const js=readDemo(),src=js.slice(0,js.indexOf('const demo=true'))
+ const root={querySelector(){return {style:{}}},addEventListener(){}}
+ const context=vm.createContext({document:{getElementById:()=>root}})
+ new vm.Script(src+`
+ globalThis.paths=tiles()
+ globalThis.gestures=threshold
+ globalThis.geometryFor=(height,inset,n)=>{
+  tableH=height;padL=padR=inset
+  return {arena:arena(),hand:handMetrics(),rivers:[0,1,2,3].map(d=>riverGrid(d,n))}
+ }
+ globalThis.actionsAt=(list)=>actionRow({actions:list})
+ `).runInContext(context)
+ for(let i=0;i<9;i++){
+  const asset=context.paths.split('<g id="z'+i+'">')[1].split('<g id="z'+(i+1)+'">')[0]
+  assert(!asset.includes('<text'))
+  assert((asset.match(/<path/g)||[]).length>=2)
+ }
+ const ok=context.gestures
+ assert.equal(ok(8,-55,80),true)
+ for(const [x,y] of [[0,-20],[-70,-65],[20,-24],[100,-32],[0,50]])assert.equal(ok(x,y,80),false)
+ const choices=context.actionsAt(['暗杠0','暗杠1','暗杠2','自摸','打3'])
+ assert(choices.includes('data-ui="chooseKong"'))
+ assert(choices.includes('data-a="自摸"'))
+ assert(!choices.includes('data-a="暗杠'))
+ for(let h=448;h<=1280;h+=16)for(const inset of [0,88,118])for(const n of [1,7,12,18,27]){
+   const {arena:a,hand,rivers}=context.geometryFor(h,inset,n)
+   assert(14*hand.step+30<=1600-2*inset)
+   for(const [d,p] of rivers.entries()){
+    const {u,cols,rows,x0,first}=p
+    assert(u>0&&cols*rows>=n)
+    const x1=x0-u/2,x2=x1+Math.min(cols,n)*u
+    if(d===3||d===1){
+     assert(d===3?x2<545:x1>1055)
+     assert(first-u*.61>=99)
+     assert(first+(rows-1)*u*1.22+u*.61<=a.bottom-83)
+    }else{
+     assert(x1>=548-.01&&x2<=1052+.01)
+     assert(d===2?first+u*.61<=a.mid-a.hubH/2-14:first-u*.61>=a.mid+a.hubH/2+14)
+    }
+   }
+ }
 })
