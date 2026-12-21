@@ -215,12 +215,35 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
             inspect(page,url)
             stress(browser,url,errors)
             offline=Path('preview.html')
-            if offline.is_file() and os.getenv('CI')=='true':
+            if offline.is_file():
                 sample=browser.new_page(viewport=dict(width=844,height=372),has_touch=True,is_mobile=True)
                 sample.on('pageerror',lambda e:errors.append(str(e)))
+                network=[]
+                sample.on('request',lambda req:network.append(req.url) if req.url.startswith(('https:','http:')) else None)
+                sample.context.set_offline(True)
                 sample.goto(offline.resolve().as_uri())
+                expect(sample.locator('#jade')).to_have_attribute('data-skin','moon')
                 sample.get_by_role('button',name='直达牌桌',exact=True).tap()
                 expect(sample.locator('.handKey')).to_have_count(14)
+                for room in ('jade','silk','moon'):
+                    sample.locator('.controls [data-ui="menu"]').tap()
+                    sample.locator('.choices [data-ui="look-'+room+'"]').tap()
+                    sample.locator('.menu [data-ui="close"]').tap()
+                    expect(sample.locator('#jade')).to_have_attribute('data-skin',room)
+                    assert sample.locator('.floor').evaluate("""async e=>{
+                      const img=new Image()
+                      img.src=getComputedStyle(e).backgroundImage.split('"')[1]
+                      await img.decode()
+                      return img.src.startsWith('data:image/webp;base64,')&&img.naturalWidth>=1500
+                    }""")
+                    sample.locator('.riverCard[data-side="3"]').first.tap()
+                    expect(sample.locator('.oneSeat .publicTiles svg')).to_have_count(7)
+                    sample.locator('.menu [data-ui="close"]').tap()
+                sample.locator('[data-pick="8"]').tap()
+                expect(sample.locator('.discardTile.match')).to_have_count(2)
+                sample.locator('[data-pick="8"]').tap()
+                expect(sample.locator('.handKey')).to_have_count(13)
+                assert not network,network
                 sample.context.close()
                 print('PASS offline preview')
             assert not errors,errors

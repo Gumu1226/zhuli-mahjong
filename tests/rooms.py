@@ -34,10 +34,6 @@ def snap(p,name):
 
 def report(name,data):
     print("ROOM",name,len(data),flush=True)
-    if name in os.environ.get('REPORT_FRAMES','').split(' '):
-        b=base64.b64encode(data).decode('ascii')
-        for i in range(0,len(b),6500):
-            print('PREVIEW/'+name+'/'+str(i)+'/'+b[i:i+6500],flush=True)
 
 def scene(p,key):
     if not p.locator('.scenes').is_visible():
@@ -91,7 +87,27 @@ def compare(browser,view):
     page.close()
 
 def check_room(p,origin,skin):
+    assets=[]
+    def observe(req):
+        if req.url.startswith(origin+'/art/'):
+            assets.append(req.url)
+    p.on('request',observe)
     p.goto(origin)
+    await_ready(p)
+    # A fresh profile should load the chosen lobby and the portrait atlas.
+    # Additional cloth and lobby choices are fetched only when shown.
+    expect(p.locator('#jade')).to_have_attribute('data-skin','moon')
+    p.wait_for_function("""()=>document.readyState==='complete' &&
+          getComputedStyle(document.querySelector('.portrait')).backgroundImage.includes('/art/')""")
+    p.evaluate("""async ()=>Promise.all(['.portrait','.floor'].map(async sel=>{
+        const el=document.querySelector(sel),img=new Image()
+        img.src=getComputedStyle(el).backgroundImage.split('"')[1]
+        await img.decode()
+        return img.naturalWidth
+    }))""")
+    assert len(set(assets))==2,assets
+    p.remove_listener('request',observe)
+    print('PASS cold lobby loads exactly two distinct images',flush=True)
     tab=p.locator('.foyer [data-ui="look-'+skin+'"]')
     p.locator('#name').fill('山岚')
     tab.tap()

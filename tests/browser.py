@@ -57,13 +57,7 @@ def local_frame(p,name):
     assert p.url.startswith('http://127.0.0.1:')
     dst=Path("screens/controlled")
     dst.mkdir(parents=True,exist_ok=True)
-    pic=p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
-    if name in ('response','watch','result','swipe') and os.getenv('BROWSER')=='chromium':
-        import base64
-        data=base64.b64encode(pic).decode()
-        print('ROOM',name,len(pic),flush=True)
-        for j in range(0,len(data),6500):
-            print('PREVIEW/'+name+'/'+str(j)+'/'+data[j:j+6500],flush=True)
+    p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
 
 def game(browser,fixture):
     errors=[]
