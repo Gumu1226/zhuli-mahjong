@@ -422,6 +422,13 @@ test('放大牌河只显示四家的桌面牌，暗杠不显示牌值，记录�
  assert.equal((p.match(/class="newest"/g)||[]).length,1)
  assert.match(p,/暗杠　碰 4万/)
  assert(!p.includes('undefined'))
+ go('river1')
+ const big=node('#overlay').innerHTML
+ assert.equal((big.match(/class="publicRow"/g)||[]).length,1)
+ assert.equal((big.match(/<svg /g)||[]).length,g.players[1].river.length)
+ assert.match(big,/下家 · 小满/)
+ assert.match(big,/暗杠　碰 4万/)
+ go('river')
  go('close');assert(node('#overlay').innerHTML.includes('牌局记录'))
  go('close');assert.equal(node('#overlay').innerHTML,'')
 })
@@ -528,6 +535,7 @@ test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留�
     const a=cards[i]
     assert(a.u>0)
     assert.equal(a.angle,theme==='moon'?0:[0,-90,theme==='silk'?180:0,90][d])
+    if(theme==='moon'&&d%2&&i===1)assert(a.cy===cards[0].cy&&a.cx>cards[0].cx)
     const w=a.u*(Math.abs(a.angle)===90?1.195:.973)
     const height=a.u*(Math.abs(a.angle)===90?.973:1.195)
     assert(a.cx>=w/2&&a.cx<=1600-w/2&&a.cy>=height/2&&a.cy<=z.bottom-height/2)
@@ -535,4 +543,19 @@ test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留�
    }
   }
  }
+})
+
+test('演示直达链接只选择示例，非法参数不会改偏好或进入好友房',()=>{
+ const store=new Map([['zhuli-look','jade']])
+ const options={URLSearchParams,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}}
+ const sample=demoHarness(readDemo(),{...options,location:{search:'?table=silk&scene=play'}})
+ assert.equal(sample.state().phase,'play')
+ assert.equal(sample.node('.scenes').hidden,true)
+ assert.equal(store.get('zhuli-look'),'jade')
+ sample.tap({ui:'toggleScenes'})
+ assert.equal(sample.node('.scenes').hidden,false)
+ const unknown=demoHarness(readDemo(),{...options,location:{search:'?table=__proto__&scene=constructor'}})
+ assert.equal(unknown.state(),null)
+ assert.match(unknown.node('#desk').innerHTML,/look-jade[^>]+aria-pressed="true"/)
+ assert.equal(store.size,1)
 })
