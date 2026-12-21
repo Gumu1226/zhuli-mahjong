@@ -468,3 +468,20 @@ test('万字统一为轮廓路径，低高度和刘海场景保留全部手牌�
    }
  }
 })
+
+test('点相同牌时从实际选中的那一张出牌，重新选择和取消不提前发送',()=>{
+ const {tap,state,style,node}=demoHarness(readDemo())
+ tap({ui:'play'})
+ const before=state().hand.slice()
+ tap({pick:'3'})
+ assert.deepEqual(state().hand,before)
+ assert(node('#desk').innerHTML.includes('tileLift'))
+ tap({ui:'undo'})
+ assert(node('#desk').innerHTML.includes('tileSettle'))
+ tap({pick:'4'})
+ tap({pick:'4'})
+ assert.equal(state().hand.length,13)
+ assert.equal(state().players[0].river.at(-1),before[4])
+ assert.match(style['--throw-x'],/px$/)
+ assert.match(style['--throw-y'],/px$/)
+})

@@ -143,3 +143,39 @@ test('等待时退出、房间到期、请求被终止都不会把座位交给�
   assert.match((await final).body.error,/过期/)
  })
 })
+
+import {brotliDecompressSync,gunzipSync} from 'node:zlib'
+test('首屏资源按浏览器能力压缩，解压逐字节相同，私有牌局不参与',async()=>{
+ const app=server()
+ app.listen(0,'127.0.0.1')
+ await once(app,'listening')
+ const send=(path,encoding,body)=>new Promise((resolve,reject)=>{
+  const headers={'Accept-Encoding':encoding,'Content-Type':'application/json'}
+  if(body)headers['Content-Length']=Buffer.byteLength(body)
+  const req=request({host:'127.0.0.1',port:app.address().port,path,headers,method:body?'POST':'GET'},res=>{
+   const chunks=[]
+   res.on('data',b=>chunks.push(b))
+   res.on('end',()=>resolve({raw:Buffer.concat(chunks),type:res.headers['content-encoding'],vary:res.headers.vary,status:res.statusCode}))
+  })
+  req.on('error',reject)
+  req.end(body)
+ })
+ try{
+  for(const path of ['/app.js','/style.css','/practice.js']){
+   const full=await send(path,'identity')
+   const br=await send(path,'deflate, gzip, br')
+   const gz=await send(path,'br;q=0, gzip;q=0.8')
+   const plain=await send(path,'br;q=0.0,gzip;q=0')
+   assert.equal(full.status,200);assert.equal(full.type,undefined)
+   assert.equal(br.type,'br');assert.equal(br.vary,'Accept-Encoding')
+   assert.equal(gz.type,'gzip');assert.equal(plain.type,undefined)
+   assert.deepEqual(brotliDecompressSync(br.raw),full.raw)
+   assert.deepEqual(gunzipSync(gz.raw),full.raw)
+   assert.deepEqual(plain.raw,full.raw)
+   assert(br.raw.length<full.raw.length&&gz.raw.length<full.raw.length)
+  }
+  const r=await send('/api','gzip, br',JSON.stringify({op:'create',name:'茶客'}))
+  assert.equal(r.status,200);assert.equal(r.type,undefined)
+  assert.equal(JSON.parse(r.raw).players.length,1)
+ }finally{app.closeAllConnections();app.close()}
+})

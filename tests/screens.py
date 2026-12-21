@@ -62,7 +62,7 @@ def capture(p, name):
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
     data=p.screenshot(path=str(out),type="jpeg",quality=88,animations="disabled")
-    if os.getenv('BROWSER')=='webkit' and name in ['lobby','demoHome','compactplay','compactask','compactchoose','compactswap','dense','meld','wait','play','end','river','picked']:
+    if os.getenv('BROWSER')=='webkit' and name in ['lobby','compactchoose','readySwap','waitOptions','picked','notch','table852x371','table1180x820','river','replies','end','wait']:
         # Small previews in collapsed CI groups for source reviews without ZIP extraction.
         print("::group::Screenshot "+name,flush=True)
         txt=base64.b64encode(data).decode()
@@ -129,6 +129,10 @@ def inspect(page, url):
             page.locator('.handKey').last.tap()
             expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(1)
             capture(page,'picked')
+            page.locator('button.tips').tap()
+            expect(page.locator('.waitingBox .waitTile')).to_have_count(2)
+            capture(page,'waitOptions')
+            page.locator('.waitingBox [data-ui="close"]').tap()
             page.set_viewport_size(dict(width=932,height=269))
             capture(page,'pickedSmall')
             expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(1)
@@ -145,6 +149,13 @@ def inspect(page, url):
             page.locator('.controls [data-ui="menu"]').tap()
             page.locator('[data-ui="theme"]').tap()
             page.locator('[data-ui="close"]').tap()
+        if scene=='swap':
+            for i in [11,12,13]:page.locator('[data-pick="'+str(i)+'"]').tap()
+            expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(3)
+            page.set_viewport_size(dict(width=844,height=390))
+            capture(page,'readySwap')
+            expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(3)
+            page.set_viewport_size(dict(width=852,height=274))
         if scene=='ask':
             page.locator('[data-a="碰"]').tap()
             capture(page,'meld')

@@ -380,13 +380,19 @@ function cardLayout(g){
  const {handWidth,extra}=ownSpacing(g)
  return items.map(({t,i,drawn},j)=>({i,t,x:(1600-handWidth+extra)/2+step*(j+.5)+(drawn?30:0),y}))
 }
+let raised=null
 function cards(g,chosen){
  const {step,h,lift}=handMetrics()
+ const id=[g.code,g.round,g.me,g.phase,g.hand.join(','),geometry,sortOn].join('|')
+ const seen=raised?.id===id?raised.items:null
+ raised={id,items:new Set()}
  return cardLayout(g).map(({t,i,x,y},order)=>{
  const on=g.phase==='swap'?picks.includes(i):g.phase==='choose'&&g.direction?i>=g.hand.length-3:i===chosen
  const off=g.phase==='swap'?!on&&!selectable(g,i):g.phase==='play'&&g.turn===g.me&&g.actions.some(a=>a.startsWith('打'))&&!g.actions.includes('打'+t)
+ if(on)raised.items.add(i)
+ const moving=seen&&!!on!==seen.has(i)?on?'tileLift':'tileSettle':''
  y-=on?lift:0
- const fx=motion==='deal'?'dealing deal'+order:motion==='swap'&&on?'swapping receive'+g.direction:motion==='draw'&&i===g.hand.length-1?'takeNew':''
+ const fx=motion==='deal'?'dealing deal'+order:motion==='swap'&&on?'swapping receive'+g.direction:motion==='draw'&&i===g.hand.length-1?'takeNew':moving
  const body=rect(-49,-59,99,140,11,'#001a21','opacity=".70"')+faceAt(t,0,0,98,139)+
    (on?rect(-47,-68,94,132,10,'#ffd7471c',edge('#ffbd37',5)):off?rect(-48,-69,96,136,10,'#0e244a4a'):'')
  return group('translate('+x+' '+y+') scale('+step/99+' '+h/139+')',group('',group('',body,fx?'class="'+fx+'"':'')+rect(-47,-68,94,132,10,'none','class="pushEdge"'),'class="grip"'),'data-hand="'+i+'"')
@@ -530,7 +536,8 @@ function effects(g){
  if(g.phase==='swap'&&prev?.phase!=='swap'){motion='deal';clickTile(5);return}
  if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
  if(g.phase==='play'&&prev?.phase==='choose')shout('开局')
- if(g.phase==='play'&&(!prev||g.hand.length>prev.n)&&!g.afterPung){motion='draw';clickTile(1,.55)}
+ if(g.phase==='play'&&g.turn===g.me&&prev&&g.hand.length>prev.n&&!g.afterPung){motion='draw';clickTile(1,.55)}
+ if(justDiscarded&&g.last.i===g.me)pointOfRelease(g)
  if(!prev||prev.stamp===stamp)return
  const event=tail.includes(' 胡了 · ')?(tail.includes(' · 自摸 · ')?'自摸':'胡'):tail.match(/ (暗杠|补杠|碰|杠)/)?.[1]
  if(event){
@@ -617,7 +624,7 @@ function saveProfile(){
 }
 
 function lobby(){
- lastView=null
+ lastView=null;raised=null;launched=null
  const entry=demo?
   btn('wait','入座试一局','hot mainChoice')+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
@@ -725,7 +732,8 @@ function swapBoard(g){
   const h=clamp(zone.span-22,119,180),size=Math.min(84,h*.6)
   const headline=waiting?'换三张':head
   const line2=waiting?(locked?'已确认 · '+ready+'/4':'同花色三张 · '+picks.length+'/3'):summary
-  return group('translate(800 '+zone.mid+')',rect(-305,-h/2+5,610,h,20,'#021824','opacity=".66"')+
+  const cx=waiting?800:Math.min(800,880-padR)
+  return group('translate('+cx+' '+zone.mid+')',rect(-305,-h/2+5,610,h,20,'#021824','opacity=".66"')+
    rect(-305,-h/2,610,h,20,'url(#metal)',edge('url(#gilt)',3))+
    txt(-148,-10,headline,waiting?39:24,gold,serif)+txt(-148,32,line2,23,'#fff7df')+
    range(3,j=>group('translate('+(37+103*j)+' 0)',
@@ -918,10 +926,42 @@ function render(){
  else if(demo&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(!layer)measureDemo()})
 }
 
+
+// Capture the chosen physical copy (including duplicates) for the flight only.
+// The card never leaves the hand until the server has confirmed the discard.
+let launched=null
+function submitTile(i,up=0){
+ if(!canThrow(i))return
+ const card=cardLayout(state).find(v=>v.i===i)
+ if(!card)return
+ const {h,lift}=handMetrics()
+ const y=card.y-(selected===i?lift:0)-clamp(up,0,h*1.1)
+ launched={geometry,x:card.x,y,seat:state.me,t:card.t,room:state.code,round:state.round}
+ if(demo)selected=i
+ else $('[data-hand="'+i+'"]')?.setAttribute?.('data-pending','')
+ send('打'+card.t)
+}
+function pointOfRelease(g){
+ const q=g.players[g.me],n=q.river.length
+ const shot=launched
+ launched=null
+ const j=n-1
+ if(!shot||!n||shot.geometry!==geometry||shot.seat!==g.me||
+    shot.t!==q.river[j]||shot.room!==g.code||shot.round!==g.round){
+  root.style.setProperty('--throw-x','0px');root.style.setProperty('--throw-y','140px')
+  return
+ }
+ const grid=riverGrid(0,n)
+ const dx=shot.x-(grid.x0+(j%grid.cols)*grid.u)
+ const dy=shot.y-(grid.first+Math.floor(j/grid.cols)*grid.u*1.22)
+ root.style.setProperty('--throw-x',dx.toFixed(2)+'px')
+ root.style.setProperty('--throw-y',dy.toFixed(2)+'px')
+}
+
 function pick(i){
  if(state.phase==='swap')return selectOffer(i)
  if(!state.actions.includes('打'+state.hand[i]))return
- if(selected===i){send('打'+state.hand[i]);return}
+ if(selected===i)return submitTile(i)
  selected=i;render()
 }
 
@@ -979,9 +1019,8 @@ root.addEventListener('pointerup',e=>{
  cancelStroke(drag||!valid)
  if(!drag||!valid||!threshold(dx,dy,s.h))return
  if(e.cancelable)e.preventDefault()
- if(demo)selected=s.i
  clickTile()
- send('打'+state.hand[s.i])
+ submitTile(s.i,-dy*s.scale)
 })
 for(const k of ['pointercancel','lostpointercapture']){
  root.addEventListener(k,e=>{if(stroke?.id===e.pointerId)cancelStroke()})
@@ -999,7 +1038,11 @@ root.addEventListener('click',e=>{
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
  if(b.dataset.pick!=null)clickTile()
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
- if(b.dataset.a){if(layer==='chooseKong')pop('');send(b.dataset.a);return}
+ if(b.dataset.a){
+  if(layer==='chooseKong')pop('')
+  if(b.dataset.a.startsWith('打')&&selected!=null)return submitTile(selected)
+  send(b.dataset.a);return
+ }
  const id=b.dataset.ui
  if(!id)return
  if(savingProfile&&layer==='profile')return
@@ -1232,6 +1275,7 @@ async function api(op,action,watch=false) {
    return
   }
   busy=false
+  if(op==='act')$('[data-pending]')?.removeAttribute?.('data-pending')
   root.toggleAttribute('data-sending',false)
   const n=queued;queued=null
   if(edit)profileBusy(false)

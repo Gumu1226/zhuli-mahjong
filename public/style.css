@@ -217,7 +217,7 @@
 #jade .dealing.deal11{animation-delay:264ms}
 #jade .dealing.deal12{animation-delay:288ms}
 #jade .dealing.deal13{animation-delay:312ms}
-#jade .toss0{animation-name:throw0}@keyframes throw0{from{transform:translate(0px,140px);opacity:.2}}
+#jade .toss0{animation-name:throw0}@keyframes throw0{from{transform:translate(var(--throw-x,0px),var(--throw-y,140px)) scale(1.35);opacity:.8}to{transform:translate(0,0) scale(1);opacity:1}}
 #jade .toss1{animation-name:throw1}@keyframes throw1{from{transform:translate(160px,0px);opacity:.2}}
 #jade .toss2{animation-name:throw2}@keyframes throw2{from{transform:translate(0px,-140px);opacity:.2}}
 #jade .toss3{animation-name:throw3}@keyframes throw3{from{transform:translate(-160px,0px);opacity:.2}}
@@ -461,3 +461,13 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-short] .brand .mainChoice{grid-column:2;grid-row:2;width:100%;font-size:max(17px,2.7cqw)}
 #jade[data-short] .brand:has(.mainChoice) .navrow{grid-column:2;grid-row:3;width:100%;justify-content:space-between;gap:.35cqw}
 #jade[data-short] .brand:has(.mainChoice) .navrow button{flex:1;padding-inline:.45cqw;font-size:max(11px,1.76cqw)}
+
+#jade [data-pending] .pushEdge{stroke:#ffce58;stroke-width:4px;fill:#f7c65424}
+@media(prefers-reduced-motion:no-preference){
+ #jade .tileLift{animation:pick-up .115s cubic-bezier(.24,.83,.32,1) both}
+ #jade .tileSettle{animation:put-down .105s ease-out both}
+ #jade [data-push] :is(.tileLift,.tileSettle,.takeNew){animation:none}
+ #jade .discarding.toss0{animation-timing-function:cubic-bezier(.2,.74,.34,1);animation-duration:.23s}
+ @keyframes pick-up{from{transform:translateY(20px)}}
+ @keyframes put-down{from{transform:translateY(-20px)}}
+}

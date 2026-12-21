@@ -1,5 +1,6 @@
 import { networkInterfaces } from "node:os";
 import { createServer } from "node:http";
+import { brotliCompressSync, gzipSync, constants as zlib } from "node:zlib";
 import { randomBytes, randomInt } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -60,6 +61,27 @@ function applyProfile(g,p,name,avatar){
  p.name=name;p.avatar=avatar
 }
 // Only the systemd drop-in sets this path. The updater owns the marker.
+// Pre-compress fixed public resources once. Never combine user data or
+// per-seat responses with compressed content, and always re-fetch after deploy.
+const packed = new Map(["/style.css","/app.js","/practice.js"].map(path=>{
+  const data = files.get(path)[1];
+  return [path, {
+    br: brotliCompressSync(data,{params:{[zlib.BROTLI_PARAM_QUALITY]:5}}),
+    gzip: gzipSync(data,{level:6}),
+  }];
+}));
+function accepted(header) {
+  if (!header) return "";
+  const weights = new Map();
+  for (const field of header.toLowerCase().split(",")) {
+    const match=field.trim().match(/^(br|gzip|identity)(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/);
+    if (match) weights.set(match[1], Number(match[2] ?? 1));
+  }
+  const br=weights.get("br")||0, gz=weights.get("gzip")||0;
+  if (Math.max(br,gz)===0 || weights.get("identity")>Math.max(br,gz)) return "";
+  return br>=gz?"br":"gzip";
+}
+
 export function publication(directory, marker) {
   if (!marker) return undefined;
   const sha = directory.split("/").at(-1);
@@ -139,6 +161,15 @@ export function server(deal, direction, clock = Date.now, site = false, release,
     if (req.method === "GET" && files.has(req.url)) {
       const [mime, buf] = files.get(req.url);
       res.setHeader("Content-Type", mime);
+      const variants=packed.get(req.url);
+      if (variants) {
+        res.setHeader("Vary","Accept-Encoding");
+        const coding=accepted(req.headers["accept-encoding"]);
+        if (coding) {
+          res.setHeader("Content-Encoding",coding);
+          return res.end(variants[coding]);
+        }
+      }
       return res.end(buf);
     }
     res.setHeader("Content-Type", "application/json");

@@ -17,6 +17,18 @@ def drag_tile(p,key,dx,dy):
     assert box
     x=box['x']+box['width']*.5
     y=box['y']+box['height']*.5
+    if p.context.browser.browser_type.name=='chromium':
+        # Use this engine's native touch pipeline, including pointer capture,
+        # touch-action and the synthesized click on release.
+        devtools=p.context.new_cdp_session(p)
+        try:
+            events=[('touchStart',0)]+[('touchMove',i/7) for i in range(1,8)]+[('touchEnd',1)]
+            for kind,t in events:
+                points=[] if kind=='touchEnd' else [dict(x=x+t*dx,y=y+t*dy,id=1)]
+                devtools.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=points))
+        finally:
+            devtools.detach()
+        return
     p.mouse.move(x,y)
     p.mouse.down()
     p.mouse.move(x+dx,y+dy,steps=7)
@@ -87,6 +99,9 @@ def game(browser,fixture):
                 click(p,'保存')
                 expect(p.locator('#name')).to_have_value('竹'+str(i))
                 if i==2:p.locator('#code').fill(a.url.split('#')[1])
+                if i:
+                    expect(p.locator('#jade[data-invited]')).to_have_count(1)
+                    expect(p.locator('#code')).to_have_value(a.url.split('#')[1])
                 click(p,'加入' if i else '创建房间')
                 expect(p.locator('h2')).to_be_visible()
                 assert state(p)['me']==i
@@ -147,7 +162,12 @@ def game(browser,fixture):
             if fixture:
                 a.context.set_offline(True)
                 expect(b.locator('.seat').first).to_contain_text('离线',timeout=14000)
+                expect(a.locator('.net')).to_contain_text('正在重连')
                 a.context.set_offline(False)
+                expect(b.locator('.seat').first).not_to_contain_text('离线',timeout=9000)
+                expect(a.locator('.net')).to_have_text('')
+                assert state(a)['hand']==s_before['hand']
+                print('PASS automatic reconnect without reload')
             a.reload()
             expect(a.locator('.handKey')).to_have_count(14)
             current=state(a)
@@ -165,6 +185,10 @@ def game(browser,fixture):
                 assert state(a)['hand']==current['hand'] and len(change_count)==0
                 drag_tile(a,first,3,-65)
                 expect(b.locator('[data-a="胡"]')).to_be_visible()
+                expect(a.locator('.handKey')).to_have_count(13)
+                assert len(state(a)['players'][0]['river'])==1
+                assert a.locator('#jade').evaluate("el=>el.style.getPropertyValue('--throw-x').endsWith('px')")
+                print('PASS one swipe, one discard and one response prompt')
                 assert len(change_count)==1,change_count
                 b.locator('.readRiver').tap()
                 expect(b.locator('.publicTiles .newest')).to_have_count(1)
