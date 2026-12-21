@@ -492,8 +492,10 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .salon.summary button.venue{position:absolute;bottom:3.4%;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));display:flex;align-items:center;gap:.42em;padding:.4cqw 1.5cqw;border-radius:var(--curve);color:var(--paper);border-color:var(--edge);background:#03131fc9;font-size:clamp(12px,1.76cqw,27px);min-height:clamp(32px,4.8cqw,70px)}
 #jade .salon .venue .tiny{color:var(--tint);margin:0}
 #jade .bamboo .guest.empty{position:relative;color:var(--muted)}
-#jade .salon .bamboo .guest.empty .openSeat{position:static;min-height:0;background:none;border:0;box-shadow:none;color:var(--tint);font-size:clamp(11px,1.58cqw,25px);padding:0}
-#jade .guest .openSeat:after{content:"";position:absolute;inset:0}
+#jade .salon .bamboo .guest.empty .openSeat{display:flex;align-items:center;gap:.9cqw;width:100%;height:100%;min-height:0;background:none;border:0;box-shadow:none;color:var(--muted);font-size:max(11px,2cqw);padding:0}
+#jade .bamboo .guest .openSeat span{flex:1;text-align:left}
+#jade .bamboo .guest .openSeat small{color:var(--tint);font-size:clamp(11px,1.58cqw,25px)}
+#jade .bamboo .guest .openSeat:active,#jade .menu.riverBox .zoomSeat:active{background:#ffffff14}
 #jade .menu .invitation button.codeCopy{display:inline-flex;align-items:center;gap:.8cqw;background:none;box-shadow:none;padding:0;border:0;color:var(--tint);min-height:0}
 #jade .invitation button.codeCopy b{color:inherit}
 #jade .salon .guest .vacant{background:var(--well);border-color:var(--edge);color:var(--muted)}
@@ -507,6 +509,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-invited] .brand #code{color:var(--light);border-color:var(--tint)}
 #jade .rotate{color:var(--paper);background-color:var(--bg)}
 #jade .boardFaces .portrait{border-color:var(--light);box-shadow:0 .15cqw .7cqw #01060b88}
+#jade .boardFaces .portrait:is(.at1,.at3){width:var(--side-face,var(--portrait));height:var(--side-face,var(--portrait))}
 #jade .boardFaces .portrait.lit{box-shadow:0 0 0 .16cqw var(--tint),0 0 1.48cqw .18cqw var(--tint)}
 #jade .boardFaces .banker:after{left:-.69cqw;bottom:-.18cqw}
 #jade .controls{padding:0;border-radius:var(--curve);background:var(--well);border:1px solid #fff9d92e;gap:0}
@@ -536,8 +539,8 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .discardTile .echo{opacity:0}
 #jade .discardTile.match .echo{opacity:1}
 #jade .menu.riverBox .publicRow{position:relative}
-#jade .menu.riverBox .zoomSeat{position:static;flex:none;min-height:0;line-height:1.15;border:0;background:transparent;color:var(--tint);box-shadow:none;padding:0 .7cqw;font-size:clamp(11px,1.59cqw,24px)}
-#jade .menu.riverBox .zoomSeat:after{content:"";cursor:zoom-in;position:absolute;inset:0}
+#jade .menu.riverBox .riverView:not(.oneSeat) .publicRow>div:first-child{padding-right:11.2cqw}
+#jade .menu.riverBox .zoomSeat{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-end;min-height:0;width:100%;height:100%;cursor:zoom-in;line-height:1.15;border:0;background:transparent;color:var(--tint);box-shadow:none;padding:.72cqw .7cqw 0;font-size:clamp(11px,1.59cqw,24px)}
 #jade .menu .riverView.oneSeat{display:block}
 #jade .oneSeat .publicTiles{padding:1cqw .4cqw;gap:.6cqw}
 #jade .oneSeat .publicTiles svg{width:10.35%;max-width:108px}

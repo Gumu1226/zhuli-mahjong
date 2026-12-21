@@ -110,8 +110,8 @@ def check_room(p,origin,skin):
     p.locator('.guest.empty').first.tap(position={'x':15,'y':16})
     expect(p.locator('[data-ui=copyCode]')).to_contain_text(p.url.split('#')[1])
     # Capture clipboard writes inside the isolated test page only.
-    p.evaluate("""() => Object.defineProperty(navigator,'clipboard',{configurable:true,
-        value:{writeText:async t=>{window.copiedText=t}}})""")
+    p.evaluate("""() => {Object.defineProperty(navigator,'clipboard',{configurable:true,
+        value:{writeText:async t=>{window.copiedText=t}}});return true}""")
     p.locator('.inviteBox [data-ui=copyCode]').tap()
     assert p.evaluate('window.copiedText')==p.url.split('#')[1]
     p.locator('.inviteBox [data-ui=copy]').tap()
@@ -158,7 +158,8 @@ def check_room(p,origin,skin):
     expect(p.locator('.rotate')).to_be_visible()
     expect(p.locator('.floor')).to_be_hidden()
     for w,h,pad,foot in ((568,320,0,0),(667,265,0,0),(812,304,44,18),
-                          (852,262,59,21),(932,326,55,21),(1024,700,0,20),
+                          (852,262,59,21),(852,265,59,19),(852,273,59,19),(844,311,59,19),
+                          (932,326,55,21),(1024,700,0,20),
                           (1366,1024,0,18),(1440,900,0,0)):
         frame(p,w,h,pad,pad,foot)
         expect(p.locator('.rotate')).to_be_hidden()
@@ -178,7 +179,7 @@ def check_room(p,origin,skin):
             name=skin+'-'+str(w)+'x'+str(h)
             print('OCCLUSION',name,problems+safe,flush=True)
             issues.append((name,problems+safe))
-    print('PASS rotation, eight landscape sizes, safe area',skin,flush=True)
+    print('PASS rotation, eleven landscape sizes, safe area',skin,flush=True)
     frame(p,844,283,59,59,19)
     snap(p,skin+'-short')
     for side in (3,1,2,0):
@@ -189,7 +190,7 @@ def check_room(p,origin,skin):
             snap(p,skin+'-loupe')
             p.locator('.riverBox [data-ui=river]').tap()
             expect(p.locator('.publicRow')).to_have_count(4)
-            p.locator('.publicRow [data-ui=river3]').tap()
+            p.locator('.publicRow').filter(has=p.locator('[data-ui=river3]')).tap()
             expect(p.locator('.oneSeat .publicRow')).to_contain_text('上家')
         p.locator('.riverBox [data-ui=close]').tap()
     frame(p,1180,820)

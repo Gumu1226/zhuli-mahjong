@@ -69,7 +69,10 @@ const themes={
 const defaultSkin='moon'
 let skin=defaultSkin
 const tint=()=>themes[skin]
-const sidePanel=()=>tableH>=570
+// The two portrait side panels give the river more width when Safari
+// reduces the viewport. Below that band, align the labels beside the faces.
+const miniPanel=()=>skin==='moon'&&tableH>=450&&tableH<570
+const sidePanel=()=>tableH>=570||miniPanel()
 const showRail=()=>skin!=='moon'&&tableH>=570&&Math.max(padL,padR)<158
 const orientRiver=d=>skin==='silk'?[0,-90,180,90][d]:0
 // The unmarked top is ivory. The contrasting foot shows the glaze on the
@@ -148,10 +151,12 @@ function seatX(d){
  return d===1?1600-near:near
 }
 const seatRadius=()=>clamp(Math.floor((tableH-240)/5.4),32,45)
+const sideRadius=()=>miniPanel()?clamp(Math.round(33+(tableH-476)*.12),31,43):seatRadius()
 function seatY(d){
  const {mid,bottom}=arena(),r=seatRadius()
  if(d===0)return compact()?bottom-r-4:tableH-245
  if(d===2)return compact()?r+5:55
+ if(miniPanel())return 79+sideRadius()+clamp((tableH-470)*.38,0,39)
  if(sidePanel())return clamp(mid-60,159,bottom-213)
  if(tableH<470)return d===1?(bottom+8)/2:Math.min(mid-10,bottom-3*r-14)
  return Math.min(mid-23,bottom-152)
@@ -162,6 +167,15 @@ function boardHeight(width,height){
  return Math.max(280,Math.round(1600*height/width))
 }
 let geometry=''
+function positionSeats(){
+ const set=(k,v)=>root.style.setProperty('--'+k,v)
+ for(let i=0;i<4;i++){
+  set('seat'+i,(seatY(i)*100/tableH)+'%')
+  set('sx'+i,seatX(i)/16+'%')
+ }
+ set('portrait',seatRadius()*1.965/16+'cqw')
+ set('side-face',sideRadius()*1.965/16+'cqw')
+}
 function fitTable(){
  const floor=$('.floor'),box=floor?.getBoundingClientRect?.()
  if(!box?.width||!box?.height)return
@@ -179,12 +193,8 @@ function fitTable(){
  root.toggleAttribute('data-tight',next<552)
  root.toggleAttribute('data-inset',padR>32)
  const set=(k,v)=>root.style.setProperty('--'+k,v)
- for(let i=0;i<4;i++){
-  set('seat'+i,(seatY(i)*100/tableH)+'%')
-  set('sx'+i,seatX(i)/16+'%')
- }
+ positionSeats()
  const hand=handMetrics()
- set('portrait',seatRadius()*1.965/16+'cqw')
  set('step',hand.step/16+'%')
  set('hit-base',Math.max(0,hand.base-15.75)/16+'cqw')
  set('hit-size',(hand.h+21.5)/16+'cqw')
@@ -231,25 +241,26 @@ function felt(){
  return rect(0,0,1600,750,0,moon?'#071339':silk?'#1e0b1a':'#003a37',moon?'opacity=".09"':'opacity=".17"')+mark+corner
 }
 function seat(p,side,i,active){
- const x=seatX(side),y=seatY(side),r=seatRadius(),c=tint()
+ const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
+ const mini=side%2&&miniPanel()
  const status=p.won?'已胡':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
  const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
  const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
  const width=tower?123:r+117,cap=skin==='moon'?(tower?24:r):skin==='silk'?7:14
  const live=p.won||active
- const height=tower?108+(count?29:0):r*(count?1.96:1.66)
+ const height=tower?(mini?r+48:108)+(count?29:0):r*(count?1.96:1.66)
  const lx=tower?-width*.5:flip?-width:0,ly=tower?-1:-height*.5
  const bar=rect(lx,ly+4,width,height,cap,'#020912','opacity=".33"')+
    rect(lx,ly,width,height,cap,c.dim,edge(live?c.trim:'#ffffff45',live?2:1)+' fill-opacity=".87"')
- const cx=tower?0:s*(r+57),cy=tower?69:count?-r*.44:-r*.16
+ const cx=tower?0:s*(r+57),cy=tower?(mini?r+19:69):count?-r*.44:-r*.16
  const size=Math.min(22,r*.57)
- const statusY=tower?97:count?r*.14:r*.53
- const badge=txt(cx,cy,safe(name),nm.length>4?19:22,'#fffdf7','sans-serif',700)+
+ const statusY=tower?(mini?r+41:97):count?r*.14:r*.53
+ const badge=txt(cx,cy,safe(name),nm.length>4?19:mini?20:22,'#fffdf7','sans-serif',700)+
    txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
    txt(cx+30,statusY,(p.points>0?'+':'')+p.points,Math.abs(p.points)>=10?size*.86:size,p.points<0?'#ffb996':c.trim,'sans-serif',700)
  const badgeRing=disk(0,0,r+1,'url(#gilt)')+(active?disk(0,0,r+3,'none',edge(c.trim,3)):'')
- const footer=count?group('translate('+cx+' '+(tower?118:r*.725-6)+') scale('+(tower?1:r/46)+')',
+ const footer=count?group('translate('+cx+' '+(tower?(mini?r+60:118):r*.725-6)+') scale('+(tower?1:r/46)+')',
    (tower?path('M-44 -12H44','none',edge('#ffffff42',1)):'')+
    group('translate(-24 -1)',range(3,k=>group('rotate('+((k-1)*19)+' 0 11)',rect(-7,-9,14,19,3,c.light,edge(c.dim,1.8)))))+
    txt(18,8,p.n+' 张',19,c.light,'sans-serif',550),'class="countRow" aria-label="手牌 '+p.n+' 张"'):''
@@ -421,7 +432,7 @@ function compass(g,d,left,ask=false){
 function sideField(sets=0){
  const z=arena()
  const top=Math.max(z.top+8,seatY(2)+seatRadius()+9)
- const edge=z.bottom-(sidePanel()?112:92)
+ const edge=z.bottom-(tableH>=570?112:92)
  const band=sets&&!showRail()?clamp((edge-top)*.36,39,82):0
  return {top,edge,band}
 }
@@ -815,7 +826,7 @@ function setLook(key,redraw=true){
  const zone=arena()
  root.style.setProperty('--hub-w',zone.hubW/16+'cqw')
  root.style.setProperty('--hub-h',zone.hubH/16+'cqw')
- root.style.setProperty('--sx2',seatX(2)/16+'%')
+ positionSeats()
  if(state)render()
 }
 function loadLook(){
@@ -883,7 +894,7 @@ function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
  const list=range(4,i=>{
   const q=g.players[i]
-  if(waiting&&!q&&!demo)return '<div class="guest empty"><i aria-hidden="true" class="portrait vacant">＋</i><span>第 '+(i+1)+' 席</span><button class="openSeat" data-ui="openSeat" aria-label="邀请好友入座">邀请入座　›</button></div>'
+  if(waiting&&!q&&!demo)return '<div class="guest empty"><button class="openSeat" data-ui="openSeat" aria-label="邀请好友入座，第 '+(i+1)+' 席"><i aria-hidden="true" class="portrait vacant">＋</i><span>第 '+(i+1)+' 席</span><small>邀请入座　›</small></button></div>'
   const status=waiting?(q?(q.online?'':'离线 · ')+(q.ready?'已准备':'未准备'):'等人加入'):(q.again?'等待续局':q.won||'未胡')
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
   return `<div class="guest">${person}<span>${safe(q?.name||'空位')}${i===g.me?'（我）':''}</span><small class="${q?.ready&&waiting||!waiting&&q?.again?'good':''}">${safe(status)}</small>${waiting?'':`<strong class="${q.points<0?'neg':''}">${q.points>0?'+':''}${q.points}</strong>`}</div>`
