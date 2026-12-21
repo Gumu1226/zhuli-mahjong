@@ -132,16 +132,17 @@ test('流局先退税，花猪不双罚，未听按听家理论最高分支付�
   assert.deepEqual([a.finish,b.finish,c.finish],['未听','听牌','花猪'])
   const k=g.rules.kong&&!g.rules.refund?2:0
   const pig=g.rules.pig?8:0, due=g.rules.ready?8:0, extra=pig?0:due
-  check(g,[2*k+pig-due,-k+pig+due+extra,-k-2*pig-extra,0])
+  check(g,[2*k+pig-due,-k+pig+due+extra,0-k-2*pig-extra,0])
   assert(g.ledger.every(e=>!e.payers.includes(3)&&e.winner!==3))
  }
 })
-test('自己的明杠不能再听第五张；海底炮可关闭；不借用他人的暗牌排除理论听口',()=>{
+test('自己的杠不能再听第五张；海底炮可关闭；不借用他人的暗牌排除理论听口',()=>{
  const g=table({sea:false}),[a,b,c,d]=g.players
- a.meld=[{kind:'暗杠',t:16}]
- // The only completion of 123 123 456 8 is 8, already in this kong.
- a.hand=[0,1,2,9,10,11,12,13,14,16,8];g.wall=[]
- b.hand=seq.slice();c.hand=[0,0,0,0];d.won='已胡'
+ a.meld=[{kind:'暗杠',t:2}]
+ // Only 3万 completes A's 12万, but all four belong to A's kong.
+ // B's 89筒 needs 7筒: the other player's concealed tiles cannot rule it out.
+ a.hand=[0,1,9,10,11,12,13,14,16,16,8];g.wall=[]
+ b.hand=[3,4,5,6,7,8,9,10,11,12,12,16,17];c.hand=[15,15,15,15];d.won='已胡'
  act(g,a,'打8');if(g.phase==='ask')act(g,b,'过')
  assert.equal(a.finish,'未听');assert.equal(b.finish,'听牌')
  const h=table({sea:false,ready:false}),[x,y]=h.players

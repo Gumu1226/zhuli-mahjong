@@ -304,7 +304,7 @@ function resolve(g) {
     g.phase = "play";
     g.turn = caller.i;
     g.afterPung = true;
-    if (kind === "杠") awardKong(g,caller,kind,owner);
+    if (kind === "杠") awardKong(g,caller,"直杠",owner);
     return;
   }
   advance(g);

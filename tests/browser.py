@@ -336,8 +336,65 @@ def game(browser,fixture):
         finally:
             proc.terminate()
 
+def rob_match(browser):
+    env=dict(os.environ,HOST='127.0.0.1',PORT='18789')
+    with subprocess.Popen(['node','tests/fixture.mjs','rob'],env=env,stdout=subprocess.PIPE,text=True) as proc:
+        pages=[]
+        errors=[]
+        try:
+            origin='http://127.0.0.1:'+proc.stdout.readline().strip()
+            for i in range(4):
+                p=browser.new_page(viewport=dict(width=852,height=303),is_mobile=True,has_touch=True,reduced_motion='reduce')
+                pages.append(p)
+                p.on('pageerror',lambda e:errors.append(str(e)))
+                p.set_default_timeout(7500)
+                p.goto(pages[0].url if i else origin)
+                if not i:
+                    click(p,'创建房间')
+                    p.locator('[data-ui=cfg-rounds-0]').tap()
+                    click(p,'确认建房')
+                else:click(p,'加入')
+                click(p,'准备')
+            a,b,c,d=pages
+            for p in pages:
+                for i in range(3):p.locator('[data-pick="'+str(i)+'"]').tap()
+                click(p,'确认换牌')
+            for p in pages:click(p,'缺筒' if p==a else '缺条')
+            def play(p,face):
+                p.locator('.handKey:enabled[aria-label="'+face+'"]').first.tap()
+                click(p,'打出 '+face)
+            play(a,'1万')
+            click(b,'碰')
+            click(c,'过')
+            click(d,'过')
+            play(b,'6筒')
+            play(c,'9条')
+            play(d,'8条')
+            play(a,'7筒')
+            click(b,'补杠 1万')
+            expect(c.locator('[data-a="胡"]')).to_have_text('抢杠胡')
+            expect(c.locator('.turnIndicator')).to_contain_text('抢杠')
+            assert state(c)['actions']==['胡','过'] and state(c)['rob']
+            local_frame(c,'rob')
+            click(c,'抢杠胡')
+            expect(c.locator('.stat')).to_contain_text('已回应')
+            d.reload()
+            click(d,'抢杠胡')
+            expect(b.locator('.seat').nth(2)).to_contain_text('抢杠胡')
+            expect(c.locator('h2')).to_contain_text('观战')
+            q=state(c)
+            assert [p['points'] for p in q['players']]==[0,-4,2,2]
+            assert q['players'][1]['meld']==[dict(kind='碰',t=0)]
+            assert q['turn']==0 and q['actions']==[] and not q['rules']['cumulative']
+            assert not errors,errors
+            print('PASS rules robbing a kong, two wins, midway reconnect and intact pung',flush=True)
+        finally:
+            for p in pages:p.context.close()
+            proc.terminate()
+
 with sync_playwright() as pw:
     engine=os.getenv('BROWSER','chromium')
     browser=getattr(pw,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
     game(browser,True)
     game(browser,False)
+    rob_match(browser)

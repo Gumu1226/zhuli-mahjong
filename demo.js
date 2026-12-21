@@ -49,7 +49,7 @@ function grant(i,from,self,score){
  const payers=self?g.players.map((q,j)=>j!==i&&!q.won?j:-1).filter(j=>j>=0):[from]
  for(const j of payers){g.players[j].points-=amount;p.points+=amount}
  p.won=(self?'自摸':g.players[from].name+'点炮')+' · '+score.name+' +'+(amount*payers.length)
- g.ledger.push({winner:i,payers,self,name:score.name,base:score.points,amount})
+ g.ledger.push({kind:'胡牌',winner:i,payers,self,name:score.name,base:score.points,amount,fan:score.fan??0,paidFan:score.paidFan??0})
  g.log.push(p.name+' 胡了 · '+p.won)
 }
 function nextDemo(g,from){
@@ -152,7 +152,7 @@ function send(a){
  }else if(a.startsWith('打')){
   const t=+a.slice(1)
   if(g.hand[selected]!==t)return
-  visited.add('出牌');p.river.push(t);g.hand.splice(selected,1);p.n--;g.last={i:0,t};g.turn=1;g.actions=[];g.afterPung=false
+  g.afterKong=false;visited.add('出牌');p.river.push(t);g.hand.splice(selected,1);p.n--;g.last={i:0,t};g.turn=1;g.actions=[];g.afterPung=false
   g.log.push(p.name+' 打出 '+label(t));g.pendingDemo=true
   timer=setTimeout(()=>{
    if(g!==state)return
@@ -168,11 +168,15 @@ function send(a){
  }else if(a==='碰'||a==='杠'){
   const t=g.last.t;take(g.hand,t,a==='碰'?2:3);p.meld.push({kind:a,t})
   g.players[g.turn].river.pop();g.last=null;g.turn=0;g.phase='play';g.afterPung=a==='碰'
-  if(a==='杠'){g.hand.push(11);g.left--}
+  if(a==='杠'){
+   g.afterKong=true;g.hand.push(11);g.left--
+   g.players[1].points-=2;p.points+=2
+   g.ledger.push({kind:'直杠',winner:0,payers:[1],amount:2})
+  }
   p.n=g.hand.length;demoActions();g.log.push(p.name+' '+a+label(t));sampleBar('play')
  }else if(a==='过')nextDemo(g,g.turn)
  else if(a==='胡'||a==='自摸'){
-  const self=a==='自摸',s=score({...p,hand:g.hand},self?undefined:g.last.t)
+  const self=a==='自摸',s=score({...p,hand:g.hand},self?undefined:g.last.t,defaultRoom,{self,kong:g.afterKong,last:!g.left})
   if(!s)return toast('当前不能胡')
   visited.add('胡牌');grant(0,g.turn,self,s);nextDemo(g,g.turn);if(g.phase==='end')visited.add('结算')
   toast(p.won+'　进入观战')
