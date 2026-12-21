@@ -37,10 +37,32 @@ jobs:
           "$RUNNER_TEMP/pw/bin/python" -m pip install --quiet playwright==1.66.0
           "$RUNNER_TEMP/pw/bin/playwright" install --with-deps "$BROWSER"
       - name: Check landscape screens on generated hands
-        run: python tests/screens.py
+        run: |
+          node build.mjs
+          python tests/screens.py
       - name: Exercise the actual entry with four isolated players
         if: always() && !cancelled()
         run: python tests/browser.py
+      - name: Check public release feed without installing anything
+        if: always() && !cancelled() && matrix.browser == 'chromium'
+        run: |
+          python3 -I -B - <<'PY'
+          import runpy, subprocess, tempfile
+          from pathlib import Path
+          mod=runpy.run_path('deploy/auto.py')
+          with tempfile.TemporaryDirectory() as root:
+              files=[]
+              for p in (mod['SERVICE'],mod['TIMER']):
+                  dst=Path(root)/p.name
+                  dst.write_bytes(mod['CONFIGS'][p])
+                  files.append(str(dst))
+              subprocess.run(['systemd-analyze','verify','--man=no',*files],check=True)
+          print('PASS release unit syntax',flush=True)
+          sha, number=mod['latest']()
+          files=mod['sources'](sha)
+          assert len(files)==7
+          print('PASS public main, workflow and archive check',sha,number,flush=True)
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && !cancelled()
         with:

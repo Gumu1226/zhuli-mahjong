@@ -13,7 +13,7 @@ def capture(p, name):
     p.wait_for_function("""([w,h])=>{
         const floor=document.querySelector('.floor'),box=floor.getBoundingClientRect()
         const art=document.querySelector('.art'),desk=document.querySelector('#desk').getBoundingClientRect()
-        return Math.abs(box.width-w)<1 && Math.abs(box.height-h)<1 &&
+        return Math.abs(box.width-w)<1 && Math.abs(box.height+(document.querySelector('.scenes')?.getBoundingClientRect().height||0)-h)<1 &&
           (!document.querySelector('.handKey') || Math.abs(art.viewBox.baseVal.height*desk.width/1600-desk.height)<1)
     }""",arg=[page_w,page_h],timeout=4200)
     p.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
@@ -62,7 +62,7 @@ def capture(p, name):
         issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
     data=p.screenshot(path=str(out),type="jpeg",quality=88,animations="disabled")
-    if os.getenv('BROWSER')=='webkit' and name in ['home844','home1180','home667','profile','notch','river','menu','tiles','picked','dense','replies','multiple','kongOptions','meld']:
+    if os.getenv('BROWSER')=='webkit' and name in ['lobby','demoHome','compactplay','compactask','compactchoose','compactswap','dense','meld','wait','play','end','river','picked']:
         # Small previews in collapsed CI groups for source reviews without ZIP extraction.
         print("::group::Screenshot "+name,flush=True)
         txt=base64.b64encode(data).decode()
@@ -82,6 +82,18 @@ def inspect(page, url):
     page.locator('.profileBox [data-ui=close]').tap()
     page.get_by_role('button',name='试一局',exact=True).tap()
     expect(page.locator('.scenes')).to_be_visible()
+    capture(page,'demoHome')
+    page.locator('#jade').evaluate("""el=>{
+        el.style.setProperty('--safe-l','59px')
+        el.style.setProperty('--safe-r','59px')
+        el.style.setProperty('--safe-b','19px')
+    }""")
+    for short in ('play','ask','choose','swap'):
+        page.locator('.scenes [data-ui="'+short+'"]').tap()
+        capture(page,'compact'+short)
+    page.locator('#jade').evaluate("""el=>{
+       for(const k of ['l','r','b'])el.style.removeProperty('--safe-'+k)
+    }""")
     for scene in ['play','ask','swap','choose','watch','kong','end','wait']:
         page.locator('.scenes [data-ui="'+scene+'"]').tap()
         # Use the same viewport as the live table. The controls for jumping
@@ -209,6 +221,15 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
             page.on('pageerror',lambda e:errors.append(str(e)))
             inspect(page,url)
             stress(browser,url,errors)
+            offline=Path('preview.html')
+            if offline.is_file() and os.getenv('CI')=='true':
+                sample=browser.new_page(viewport=dict(width=844,height=372),has_touch=True,is_mobile=True)
+                sample.on('pageerror',lambda e:errors.append(str(e)))
+                sample.goto(offline.resolve().as_uri())
+                sample.get_by_role('button',name='直达牌桌',exact=True).tap()
+                expect(sample.locator('.handKey')).to_have_count(14)
+                sample.context.close()
+                print('PASS offline preview')
             assert not errors,errors
             assert not issues,issues
             browser.close()

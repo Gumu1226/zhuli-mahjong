@@ -91,7 +91,7 @@ const gapY=()=>tableH-750
 const compact=()=>tableH<740
 function handMetrics(){
  const h=compact()?clamp(Math.round(tableH*.235),102,139):139
- const step=Math.min(99,(1600-2*Math.max(padL,padR)-40)/14)
+ const step=Math.min(99,h*.851,(1600-2*Math.max(padL,padR)-40)/14)
  const lift=compact()?Math.round(h*.145):22
  const base=compact()?15.5:31.5
  const y=tableH-base-h*.5
@@ -110,8 +110,15 @@ function arena(){
 }
 const centerY=()=>arena().mid
 const seatX=d=>[Math.max(98,padL+50),Math.min(1407,1444-padR),1100,Math.max(74,padL+50)][d]
+const seatRadius=()=>clamp(Math.floor((tableH-240)/5),33,46)
 function seatY(d){
  const {mid,bottom}=arena()
+ if(tableH<470){
+  const r=seatRadius()
+  if(d===0)return bottom-r
+  if(d===2)return r+3
+  return d===1?(bottom+4)/2:Math.min(mid-10,bottom-3*r-10)
+ }
  if(d===0)return compact()?bottom-45:tableH-245
  if(d===2)return compact()?49:60
  return compact()?Math.min(mid-12,bottom-144):mid-32
@@ -142,6 +149,7 @@ function fitTable(){
   set('sx'+i,seatX(i)/16+'%')
  }
  const hand=handMetrics()
+ set('portrait',seatRadius()*1.965/16+'cqw')
  set('step',hand.step/16+'%')
  set('hit-base',Math.max(0,hand.base-15.75)/16+'cqw')
  set('hit-size',(hand.h+21.5)/16+'cqw')
@@ -190,12 +198,12 @@ function felt(){
  rect(0,0,1600,750,0,'none',edge('#071c2e',19))+rect(10,10,1580,730,14,'none',edge('#caac65',2))
 }
 function seat(p,side,i,active){
- const x=seatX(side),y=seatY(side)
+ const x=seatX(side),y=seatY(side),r=seatRadius()
  let status=p.won?'已胡':p.online?('locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'): '离线'
  const nm=[...p.name]
- return group(`translate(${x} ${y})`,rect(-5,-39,152,82,12,'#03191d','opacity=".58"')+rect(-5,-42,152,81,11,'url(#metal)',edge(active?'#fff19e':'#a18c62',active?4:2))+
- txt(50,-11,nm.slice(0,4).join('')+(nm.length>4?'…':''),nm.length>4?19:22,'#fffce8','sans-serif',600,'start')+txt(51,23,status,21,p.won?'#fff299':'#89e7d6','sans-serif',500,'start')+
- txt(138,23,(p.points>0?'+':'')+p.points,22,gold,'sans-serif',700,'end')+(active?disk(0,0,51,'#ffe989'):'')+disk(0,0,46,'url(#gilt)'),'data-seat="'+side+'"')
+ return group(`translate(${x} ${y})`,rect(-5,7-r,152,r*2-10,12,'#03191d','opacity=".58"')+rect(-5,4-r,152,r*2-11,11,'url(#metal)',edge(active?'#fff19e':'#a18c62',active?4:2))+
+ txt(r+4,-r*.24,nm.slice(0,4).join('')+(nm.length>4?'…':''),nm.length>4?19:22,'#fffce8','sans-serif',600,'start')+txt(r+5,r*.50,status,21,p.won?'#fff299':'#89e7d6','sans-serif',500,'start')+
+ txt(138,r*.5,(p.points>0?'+':'')+p.points,22,gold,'sans-serif',700,'end')+(active?disk(0,0,r+5,'#ffe989'):'')+disk(0,0,r,'url(#gilt)'),'data-seat="'+side+'"')
 }
 // The end cap, bevel and lit face are separate planes. Draw the row
 // from the far end so the front edge of each tile covers its predecessor.
@@ -226,16 +234,26 @@ function meldSet(m,size){
  return range(3,k=>faceAt(m.t,(k-1)*size,0,size-.5,size*1.32))+
    (m.kind==='碰'?'':faceAt(m.t,0,-size*.44,size,size*1.32))
 }
-function racks(p,d){
+function ownSpacing(g){
+ const {step,h}=handMetrics()
+ const sets=g.players[g.me].meld.length
+ const drawGap=ordered(g).at(-1)?.drawn?30:0
+ const handWidth=g.hand.length*step+drawGap
+ if(!sets)return {handWidth,extra:0}
+ const room=1600-2*Math.max(padR,padL)-handWidth-60
+ const size=Math.min(70,h*.55,room/(3.28*sets))
+ const extra=sets*3.28*size+24
+ return {handWidth,extra,size}
+}
+function racks(p,d,g){
  const {rackX,top,bottom}=arena()
  const n=p.won?0:p.n
  const sets=p.meld.length
  if(!d){
   if(!sets)return ''
-  const {step,y}=handMetrics()
-  const available=(1600-Math.max(p.n,2)*step-36)/2-padL-24
-  const size=clamp(available/(3.32*sets),30,57)
-  const left=Math.max(padL+20,(1600-p.n*step-34)*.5-3.28*sets*size-22)
+  const {y}=handMetrics()
+  const {handWidth,extra,size}=ownSpacing(g)
+  const left=(1600-handWidth-extra)*.5
   return p.meld.map((m,j)=>group('translate('+(left+(j*3.28+1.55)*size)+' '+(y+7)+')',meldSet(m,size),'class="exposed"')).join('')
  }
  const count=n+3.22*sets
@@ -250,7 +268,7 @@ function racks(p,d){
  }
  const x=d===3?rackX:1600-rackX, start=compact()?94:109
  const available=bottom-start-(compact()?85:105)
- const step=Math.max(7,Math.min(39,available/14))
+ const step=Math.max(3.5,Math.min(39,available/14))
  const middle=start+available/2
  const pos=j=>middle+(j-count/2)*step
  const half=clamp(7+step*.78,15,31)
@@ -304,7 +322,7 @@ function riverGrid(d,n){
  const inside=538,outer=rackX+46
  const horizontal=inside-outer
  const w=side?horizontal:504
- const y1=side?Math.max(top+8,seatY(2)+55):d===2?top+4:mid+hubH/2+15
+ const y1=side?Math.max(top+8,seatY(2)+seatRadius()+9):d===2?top+4:mid+hubH/2+15
  const y2=side?bottom-(compact()?89:108):d===2?mid-hubH/2-15:bottom-4
  const h=Math.max(32,y2-y1)
  const center=side?(d===1?1600-(inside+outer)/2:(inside+outer)/2):800
@@ -341,7 +359,7 @@ function board(g,focus){
  let content=''
  for(let i=0;i<4;i++){
   const p=g.players[i],d=(i+4-g.me)%4
-  content+=racks(p,d)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
+  content+=racks(p,d,g)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
  }
  const badge=group('translate('+Math.max(16,padL+11)+' '+(compact()?9:19)+')',
   rect(0,0,286,55,14,'#08232d','opacity=".85"')+txt(15,36,'竹里川麻',28,gold,serif,800,'start')+
@@ -359,8 +377,8 @@ function ordered(g){
 }
 function cardLayout(g){
  const items=ordered(g),{step,y}=handMetrics()
- const w=items.length*step+(items.at(-1)?.drawn?30:0)
- return items.map(({t,i,drawn},j)=>({i,t,x:(1600-w)/2+step*(j+.5)+(drawn?30:0),y}))
+ const {handWidth,extra}=ownSpacing(g)
+ return items.map(({t,i,drawn},j)=>({i,t,x:(1600-handWidth+extra)/2+step*(j+.5)+(drawn?30:0),y}))
 }
 function cards(g,chosen){
  const {step,h,lift}=handMetrics()
@@ -603,16 +621,27 @@ function lobby(){
  const entry=demo?
   btn('wait','入座试一局','hot mainChoice')+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
-  `<input aria-label="昵称" placeholder="你的昵称" id="name" autocomplete="nickname" maxlength="10"><button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" inputmode="numeric"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
+  `<input aria-label="昵称" placeholder="你的昵称" id="name" autocomplete="nickname" maxlength="10" autocapitalize="off" enterkeyhint="go" spellcheck="false"><button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
  $('#desk').innerHTML=svg(defs())+`<div class="salon"><div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio','声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}</div><div class="brand"><div class="kicker">蜀中茶馆</div><h1>竹里川麻</h1><div class="smallline">四人好友房　·　血战到底</div>${entry}</div></div>`
  if(!demo){
   $('#name').value=profileName()
   $('#name').oninput=()=>{$('.profileTag small').textContent=$('#name').value.trim()||'选头像 · 改昵称'}
-  $('#code').value=code
+  const input=$('#code')
+  input.value=code
+  const targetRoom=()=>root.toggleAttribute('data-invited',/^[1-9]\d{7}$/.test(input.value.trim()))
+  input.oninput=targetRoom
+  input.onpaste=e=>{
+   const clip=e.clipboardData?.getData('text')?.trim()
+   if(!clip)return
+   const part=clip.startsWith(location.origin+'/#')?clip.slice((location.origin+'/#').length):clip.replace(/[\s-]/g,'')
+   if(!/^[1-9]\d{7}$/.test(part))return
+   e.preventDefault();input.value=part;targetRoom()
+  }
+  targetRoom()
   $('#create').onclick=()=>api('create')
   $('#join').onclick=()=>{
    code=$('#code').value.trim()
-   if(!/^[1-9]\d{7}$/.test(code))return toast('请输入 8 位房间码')
+   if(!/^[1-9]\d{7}$/.test(code)){input.focus?.();return toast('请输入 8 位房间码')}
    api(token()?'state':'join')
   }
   const recent=stored('recent')
@@ -638,7 +667,20 @@ function roster(g,waiting,title,seats){
   btn('ledger','得分明细')+btn('book','牌局记录')+btn(me.again?'noVote':'vote',me.again?'取消续局': '再来一局',me.again?'':'hot')
  const stage=waiting?countReady+'/4 已准备':(countReady?countReady+'/4 续局':'第 '+(g.round||1)+' 局')
  const sub=waiting?title:g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
- return svg(defs())+`<div class="salon summary"><div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap"><h2>${sub}</h2><small>${stage}</small></div><div class="announce" aria-live="polite">${seats}</div>${list}<div class="navrow">${actions}</div></div></div>`
+ const stamp=[g.code,g.phase,g.me,g.round||1].join('/')
+ const same=$('.summary')?.getAttribute?.('data-room')===stamp
+ const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
+ if(!same){
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}"><div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+ }
+ // A ready signal updates just the list and counter. Keep the action row mounted
+ // when another guest joins so an in-progress tap still lands on the same button.
+ for(const [selector,source] of [['.cap',cap],['.announce',seats],['.guestList',list],['.rosterActions',actions]]){
+  const node=$('.summary '+selector)
+  if(!node||node._drawn===source)continue
+  if(same)node.innerHTML=source
+  node._drawn=source
+ }
 }
 function ledgerView(g){
  const me=g.me
@@ -679,6 +721,17 @@ function swapBoard(g){
  const head=waiting?'换三张':'换给'+target+'　·　来自'+from
  const summary=waiting?(locked?'已确认　等待其他玩家 '+ready+'/4':'选择三张同花色的牌　'+picks.length+'/3'):(g.actions.length?'金边为新牌，请定缺':'已定缺，等待其他玩家')
  const zone=arena()
+ if(zone.span<245){
+  const h=clamp(zone.span-22,119,180),size=Math.min(84,h*.6)
+  const headline=waiting?'换三张':head
+  const line2=waiting?(locked?'已确认 · '+ready+'/4':'同花色三张 · '+picks.length+'/3'):summary
+  return group('translate(800 '+zone.mid+')',rect(-305,-h/2+5,610,h,20,'#021824','opacity=".66"')+
+   rect(-305,-h/2,610,h,20,'url(#metal)',edge('url(#gilt)',3))+
+   txt(-148,-10,headline,waiting?39:24,gold,serif)+txt(-148,32,line2,23,'#fff7df')+
+   range(3,j=>group('translate('+(37+103*j)+' 0)',
+    rect(-size/2,-size*.65,size,size*1.3,9,'#0a1c27',edge('#a78e59',2))+
+    (taken[j]==null?txt(0,9,'＋',32,'#82a999'):faceAt(taken[j],0,0,size,size*1.32)))))
+ }
  const zoom=Math.min(1+Math.max(0,gapY())*.00054,Math.max(.49,(zone.span-22)/327))
  return group('translate(800 '+zone.mid+') scale('+zoom+')',rect(-304,-159,608,318,32,'#041925','opacity=".6"')+
  rect(-299,-162,598,314,30,'url(#metal)',edge('url(#gilt)',3))+
@@ -837,7 +890,7 @@ function render(){
  const desc=q=>q?[q.name,q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
  const seats=range(4,i=>`<div class="seat">${safe(desc(g.players[i]))}</div>`)
  if(w||end){
- $('#desk').innerHTML=roster(g,w,title,seats)
+ roster(g,w,title,seats)
  }else{
  const art=board(g,g.hand[selected]),faces=cards(g,selected)
  // In browsers the selected state is patched without replacing the hit area.
@@ -926,9 +979,9 @@ root.addEventListener('pointerup',e=>{
  cancelStroke(drag||!valid)
  if(!drag||!valid||!threshold(dx,dy,s.h))return
  if(e.cancelable)e.preventDefault()
- selected=s.i
+ if(demo)selected=s.i
  clickTile()
- send('打'+state.hand[selected])
+ send('打'+state.hand[s.i])
 })
 for(const k of ['pointercancel','lostpointercapture']){
  root.addEventListener(k,e=>{if(stroke?.id===e.pointerId)cancelStroke()})
@@ -1116,7 +1169,7 @@ async function api(op,action,watch=false) {
  const name=fresh?$('#name').value.trim():edit?action.name:undefined
  const avatar=fresh?savedAvatar:edit?action.avatar:undefined
  if(fresh){
-  if(!validNick(name))return toast('昵称填 1–10 个汉字、字母、数字、下划线或短横线')
+  if(!validNick(name)){$('#name').focus?.();return toast('昵称填 1–10 个汉字、字母、数字、下划线或短横线')}
   try{localStorage.setItem('bamboo-nick',stored('bamboo-nick')||'')}catch{return toast('浏览器不能保存座位，请允许本站存储')}
  }
  if(edit)profileBusy(true)

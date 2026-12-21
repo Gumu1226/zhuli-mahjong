@@ -273,12 +273,12 @@
 /* Keep the felt full-bleed while the controls avoid the iPhone cutout. */
 html,body{margin:0;padding:0;background:#092b2e;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{width:100%;min-height:100vh;min-height:100dvh}
-#jade{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--visible-h:100vh;--demo-h:0px;--action-y:12.8cqw;width:100%;max-width:none;isolation:isolate}
+#jade{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--visible-h:100vh;--demo-h:0px;--foot:0px;--guard-b:var(--safe-b);--action-y:12.8cqw;width:100%;max-width:none;isolation:isolate}
 @supports(height:100dvh){#jade{--visible-h:100dvh}}
-#jade:has(.scenes:not([hidden])){--demo-h:clamp(34px,6.45cqw,74px)}
-#jade .floor{width:100%;height:calc(var(--visible-h) - var(--demo-h));aspect-ratio:auto;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);background-size:cover}
-#jade #desk{position:absolute;inset:var(--safe-t) 0 var(--safe-b)}
-#jade .scenes{position:relative;flex-wrap:nowrap;min-height:0;height:var(--demo-h);padding:.3cqw max(1cqw,var(--safe-r)) .3cqw max(1cqw,var(--safe-l));gap:.4cqw}
+#jade:has(.scenes:not([hidden])){--demo-h:clamp(34px,6.45cqw,74px);--foot:var(--safe-b);--guard-b:0px}
+#jade .floor{width:100%;height:calc(var(--visible-h) - var(--demo-h) - var(--foot));aspect-ratio:auto;padding:var(--safe-t) var(--safe-r) var(--guard-b) var(--safe-l);background-size:cover}
+#jade #desk{position:absolute;inset:var(--safe-t) 0 var(--guard-b)}
+#jade .scenes{position:relative;flex-wrap:nowrap;min-height:0;height:calc(var(--demo-h) + var(--foot));padding:.3cqw max(1cqw,var(--safe-r)) calc(.3cqw + var(--foot)) max(1cqw,var(--safe-l));gap:.4cqw}
 #jade .scenes button{min-height:0;height:100%;padding:.25cqw .7cqw;font-size:clamp(10px,1.62cqw,22px)}
 #jade .line span{overflow-wrap:anywhere}#jade .line b{text-align:right;overflow-wrap:anywhere}
 #jade .at0{left:var(--sx0)}#jade .at1{left:var(--sx1)}#jade .at2{left:var(--sx2)}#jade .at3{left:var(--sx3)}
@@ -293,11 +293,11 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .handKey[aria-pressed=true]{height:calc(var(--hit-size) + var(--lift))}
 #jade .handKey:enabled:active{background:#f6ba311f;box-shadow:inset 0 -4px #ffd269}
 #jade .handKey:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffd269}
-#jade .panel{inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
+#jade .panel{inset:var(--safe-t) var(--safe-r) var(--guard-b) var(--safe-l)}
 #jade .menu{max-height:96%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #jade .read{max-height:min(27cqw,calc(var(--safe-h) - 15cqw))}
 #jade .soundspot{top:3.5%;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw))}
-#jade .salon{inset:calc(0px - var(--safe-t)) 0 calc(0px - var(--safe-b));padding:var(--safe-t) max(7.5cqw,calc(var(--safe-r) + 2cqw)) var(--safe-b) max(3cqw,var(--safe-l))}
+#jade .salon{inset:calc(0px - var(--safe-t)) 0 calc(0px - var(--guard-b));padding:var(--safe-t) max(7.5cqw,calc(var(--safe-r) + 2cqw)) var(--guard-b) max(3cqw,var(--safe-l))}
 #jade .salon.summary{padding-right:max(5.8cqw,calc(var(--safe-r) + 1.8cqw))}
 #jade .soundspot{top:calc(3% + var(--safe-t))}
 #jade .brand input{font-size:max(16px,2cqw);height:max(36px,5.1cqw)}
@@ -429,3 +429,35 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .chooseKongBox .waitTile{display:grid;grid-template-columns:1fr;min-width:max(74px,11.7cqw);padding:1.25cqw 1cqw;gap:.6cqw}
 #jade .chooseKongBox .waitTile svg{width:max(36px,min(6.7cqw,var(--safe-h)*.24))}
 #jade .chooseKongBox .waitTile b{font-size:max(13px,1.96cqw);color:#ffe6aa}
+
+#jade .brand input:focus,#jade .profileBox input:focus{outline:2px solid #ffdf94;outline-offset:1px;background:#09202cee}
+#jade #code{font-variant-numeric:tabular-nums;letter-spacing:.12em}
+#jade #code::placeholder{letter-spacing:.05em}
+#jade[data-invited] .brand #join{min-width:max(78px,12cqw);border-color:#ffe9ac;font-weight:800;background:linear-gradient(#fff0b4,#f4b95b);color:#512207;box-shadow:inset 0 0 0 .15cqw #fff1c2,0 .35cqw #714221}
+#jade[data-invited] .brand #code{color:#ffe79e;border-color:#e2bd7a}
+#jade[data-invited] .brand #create{color:#ffe9c5;background:linear-gradient(#245155,#13313b);border-color:#dfc287;box-shadow:inset 0 0 0 .3cqw #112d37,0 .33cqw #041b23}
+#jade .guest small.good{display:flex;align-items:center;gap:.58cqw}
+#jade .guest small.good:before{content:"";border-radius:50%;display:inline-block;flex:none;width:.69cqw;height:.69cqw;background:#83eac2;box-shadow:0 0 .8cqw #4ced9b8f}
+#jade .bamboo .cap small{color:#c5e9d9;letter-spacing:.03em}
+#jade .guestList .guest:not(:last-child){border-color:#b2d4bb26}
+#jade .guestList .guest>span{font-weight:600}
+#jade .guestList .guest small{font-variant-numeric:tabular-nums}
+#jade .guestList .guest strong{letter-spacing:.02em}
+@media (hover:hover) and (pointer:fine){
+ #jade button:enabled:not(.handKey,.readRiver,.selfEdit,.guestFace,.avatarChoice):hover{filter:brightness(1.13)}
+ #jade .handKey:enabled:hover{box-shadow:inset 0 -.37cqw #ffdb6e;background:#ffde7722}
+}
+@media(prefers-reduced-motion:no-preference){
+ #jade :is(.brand,.navrow,.move,.menuCap) button:enabled:active{transform:translateY(.18cqw)}
+}
+
+#jade .boardFaces .portrait{width:var(--portrait,5.65cqw);height:var(--portrait,5.65cqw)}
+#jade[data-short] .brand:has(#name) .kicker{display:none}
+#jade[data-short] .brand:has(.mainChoice){width:100%;display:grid;height:100%;grid-template-columns:1fr .96fr;column-gap:5cqw;grid-template-rows:1fr auto auto 1fr;row-gap:1.4cqw;justify-items:center}
+#jade[data-short] .brand:has(.mainChoice) .kicker{display:none}
+#jade[data-short] .brand:has(.mainChoice) :is(h1,.smallline){grid-column:1;grid-row:2/4;position:relative}
+#jade[data-short] .brand:has(.mainChoice) h1{top:1cqw;font-size:7.1cqw}
+#jade[data-short] .brand:has(.mainChoice) .smallline{top:7.15cqw}
+#jade[data-short] .brand .mainChoice{grid-column:2;grid-row:2;width:100%;font-size:max(17px,2.7cqw)}
+#jade[data-short] .brand:has(.mainChoice) .navrow{grid-column:2;grid-row:3;width:100%;justify-content:space-between;gap:.35cqw}
+#jade[data-short] .brand:has(.mainChoice) .navrow button{flex:1;padding-inline:.45cqw;font-size:max(11px,1.76cqw)}

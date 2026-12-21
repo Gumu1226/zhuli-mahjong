@@ -434,7 +434,7 @@ test('万字统一为轮廓路径，低高度和刘海场景保留全部手牌�
  globalThis.gestures=threshold
  globalThis.geometryFor=(height,inset,n)=>{
   tableH=height;padL=padR=inset
-  return {arena:arena(),hand:handMetrics(),rivers:[0,1,2,3].map(d=>riverGrid(d,n))}
+  return {arena:arena(),upperSeat:seatY(2)+seatRadius(),hand:handMetrics(),rivers:[0,1,2,3].map(d=>riverGrid(d,n))}
  }
  globalThis.actionsAt=(list)=>actionRow({actions:list})
  `).runInContext(context)
@@ -450,8 +450,8 @@ test('万字统一为轮廓路径，低高度和刘海场景保留全部手牌�
  assert(choices.includes('data-ui="chooseKong"'))
  assert(choices.includes('data-a="自摸"'))
  assert(!choices.includes('data-a="暗杠'))
- for(let h=448;h<=1280;h+=16)for(const inset of [0,88,118])for(const n of [1,7,12,18,27]){
-   const {arena:a,hand,rivers}=context.geometryFor(h,inset,n)
+ for(let h=380;h<=1280;h+=12)for(const inset of [0,88,118])for(const n of [1,7,12,18,27]){
+   const {arena:a,upperSeat,hand,rivers}=context.geometryFor(h,inset,n)
    assert(14*hand.step+30<=1600-2*inset)
    for(const [d,p] of rivers.entries()){
     const {u,cols,rows,x0,first}=p
@@ -459,7 +459,7 @@ test('万字统一为轮廓路径，低高度和刘海场景保留全部手牌�
     const x1=x0-u/2,x2=x1+Math.min(cols,n)*u
     if(d===3||d===1){
      assert(d===3?x2<545:x1>1055)
-     assert(first-u*.61>=99)
+     assert(first-u*.61>=upperSeat+8)
      assert(first+(rows-1)*u*1.22+u*.61<=a.bottom-83)
     }else{
      assert(x1>=548-.01&&x2<=1052+.01)
