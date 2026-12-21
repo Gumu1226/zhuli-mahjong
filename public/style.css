@@ -360,3 +360,34 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-tight] .summary .soundspot{flex-direction:column;align-items:start}
 #jade[data-tight] .stat{font-size:max(11px,1.85cqw)}
 #jade[data-tight] .move button{font-size:max(15px,2.25cqw)}
+
+/* Tile selection, deliberate drags and network acknowledgement. */
+#jade .handKey:enabled{touch-action:none;-webkit-touch-callout:none}
+#jade [data-hand] .pushEdge{stroke:none}
+#jade [data-push="move"] .pushEdge{stroke:#ffeca7;stroke-width:3px}
+#jade [data-push="release"] .pushEdge{stroke:#ffb932;stroke-width:5px;fill:#fff24625}
+#jade .stat,#jade .tips:not(button),#jade .toast,#jade .net{pointer-events:none}
+#jade[data-sending] .move button,#jade[data-sending] .bamboo button[data-a],#jade[data-sending] :is(#create,#join){cursor:wait}
+#jade[data-sending] #desk:after{content:"正在同步";position:absolute;left:50%;top:1.1cqw;transform:translateX(-50%);padding:.55cqw 1.4cqw;border-radius:1.1cqw;background:#071c29ee;color:#ffe9ae;font-size:max(11px,1.72cqw);opacity:0;pointer-events:none;animation:reveal-sync .12s .32s both}
+@keyframes reveal-sync{to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+ #jade .newFace{animation:present-tile .18s cubic-bezier(.26,.8,.35,1.1)}
+ @keyframes present-tile{from{opacity:.35;transform:translate(0,-10px)}}
+}
+
+#jade .readRiver{position:absolute;left:50%;top:var(--hub-y);width:var(--hub-w);height:var(--hub-h);min-height:0;transform:translate(-50%,-50%);border:0;padding:0;border-radius:1cqw;background:transparent;box-shadow:none}
+#jade .readRiver:focus-visible{outline:2px solid #ffd68c}
+#jade .readRiver:active{background:#ffdf9133}
+#jade .menu.riverBox{width:min(96%,89cqw);padding:1.12cqw 2cqw 1.32cqw}
+#jade .menu.riverBox h3{margin-bottom:.65cqw;font-size:max(15px,2.2cqw)}
+#jade .riverView{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25cqw 2.2cqw;max-height:calc(var(--safe-h) - 14.5cqw);white-space:normal}
+#jade .publicRow{border-top:1px solid #d5ca9555;padding-top:.45cqw}
+#jade .publicRow>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:.8cqw;font-size:clamp(12px,1.79cqw,28px)}
+#jade .publicRow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#jade .publicRow small{white-space:nowrap}
+#jade .publicTiles{display:flex;align-items:center;gap:.36cqw;padding:.3cqw;flex-wrap:wrap}
+#jade .publicTiles svg{width:10.21%;aspect-ratio:80/111;display:block;border-radius:.48cqw;background:#fff5d8}
+#jade .publicTiles .newest{outline:.27cqw solid #ffbe44}
+#jade .riverBox .navrow{margin-top:.66cqw}
+#jade .riverBox .navrow button{min-width:16cqw}
+@media(min-aspect-ratio:27/10){#jade:has(.scenes:not([hidden])){--demo-h:clamp(31px,4.45cqw,52px)}}

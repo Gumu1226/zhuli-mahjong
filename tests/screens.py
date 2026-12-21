@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
+issues=[]
+
 def capture(p, name):
     page_w=p.viewport_size['width']
     page_h=p.viewport_size['height']
@@ -19,9 +21,46 @@ def capture(p, name):
       const box=s=>document.querySelector(s)?.getBoundingClientRect(),round=b=>b&&[b.x,b.y,b.width,b.height].map(n=>Math.round(n))
       return Object.fromEntries(['.floor','#desk','.turnIndicator','.riverCard','.handKey','[data-hand]','.move','.stat','.at2','.rack','.brand','#create','.bamboo'].map(s=>[s,round(box(s))]))
     }"""),flush=True)
+    qa=p.evaluate("""()=>{
+      const rows=s=>Array.from(document.querySelectorAll(s))
+      const rect=e=>e.getBoundingClientRect()
+      const problems=[]
+      const size=b=>[b.left,b.top,b.width,b.height].map(Math.round).join(',')
+      const collisions=(a,b,n=1)=>{
+         for(const e of rows(a))for(const f of rows(b)){
+            const x=rect(e),y=rect(f)
+            if(e!==f&&Math.min(x.right,y.right)-Math.max(x.left,y.left)>n&&
+               Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>n)
+               problems.push(a+' '+size(x)+' vs '+b+' '+size(y))
+         }
+      }
+      collisions('.riverCard','[data-seat],.move,.controls,.tips,.stat,.rack',2)
+      collisions('.riverCard','.turnIndicator',2)
+      collisions('.move,.stat,.tips','.handKey',2)
+      collisions('[data-seat]','[data-seat],.controls,.move,.stat,.tips',4)
+      collisions('.controls','.rack',3)
+      collisions('.handKey','.handKey')
+      if(document.querySelector('#overlay').hidden){
+        for(const e of rows('.handKey')){
+          const box=rect(e),face=rect(document.querySelector('[data-hand="'+e.dataset.pick+'"]'))
+          const x=box.x+box.width/2,y=box.y+box.height/2
+          if(Math.abs(face.x+face.width/2-x)>2||y<face.top||y>face.bottom||document.elementFromPoint(x,y)!==e)
+           problems.push('hit '+size(box)+' vs '+size(face))
+        }
+        for(const e of rows('.controls button,.move button,.stat,.tips,.handKey,.boardFaces i,.brand :is(button,input),.bamboo :is(button,h2),.soundspot button')){
+         const b=rect(e)
+         if(b.top< -1||b.left< -1||b.bottom>innerHeight+1||b.right>innerWidth+1)
+          problems.push('outside '+e.className+' '+size(b))
+        }
+      }
+      return problems.slice(0,18)
+    }""")
+    if qa:
+        print("OCCLUSION",name,qa,flush=True)
+        issues.append((name,qa))
     out=Path('screens')/(name+'.jpg')
     data=p.screenshot(path=str(out),type="jpeg",quality=88,animations="disabled")
-    if os.getenv('BROWSER')=='webkit':
+    if os.getenv('BROWSER')=='webkit' and name not in ['table852x274','table667x268','kong','watch','wait','end']:
         # Small previews in collapsed CI groups for source reviews without ZIP extraction.
         print("::group::Screenshot "+name,flush=True)
         txt=base64.b64encode(data).decode()
@@ -60,6 +99,30 @@ def inspect(page, url):
              for(const k of ['l','r','b'])el.style.removeProperty('--safe-'+k)
             }""")
             page.set_viewport_size(dict(width=852,height=274))
+            page.locator('.readRiver').tap()
+            expect(page.locator('.riverView')).to_be_visible()
+            expect(page.locator('.publicTiles svg')).to_have_count(28)
+            capture(page,'river')
+            page.locator('[data-ui="close"]').tap()
+            page.locator('.handKey').last.tap()
+            expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(1)
+            capture(page,'picked')
+            page.set_viewport_size(dict(width=932,height=269))
+            capture(page,'pickedSmall')
+            expect(page.locator('.handKey[aria-pressed=true]')).to_have_count(1)
+            page.set_viewport_size(dict(width=852,height=274))
+            page.locator('[data-ui="undo"]').tap()
+            page.locator('.controls [data-ui="menu"]').tap()
+            capture(page,'menu')
+            page.locator('[data-ui="theme"]').tap()
+            page.locator('[data-ui="close"]').tap()
+            capture(page,'night')
+            page.locator('.controls [data-ui="menu"]').tap()
+            page.locator('[data-ui="theme"]').tap()
+            page.locator('[data-ui="close"]').tap()
+        if scene=='ask':
+            page.locator('[data-a="碰"]').tap()
+            capture(page,'meld')
         bar.evaluate('(e)=>e.hidden=false')
 
 Path('screens').mkdir(exist_ok=True)
@@ -74,6 +137,7 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
             page.on('pageerror',lambda e:errors.append(str(e)))
             inspect(page,url)
             assert not errors,errors
+            assert not issues,issues
             browser.close()
     finally:
         proc.terminate()

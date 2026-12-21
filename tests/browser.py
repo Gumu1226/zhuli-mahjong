@@ -11,13 +11,24 @@ def state(p, **fields):
        return (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'state',code,token:localStorage.getItem('bamboo-'+code),...fields})})).json()
     }""",fields)
 
+
+def drag_tile(p,key,dx,dy):
+    box=key.bounding_box()
+    assert box
+    x=box['x']+box['width']*.5
+    y=box['y']+box['height']*.5
+    p.mouse.move(x,y)
+    p.mouse.down()
+    p.mouse.move(x+dx,y+dy,steps=7)
+    p.mouse.up()
+
 def game(browser,fixture):
     errors=[]
     with subprocess.Popen(['node','tests/fixture.mjs' if fixture else 'server.mjs'],env=dict(os.environ,HOST='127.0.0.1',PORT='18788'),stdout=subprocess.PIPE,text=True) as proc:
         try:
             url=proc.stdout.readline().strip()
             if fixture: url='http://127.0.0.1:'+url
-            pages=[browser.new_page(viewport={'width':w,'height':h},has_touch=True,is_mobile=True) for w,h in [(568,320),(667,375),(844,390),(932,430)]]
+            pages=[browser.new_page(viewport={'width':w,'height':h},has_touch=True,is_mobile=True) for w,h in [(568,320),(852,274),(844,390),(1180,820)]]
             a,b,c,d=pages
             if fixture:
                 solo=browser.new_page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
@@ -145,8 +156,22 @@ def game(browser,fixture):
             assert current['me']==0
             if fixture:
                 assert 'error' in state(a,op='act',action='打9',version=current['version'])
-            a.locator('.handKey:enabled').first.click()
-            a.locator('[data-a^="打"]').click()
+            first=a.locator('.handKey:enabled').first
+            if fixture:
+                change_count=[]
+                a.on("request",lambda req:change_count.append(1) if req.method=="POST" and req.post_data_json.get("op")=="act" else None)
+                drag_tile(a,first,26,-17)
+                expect(a.locator('.handKey[aria-pressed=true]')).to_have_count(0)
+                assert state(a)['hand']==current['hand'] and len(change_count)==0
+                drag_tile(a,first,3,-65)
+                expect(b.locator('[data-a="胡"]')).to_be_visible()
+                assert len(change_count)==1,change_count
+                b.locator('.readRiver').tap()
+                expect(b.locator('.publicTiles .newest')).to_have_count(1)
+                click(b,'返回')
+            else:
+                first.tap()
+                a.locator('[data-a^="打"]').tap()
             expect(a.locator('.handKey')).to_have_count(13)
             if fixture:
                 click(b,'胡')
