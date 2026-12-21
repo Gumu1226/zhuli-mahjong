@@ -40,7 +40,7 @@ function deviceView(){
 const modes={home:'大厅',wait:'等人',swap:'换三张',choose:'定缺',play:'出牌',ask:'碰胡',kong:'杠牌',watch:'观战',end:'结算'}
 function sampleBar(key){
  scenario=key
- $('.scenes').innerHTML=Object.entries(modes).map(([k,v])=>btn(k,v,k===scenario?'hot':'')).join('')+btn('tiles','看牌面')+btn('device','实测')
+ $('.scenes').innerHTML=Object.entries(modes).map(([k,v])=>btn(k,v,k===scenario?'hot':'')).join('')+btn('tiles','看牌面')+btn('theme','换桌')+btn('device','实测')
 }
 function grant(i,from,self,score){
  const g=state,p=g.players[i]
@@ -179,6 +179,7 @@ function send(a){
  selected=undefined;render()
 }
 root.insertAdjacentHTML('beforeend','<div class="scenes" aria-label="演示场景"></div>')
+loadLook()
 change('home')
 
 watchTable()

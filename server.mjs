@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os";
 import { createServer } from "node:http";
 import { brotliCompressSync, gzipSync, constants as zlib } from "node:zlib";
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { act, project, vote } from "./game.mjs";
@@ -15,6 +15,16 @@ const files = new Map(
     ],
   ]),
 );
+// Keep the offline CSS self-contained. Online, serve each original WebP
+// separately so opening the lobby costs only the selected scene. Only the
+// fixed byte arrays below can be requested. There is no path lookup on disk.
+const roomCSS=String(files.get("/style.css")[1]).replace(/url\("data:image\/webp;base64,([a-zA-Z0-9+/=]+)"\)/g,(_,encoded)=>{
+  const image=Buffer.from(encoded,"base64");
+  const name="/art/"+createHash("sha256").update(image).digest("hex").slice(0,24)+".webp";
+  files.set(name,["image/webp",image]);
+  return 'url("'+name+'")';
+});
+files.set("/room.css",["text/css; charset=utf-8",Buffer.from(roomCSS)]);
 const script=String(files.get("/app.js")[1]);
 const boundary=script.indexOf("const demo=false");
 if(boundary<0)throw Error("未找到演示入口");
@@ -63,7 +73,7 @@ function applyProfile(g,p,name,avatar){
 // Only the systemd drop-in sets this path. The updater owns the marker.
 // Pre-compress fixed public resources once. Never combine user data or
 // per-seat responses with compressed content, and always re-fetch after deploy.
-const packed = new Map(["/style.css","/app.js","/practice.js"].map(path=>{
+const packed = new Map(["/room.css","/style.css","/app.js","/practice.js"].map(path=>{
   const data = files.get(path)[1];
   return [path, {
     br: brotliCompressSync(data,{params:{[zlib.BROTLI_PARAM_QUALITY]:5}}),
@@ -164,6 +174,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
     if (files.has(resource)) {
       const [mime, buf] = files.get(resource);
       res.setHeader("Content-Type", mime);
+      if(mime==="image/webp")res.setHeader("Cache-Control","public, max-age=31536000, immutable");
       const variants=packed.get(resource);
       if (variants) {
         res.setHeader("Vary","Accept-Encoding");

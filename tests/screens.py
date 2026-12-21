@@ -146,11 +146,11 @@ def inspect(page, url):
             page.locator('.menu [data-ui="tiles"]').tap()
             capture(page,'tiles')
             page.locator('.menu [data-ui="close"]').tap()
-            page.locator('[data-ui="theme"]').tap()
+            page.locator('[data-ui="look-moon"]').tap()
             page.locator('[data-ui="close"]').tap()
             capture(page,'night')
             page.locator('.controls [data-ui="menu"]').tap()
-            page.locator('[data-ui="theme"]').tap()
+            page.locator('[data-ui="look-jade"]').tap()
             page.locator('[data-ui="close"]').tap()
         if scene=='swap':
             for i in [11,12,13]:page.locator('[data-pick="'+str(i)+'"]').tap()

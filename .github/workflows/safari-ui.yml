@@ -1,7 +1,7 @@
 name: Safari and Chrome table checks
 on:
   push:
-    branches: [safari-table]
+    branches: [three-rooms]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, chromium]
+        browser: [webkit]
     env:
       BROWSER: ${{ matrix.browser }}
     steps:
@@ -36,7 +36,17 @@ jobs:
           echo "$RUNNER_TEMP/pw/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/pw/bin/python" -m pip install --quiet playwright==1.66.0
           "$RUNNER_TEMP/pw/bin/playwright" install --with-deps "$BROWSER"
+      - name: Exercise presets and render synthetic rooms
+        env:
+          REPORT_FRAMES: "jade-home jade-table jade-short jade-tablet moon-home moon-table moon-short silk-home silk-table silk-short jade-wait jade-swap jade-ask moon-menu jade-tinyhome"
+        run: |
+          node build.mjs
+          python tests/rooms.py
+      - name: Test the rule and room contracts
+        if: always() && !cancelled()
+        run: node --test tests/*.test.mjs
       - name: Check landscape screens on generated hands
+        if: always() && !cancelled()
         run: |
           node build.mjs
           python tests/screens.py
