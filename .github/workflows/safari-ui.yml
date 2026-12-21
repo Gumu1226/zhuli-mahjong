@@ -1,7 +1,7 @@
 name: Safari and Chrome table checks
 on:
   push:
-    branches: [safari-table]
+    branches: [safari-table, three-rooms]
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,18 @@ jobs:
           echo "$RUNNER_TEMP/pw/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/pw/bin/python" -m pip install --quiet playwright==1.66.0
           "$RUNNER_TEMP/pw/bin/playwright" install --with-deps "$BROWSER"
+      - name: Exercise presets and render synthetic rooms
+        run: |
+          node build.mjs
+          sha256sum preview.html
+          python tests/rooms.py
+      - name: Test the rule and room contracts
+        if: always() && !cancelled()
+        run: |
+          node --test tests/*.test.mjs
+          python3 -B -m unittest discover -s tests -p '*_test.py'
       - name: Check landscape screens on generated hands
+        if: always() && !cancelled()
         run: |
           node build.mjs
           python tests/screens.py

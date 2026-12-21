@@ -389,14 +389,23 @@ test('iPad 和 iPhone 横屏切换时手牌、头像及响应按钮始终对齐�
   const cards=layout()
   assert.equal(cards.length,14)
   const sy=parseFloat(style['--seat0'])*H/100
-  assert(Math.abs(sy-(H-245))<.01)
-  assert(sy+45<H-192)
+  const step=parseFloat(style['--step'])*16
+  const lift=parseFloat(style['--lift'])*16
+  const base=parseFloat(style['--hit-base'])*16
+  const target=parseFloat(style['--hit-size'])*16
+  const heightOfFace=H>=1060?152:H<=830?139:139+Math.round(13*(H-830)/230)
+  const half=heightOfFace/2
+  const topCard=H-31.5-heightOfFace-lift
+  assert.equal(lift,22)
+  assert.equal(target,heightOfFace+21.5)
+  assert(Math.abs(sy+45-topCard+7.5)<.01,'reserve the exposed edge above a selected tile')
+  assert(step>=99&&step<=107)
+  if(H>=1060)assert.equal(step,107)
   for(const row of cards){
-   const y=row.y-(row.i===11?22:0)
-   const top=H-15.75-(row.i===11?178.5:160.5)
-   assert(y-69>=top && y+69<=H-15.75)
-   assert(row.x>=49.5&&row.x<=1550.5)
-   if(w>=820)assert(99*w/1600>44)
+   const raised=row.i===11?lift:0,y=row.y-raised
+   assert(y-half>=H-base-target-raised&&y+half<=H-base)
+   assert(row.x>=step*.5&&row.x<=1600-step*.5)
+   if(w>=820)assert(step*w/1600>44)
   }
   assert.equal(style['data-roomy'],H>750)
  }
@@ -422,6 +431,13 @@ test('放大牌河只显示四家的桌面牌，暗杠不显示牌值，记录�
  assert.equal((p.match(/class="newest"/g)||[]).length,1)
  assert.match(p,/暗杠　碰 4万/)
  assert(!p.includes('undefined'))
+ go('river1')
+ const big=node('#overlay').innerHTML
+ assert.equal((big.match(/class="publicRow"/g)||[]).length,1)
+ assert.equal((big.match(/<svg /g)||[]).length,g.players[1].river.length)
+ assert.match(big,/下家 · 小满/)
+ assert.match(big,/暗杠　碰 4万/)
+ go('river')
  go('close');assert(node('#overlay').innerHTML.includes('牌局记录'))
  go('close');assert.equal(node('#overlay').innerHTML,'')
 })
@@ -484,4 +500,71 @@ test('点相同牌时从实际选中的那一张出牌，重新选择和取消�
  assert.equal(state().players[0].river.at(-1),before[4])
  assert.match(style['--throw-x'],/px$/)
  assert.match(style['--throw-y'],/px$/)
+})
+
+test('换桌保留手牌、选牌、轮次和房间号，记住上次风格',()=>{
+ const storage=new Map(),localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+ const x=demoHarness(readDemo(),{localStorage})
+ x.tap({ui:'swap'})
+ x.tap({pick:'11'})
+ x.tap({pick:'12'})
+ const before=JSON.stringify(x.state())
+ x.tap({ui:'menu'})
+ for(const skin of ['silk','jade','moon']){
+  x.tap({ui:'look-'+skin})
+  assert.equal(JSON.stringify(x.state()),before)
+  assert.equal(storage.get('zhuli-look'),skin)
+  assert.equal((x.node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,2)
+  assert.match(x.node('#overlay').innerHTML,new RegExp('look-'+skin+'[^>]+aria-pressed="true"'))
+ }
+ x.tap({ui:'close'})
+ x.tap({pick:'13'})
+ x.tap({a:'换11,12,13'})
+ x.flush()
+ assert.equal(x.state().phase,'choose')
+ const y=demoHarness(readDemo(),{localStorage})
+ assert.match(y.node('#desk').innerHTML,/look-moon[^>]+aria-pressed="true"/)
+})
+test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留张数',()=>{
+ const source=readDemo().split('const demo=true')[0]
+ const root={querySelector:()=>({style:{}}),addEventListener(){}}
+ const c=vm.createContext({document:{getElementById:()=>root}})
+ new vm.Script(source+`
+ globalThis.view=(look,h,s,n,d)=>{
+  skin=look;tableH=h;padL=padR=s
+  return {cards:riverPositions(d,n),side:showRail(),z:arena()}
+ }
+ `).runInContext(c)
+ for(const theme of ['jade','moon','silk'])for(const [h,s] of [[400,108],[500,112],[610,102],[696,0],[762,0],[1120,0],[1240,0]]){
+  for(const n of [1,6,7,11,14,19,28,45])for(const d of [0,1,2,3]){
+   const {cards,side,z}=c.view(theme,h,s,n,d)
+   assert.equal(cards.length,n)
+   if(theme==='moon'||h<570)assert(!side)
+   for(let i=0;i<n;i++){
+    const a=cards[i]
+    assert(a.u>0)
+    assert.equal(a.angle,theme==='silk'?[0,-90,180,90][d]:0)
+    if(theme!=='silk'&&d%2&&i===1)assert(a.cy===cards[0].cy&&a.cx>cards[0].cx)
+    const w=a.u*(Math.abs(a.angle)===90?1.195:.973)
+    const height=a.u*(Math.abs(a.angle)===90?.973:1.195)
+    assert(a.cx>=w/2&&a.cx<=1600-w/2&&a.cy>=height/2&&a.cy<=z.bottom-height/2)
+    for(const b of cards.slice(i+1))assert(Math.abs(a.cx-b.cx)>=w||Math.abs(a.cy-b.cy)>=height)
+   }
+  }
+ }
+})
+
+test('演示直达链接只选择示例，非法参数不会改偏好或进入好友房',()=>{
+ const store=new Map([['zhuli-look','jade']])
+ const options={URLSearchParams,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}}
+ const sample=demoHarness(readDemo(),{...options,location:{search:'?table=silk&scene=play'}})
+ assert.equal(sample.state().phase,'play')
+ assert.equal(sample.node('.scenes').hidden,true)
+ assert.equal(store.get('zhuli-look'),'jade')
+ sample.tap({ui:'toggleScenes'})
+ assert.equal(sample.node('.scenes').hidden,false)
+ const unknown=demoHarness(readDemo(),{...options,location:{search:'?table=__proto__&scene=constructor'}})
+ assert.equal(unknown.state(),null)
+ assert.match(unknown.node('#desk').innerHTML,/look-jade[^>]+aria-pressed="true"/)
+ assert.equal(store.size,1)
 })

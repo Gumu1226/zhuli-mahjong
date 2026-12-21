@@ -1,4 +1,5 @@
-"""Run from project root. Requires Playwright and Chromium."""
+"""Run from the project root with Playwright and WebKit or Chromium."""
+from pathlib import Path
 import subprocess, os
 from playwright.sync_api import sync_playwright, expect
 
@@ -12,27 +13,51 @@ def state(p, **fields):
     }""",fields)
 
 
-def drag_tile(p,key,dx,dy):
+def drag_tile(p,key,dx,dy,return_hand=False):
     box=key.bounding_box()
     assert box
     x=box['x']+box['width']*.5
     y=box['y']+box['height']*.5
+    def check_ready():
+        expect(p.locator('.dragHint')).to_be_visible()
+        expect(p.locator('.dragHint')).to_contain_text('松手打出')
+        assert p.locator('.boardFaces .at0.portrait').evaluate("e=>getComputedStyle(e).opacity==='0'")
+        local_frame(p,'swipe')
+    def check_cancel():
+        expect(p.locator('.dragHint')).to_contain_text('松手取消')
     if p.context.browser.browser_type.name=='chromium':
         # Use this engine's native touch pipeline, including pointer capture,
         # touch-action and the synthesized click on release.
         devtools=p.context.new_cdp_session(p)
         try:
-            events=[('touchStart',0)]+[('touchMove',i/7) for i in range(1,8)]+[('touchEnd',1)]
+            events=[('touchStart',0)]+[('touchMove',i/7) for i in range(1,8)]
+            if return_hand:
+                events+=[('touchMove',i/7) for i in range(6,-1,-1)]
+            events.append(('touchEnd',0))
             for kind,t in events:
                 points=[] if kind=='touchEnd' else [dict(x=x+t*dx,y=y+t*dy,id=1)]
                 devtools.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=points))
+                if return_hand and kind=='touchMove':
+                    if t==1:check_ready()
+                    if t==0:check_cancel()
         finally:
             devtools.detach()
         return
     p.mouse.move(x,y)
     p.mouse.down()
     p.mouse.move(x+dx,y+dy,steps=7)
+    if return_hand:
+        check_ready()
+        p.mouse.move(x,y,steps=7)
+        check_cancel()
     p.mouse.up()
+
+def local_frame(p,name):
+    """Only synthetic test seats are used here, on a temporary loopback server."""
+    assert p.url.startswith('http://127.0.0.1:')
+    dst=Path("screens/controlled")
+    dst.mkdir(parents=True,exist_ok=True)
+    p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
 
 def game(browser,fixture):
     errors=[]
@@ -81,10 +106,13 @@ def game(browser,fixture):
                 solo.set_viewport_size({'width':390,'height':844})
                 expect(solo.locator('.rotate')).to_be_visible()
                 solo.context.close()
+            skins=['jade','moon','silk','moon']
             for i,p in enumerate(pages):
                 p.on('pageerror',lambda e: errors.append(str(e)))
                 invitation=a.url.replace('/#','/?from=groupmessage#') if i==1 else a.url
                 p.goto(url if i in (0,2) else invitation)
+                p.locator('.foyer [data-ui="look-'+skins[i]+'"]').tap()
+                expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 p.locator('.profileTag').tap()
                 expect(p.locator('.avatarChoice')).to_have_count(4)
                 p.locator('#profileName').fill('竹'+str(i))
@@ -147,6 +175,7 @@ def game(browser,fixture):
                     assert state(d)['offer']==[]
             for i,p in enumerate(pages):
                 expect(p.locator('.seat').nth(i)).to_contain_text('定缺中')
+                expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 expect(p.locator('.handKey')).to_have_count(13+(i==0))
                 s=state(p)
                 assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round'.split())
@@ -157,6 +186,14 @@ def game(browser,fixture):
                 click(p,'缺筒' if not i else '缺条')
                 expect(p.locator('.seat').nth(i)).to_contain_text('缺筒' if not i else '缺条')
             s=state(b)
+            # Local presentation preferences may change while a live hand is in progress.
+            click(b,'设置')
+            b.locator('.choices [data-ui="look-silk"]').tap()
+            click(b,'返回')
+            expect(b.locator('#jade')).to_have_attribute('data-skin','silk')
+            expect(a.locator('#jade')).to_have_attribute('data-skin','jade')
+            assert state(b)==s
+            print('PASS independent styles on four real seats')
             assert 'error' in state(b,op='act',action='打0',version=s['version'],me=0)
             assert state(b)==s
             s_before=state(a)
@@ -184,11 +221,21 @@ def game(browser,fixture):
                 drag_tile(a,first,26,-17)
                 expect(a.locator('.handKey[aria-pressed=true]')).to_have_count(0)
                 assert state(a)['hand']==current['hand'] and len(change_count)==0
+                drag_tile(a,first,3,-65,return_hand=True)
+                expect(a.locator('.dragHint')).to_be_hidden()
+                expect(a.locator('.handKey[aria-pressed=true]')).to_have_count(0)
+                assert state(a)['hand']==current['hand'] and len(change_count)==0
                 drag_tile(a,first,3,-65)
                 expect(b.locator('[data-a="胡"]')).to_be_visible()
                 expect(a.locator('.handKey')).to_have_count(13)
+                expect(a.locator('#jade[data-drag-edge]')).to_have_count(0)
+                expect(a.locator('.boardFaces .at0.portrait')).to_have_css('opacity','1')
                 assert len(state(a)['players'][0]['river'])==1
                 assert a.locator('#jade').evaluate("el=>el.style.getPropertyValue('--throw-x').endsWith('px')")
+                assert b.locator('#jade').evaluate("el=>el.style.getPropertyValue('--from-x').endsWith('px')")
+                expect(b.locator('.turnIndicator')).to_contain_text('请你回应')
+                expect(a.locator('.turnIndicator')).to_contain_text('等待回应')
+                local_frame(b,'response')
                 print('PASS one swipe, one discard and one response prompt')
                 assert len(change_count)==1,change_count
                 b.locator('.readRiver').tap()
@@ -202,6 +249,7 @@ def game(browser,fixture):
                 click(b,'胡')
                 expect(b.locator('h2')).to_contain_text('观战')
                 assert state(b)['actions']==[]
+                local_frame(b,'watch')
                 assert 'error' in state(b,op='act',action='自摸',version=state(b)['version'])
                 click(c,'自摸')
                 expect(b.locator('.seat').nth(2)).to_contain_text('自摸')
@@ -209,6 +257,7 @@ def game(browser,fixture):
                 for p in pages:
                     expect(p.locator('h2')).to_contain_text('本局结算')
                     assert [q['points'] for q in state(p)['players']]==[-11,1,10,0]
+                local_frame(d,'result')
                 for p in pages:
                     click(p,'得分明细')
                     expect(p.locator('.bill')).to_have_count(3)

@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
+from layout_checks import overlaps
+
 issues=[]
 
 def capture(p, name):
@@ -18,47 +20,9 @@ def capture(p, name):
     p.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
     print("MEASURE",name,p.evaluate("""()=> {
       const box=s=>document.querySelector(s)?.getBoundingClientRect(),round=b=>b&&[b.x,b.y,b.width,b.height].map(n=>Math.round(n))
-      return Object.fromEntries(['.floor','#desk','.turnIndicator','.riverCard','.handKey','[data-hand]','.move','.stat','.at2','.rack','.brand','#create','.bamboo'].map(s=>[s,round(box(s))]))
+      return Object.fromEntries(['.floor','#desk','.turnIndicator','.riverCard','.handKey','[data-hand]','.move','.stat:not(.dragHint)','.at2','.rack','.brand','#create','.bamboo'].map(s=>[s,round(box(s))]))
     }"""),flush=True)
-    qa=p.evaluate("""()=>{
-      const rows=s=>Array.from(document.querySelectorAll(s))
-      const rect=e=>e.getBoundingClientRect()
-      const problems=[]
-      const size=b=>[b.left,b.top,b.width,b.height].map(Math.round).join(',')
-      const collisions=(a,b,n=1)=>{
-         for(const e of rows(a))for(const f of rows(b)){
-            const x=rect(e),y=rect(f)
-            if(e!==f&&Math.min(x.right,y.right)-Math.max(x.left,y.left)>n&&
-               Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>n)
-               problems.push(a+' '+size(x)+' vs '+b+' '+size(y))
-         }
-      }
-      collisions('.riverCard','[data-seat],.move,.controls,.tips,.stat,.rack',2)
-      collisions('.riverCard','.turnIndicator',2)
-      collisions('.move,.stat,.tips','.handKey',2)
-      collisions('[data-seat]','[data-seat],.controls,.move,.stat,.tips',4)
-      collisions('.controls','.rack',3)
-      collisions('.handKey','.handKey')
-      collisions('.exposed','.handKey',2)
-      collisions('.menuCap h3','.menuCap button')
-      const summary=document.querySelector('.bamboo')
-      if(summary&&summary.scrollHeight>summary.clientHeight+2)problems.push('summary scroll '+summary.scrollHeight+' in '+summary.clientHeight)
-      if(document.querySelector('.art #z0 text,.art #z1 text,.art #z2 text,.art #z8 text'))problems.push('system font in tile')
-      if(document.querySelector('#overlay').hidden){
-        for(const e of rows('.handKey')){
-          const box=rect(e),face=rect(document.querySelector('[data-hand="'+e.dataset.pick+'"]'))
-          const x=box.x+box.width/2,y=box.y+box.height/2
-          if(Math.abs(face.x+face.width/2-x)>2||y<face.top||y>face.bottom||document.elementFromPoint(x,y)!==e)
-           problems.push('hit '+size(box)+' vs '+size(face))
-        }
-        for(const e of rows('.controls button,.move button,.stat,.tips,.handKey,.boardFaces i,.brand :is(button,input),.bamboo :is(button,h2),.soundspot button')){
-         const b=rect(e)
-         if(b.top< -1||b.left< -1||b.bottom>innerHeight+1||b.right>innerWidth+1)
-          problems.push('outside '+e.className+' '+size(b))
-        }
-      }
-      return problems.slice(0,18)
-    }""")
+    qa=overlaps(p)
     if qa:
         print("OCCLUSION",name,qa,flush=True)
         issues.append((name,qa))
@@ -69,6 +33,7 @@ def inspect(page, url):
     page.goto(url)
     expect(page.locator('#create')).to_be_visible()
     capture(page,'lobby')
+    page.locator('.foyer [data-ui="look-jade"]').tap()
     for w,h in [(844,390),(1180,820),(667,260),(852,274)]:
         page.set_viewport_size(dict(width=w,height=h))
         if w!=852:capture(page,'home'+str(w))
@@ -146,11 +111,11 @@ def inspect(page, url):
             page.locator('.menu [data-ui="tiles"]').tap()
             capture(page,'tiles')
             page.locator('.menu [data-ui="close"]').tap()
-            page.locator('[data-ui="theme"]').tap()
+            page.locator('[data-ui="look-moon"]').tap()
             page.locator('[data-ui="close"]').tap()
             capture(page,'night')
             page.locator('.controls [data-ui="menu"]').tap()
-            page.locator('[data-ui="theme"]').tap()
+            page.locator('[data-ui="look-jade"]').tap()
             page.locator('[data-ui="close"]').tap()
         if scene=='swap':
             for i in [11,12,13]:page.locator('[data-pick="'+str(i)+'"]').tap()
@@ -209,6 +174,20 @@ def stress(browser,url,errors):
             el.style.setProperty('--safe-b','18px')
         }""")
         capture(p,scene)
+        if scene=='dense':
+            # Two or three public sets next to a long river. Test both
+            # the narrow Safari layout and a display with room for backs.
+            for room in ('moon','jade','silk'):
+                p.locator('[data-ui=menu]').tap()
+                p.locator('.choices [data-ui=look-'+room+']').tap()
+                p.locator('.menu [data-ui=close]').tap()
+                for w,h,pad,foot in ((852,274,56,18),(852,371,0,0),(844,390,59,19),(1180,820,0,0)):
+                    p.set_viewport_size(dict(width=w,height=h))
+                    p.locator('#jade').evaluate("""(e,[pad,b])=>{
+                      for (const side of ['l','r'])e.style.setProperty('--safe-'+side,pad+'px')
+                      e.style.setProperty('--safe-b',b+'px')
+                    }""",[pad,foot])
+                    capture(p,room+'-dense'+str(h))
         if scene=='multiple':
             p.locator('[data-ui="chooseKong"]').tap()
             expect(p.locator('.chooseKongBox .waitTile')).to_have_count(3)
@@ -236,12 +215,35 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
             inspect(page,url)
             stress(browser,url,errors)
             offline=Path('preview.html')
-            if offline.is_file() and os.getenv('CI')=='true':
+            if offline.is_file():
                 sample=browser.new_page(viewport=dict(width=844,height=372),has_touch=True,is_mobile=True)
                 sample.on('pageerror',lambda e:errors.append(str(e)))
+                network=[]
+                sample.on('request',lambda req:network.append(req.url) if req.url.startswith(('https:','http:')) else None)
+                sample.context.set_offline(True)
                 sample.goto(offline.resolve().as_uri())
+                expect(sample.locator('#jade')).to_have_attribute('data-skin','moon')
                 sample.get_by_role('button',name='直达牌桌',exact=True).tap()
                 expect(sample.locator('.handKey')).to_have_count(14)
+                for room in ('jade','silk','moon'):
+                    sample.locator('.controls [data-ui="menu"]').tap()
+                    sample.locator('.choices [data-ui="look-'+room+'"]').tap()
+                    sample.locator('.menu [data-ui="close"]').tap()
+                    expect(sample.locator('#jade')).to_have_attribute('data-skin',room)
+                    assert sample.locator('.floor').evaluate("""async e=>{
+                      const img=new Image()
+                      img.src=getComputedStyle(e).backgroundImage.split('"')[1]
+                      await img.decode()
+                      return img.src.startsWith('data:image/webp;base64,')&&img.naturalWidth>=1500
+                    }""")
+                    sample.locator('.riverCard[data-side="3"]').first.tap()
+                    expect(sample.locator('.oneSeat .publicTiles svg')).to_have_count(7)
+                    sample.locator('.menu [data-ui="close"]').tap()
+                sample.locator('[data-pick="8"]').tap()
+                expect(sample.locator('.discardTile.match')).to_have_count(2)
+                sample.locator('[data-pick="8"]').tap()
+                expect(sample.locator('.handKey')).to_have_count(13)
+                assert not network,network
                 sample.context.close()
                 print('PASS offline preview')
             assert not errors,errors

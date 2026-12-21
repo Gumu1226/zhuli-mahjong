@@ -1,0 +1,331 @@
+"""Verify the three selectable rooms against the actual entry and demo UI."""
+import base64
+import os
+import subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+photos=Path("screens/rooms")
+photos.mkdir(parents=True,exist_ok=True)
+from layout_checks import overlaps
+
+issues=[]
+errors=[]
+themes=("jade","moon","silk")
+
+def snap(p,name):
+    p.evaluate("""()=>document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))""")
+    p.wait_for_function("""()=>Array.from(document.images).every(i=>i.complete)""")
+    p.evaluate("""async () => {
+        const bg=getComputedStyle(document.querySelector('.floor')).backgroundImage
+        const path=bg.match(/url\\("([^"]+)"\\)/)
+        if(!path)throw new Error('No scenery '+bg)
+        const img=new Image();img.src=path[1]
+        await img.decode()
+        if(img.naturalWidth<1500)throw new Error('Invalid room art')
+    }""")
+    problems=overlaps(p)
+    if problems:
+        print('OCCLUSION',name,problems,flush=True)
+        issues.append((name,problems))
+    data=p.screenshot(type='jpeg',quality=91,animations="disabled")
+    (photos/(name+'.jpg')).write_bytes(data)
+    report(name,data)
+
+def report(name,data):
+    print("ROOM",name,len(data),flush=True)
+
+def scene(p,key):
+    if not p.locator('.scenes').is_visible():
+        p.get_by_role('button',name='展开底栏').tap()
+        expect(p.locator('.scenes')).to_be_visible()
+    p.locator('.scenes [data-ui="'+key+'"]').tap()
+    if key not in ('wait','end','home'):
+        p.get_by_role('button',name='收起底栏').tap()
+        expect(p.locator('.scenes')).to_be_hidden()
+
+def frame(p,w,h,l=0,r=0,b=0):
+    p.set_viewport_size(dict(width=w,height=h))
+    p.locator('#jade').evaluate("""(e,[l,r,b])=>{
+       e.style.setProperty('--safe-l',l+'px')
+       e.style.setProperty('--safe-r',r+'px')
+       e.style.setProperty('--safe-b',b+'px')
+    }""",[l,r,b])
+    p.wait_for_function("""()=>Math.abs(document.querySelector('.floor').clientHeight-innerHeight)<1 &&
+     Math.abs(document.querySelector('#desk').getBoundingClientRect().width-innerWidth)<1""")
+
+def compare(browser,view):
+    """Build a shareable contact sheet exclusively from local test fixtures."""
+    heading='三款横屏牌桌' if view=='table' else '三款游戏大厅'
+    rooms=[('jade','A','竹影茶庭','#8de2be','绿绒桌面，立体青玉牌背','竹林茶亭，清晨湖面'),
+           ('moon','B','月下锦鲤','#a3dfff','四家正向横排，适合手机','月下泛舟，蓝白主色'),
+           ('silk','C','锦城灯火','#f4c080','按各自座位朝向摆牌','锦城夜色，灯火沿江')]
+    page=browser.new_page(viewport=dict(width=932,height=800),device_scale_factor=1)
+    body=''
+    for key,letter,title,color,desk,home in rooms:
+        pic=base64.b64encode((photos/(key+'-'+view+'.jpg')).read_bytes()).decode('ascii')
+        badge='<b>推荐</b>' if key=='moon' else ''
+        caption=desk if view=='table' else home
+        body+=f'<section style="--ink:{color}"><div><i>{letter}</i><strong>{title}</strong>{badge}<span>{caption}</span></div><img src="data:image/jpeg;base64,{pic}" width="852" height="371" alt="{title}"></section>'
+    page.set_content("""<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><style>
+       *{box-sizing:border-box}
+       body{width:932px;margin:0;padding:32px 40px 44px;color:#eef6ff;background:#0a1320;font:25px/1.4 system-ui,sans-serif}
+       header,div{display:flex;align-items:center}
+       header{border-bottom:1px solid #ffffff26;justify-content:space-between;padding-bottom:21px;color:#c5d4e6;letter-spacing:2px}
+       h1{font-size:36px;margin:0;letter-spacing:4px;font-family:'Noto Serif CJK SC',serif;color:#ffedc8}
+       section div{height:82px;gap:14px}
+       strong{font-size:30px;color:var(--ink);letter-spacing:2px}
+       i,b{font-style:normal;border:1px solid var(--ink);color:var(--ink);border-radius:8px;padding:2px 10px;font-weight:600}
+       b{background:var(--ink);color:#061a2c;font-size:21px;padding:2px 11px}
+       span{margin-left:auto;color:#c4d3e1;font-size:24px;letter-spacing:.04em}
+       img{display:block;box-shadow:0 0 0 1px #fff3}
+       </style><header><h1>竹里川麻</h1>"""+heading+'</header>'+body+'</html>')
+    page.evaluate('()=>Promise.all([...document.images].map(i=>i.decode()))')
+    name='compare-'+view
+    data=page.screenshot(path=str(photos/(name+'.jpg')),full_page=True,type='jpeg',quality=94)
+    report(name,data)
+    page.close()
+
+def check_room(p,origin,skin):
+    assets=[]
+    def observe(req):
+        if req.url.startswith(origin+'/art/'):
+            assets.append(req.url)
+    p.on('request',observe)
+    p.goto(origin)
+    await_ready(p)
+    # A fresh profile should load the chosen lobby and the portrait atlas.
+    # Additional cloth and lobby choices are fetched only when shown.
+    expect(p.locator('#jade')).to_have_attribute('data-skin','moon')
+    p.wait_for_function("""()=>document.readyState==='complete' &&
+          getComputedStyle(document.querySelector('.portrait')).backgroundImage.includes('/art/')""")
+    p.evaluate("""async ()=>Promise.all(['.portrait','.floor'].map(async sel=>{
+        const el=document.querySelector(sel),img=new Image()
+        img.src=getComputedStyle(el).backgroundImage.split('"')[1]
+        await img.decode()
+        return img.naturalWidth
+    }))""")
+    assert len(set(assets))==2,assets
+    p.remove_listener('request',observe)
+    print('PASS cold lobby loads exactly two distinct images',flush=True)
+    tab=p.locator('.foyer [data-ui="look-'+skin+'"]')
+    p.locator('#name').fill('山岚')
+    tab.tap()
+    expect(tab).to_have_attribute('aria-pressed','true')
+    expect(p.locator('#name')).to_have_value('山岚')
+    p.reload()
+    expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
+    frame(p,852,371)
+    await_ready(p)
+    snap(p,skin+'-home')
+    p.locator('#name').fill('清风')
+    p.locator('#create').tap()
+    expect(p.locator('[data-ui=invite]')).to_be_visible()
+    expect(p.locator('.guest .vacant')).to_have_count(3)
+    snap(p,skin+'-friends')
+    p.locator('.guest.empty').first.tap(position={'x':15,'y':16})
+    expect(p.locator('[data-ui=copyCode]')).to_contain_text(p.url.split('#')[1])
+    # Capture clipboard writes inside the isolated test page only.
+    p.evaluate("""() => {Object.defineProperty(navigator,'clipboard',{configurable:true,
+        value:{writeText:async t=>{window.copiedText=t}}});return true}""")
+    p.locator('.inviteBox [data-ui=copyCode]').tap()
+    assert p.evaluate('window.copiedText')==p.url.split('#')[1]
+    p.locator('.inviteBox [data-ui=copy]').tap()
+    assert p.evaluate('window.copiedText')==p.url
+    p.locator('.inviteBox [data-ui=close]').tap()
+    p.locator('.venue').tap()
+    expect(p.locator('#jade')).not_to_have_attribute('data-skin',skin)
+    for _ in range(2):
+        p.locator('.venue').tap()
+    expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
+    p.locator('[data-ui=leaveConfirm]').tap()
+    p.locator('[data-ui=leave]').tap()
+    await_ready(p)
+    p.reload()
+    await_ready(p)
+    frame(p,844,283,59,59,19)
+    snap(p,skin+'-tinyhome')
+    p.get_by_role('button',name='试一局',exact=True).tap()
+    expect(p.locator('.scenes')).to_be_visible()
+    expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
+    scene(p,'play')
+    expect(p.locator('.handKey')).to_have_count(14)
+    frame(p,852,371)
+    def bright_tiles():
+        return p.locator('.echo').evaluate_all("els=>els.filter(e=>getComputedStyle(e).opacity==='1').length")
+    assert bright_tiles()==0
+    snap(p,skin+'-table')
+    if skin=='moon':
+        expect(p.locator('.rack')).to_have_count(0)
+    if skin!='silk':
+        for side in (1,3):
+            row=p.locator('.riverCard[data-side="'+str(side)+'"]')
+            left=row.first.bounding_box()
+            next_tile=row.nth(1).bounding_box()
+            assert abs(left['y']-next_tile['y'])<1 and left['x']+left['width']<next_tile['x']+2
+    if skin!='moon':
+        for side in (1,3):
+            tiles=p.locator('.side'+str(side)+' .standing')
+            expect(tiles).to_have_count(13)
+            a,b=tiles.first.bounding_box(),tiles.last.bounding_box()
+            assert abs(b['x']-a['x'])>60 and b['y']-a['y']>83
+            assert b['width']>a['width'] and b['height']>a['height']
+    p.set_viewport_size(dict(width=393,height=852))
+    expect(p.locator('.rotate')).to_be_visible()
+    expect(p.locator('.floor')).to_be_hidden()
+    for w,h,pad,foot in ((568,320,0,0),(667,265,0,0),(812,304,44,18),
+                          (852,262,59,21),(852,265,59,19),(852,273,59,19),(844,311,59,19),
+                          (932,326,55,21),(1024,700,0,20),
+                          (1366,1024,0,18),(1440,900,0,0)):
+        frame(p,w,h,pad,pad,foot)
+        expect(p.locator('.rotate')).to_be_hidden()
+        expect(p.locator('.handKey')).to_have_count(14)
+        p.evaluate("() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+        problems=overlaps(p)
+        safe=p.evaluate("""([side,foot])=>{
+            const result=[]
+            for(const e of document.querySelectorAll('.handKey,.controls button,.move button,.boardFaces i,.sceneSwitch')){
+                const b=e.getBoundingClientRect()
+                if(b.left<side-1||b.right>innerWidth-side+1||b.bottom>innerHeight-foot+1)
+                  result.push('unsafe: '+e.className+' '+Math.round(b.left)+','+Math.round(b.top))
+            }
+            return result
+        }""",[pad,foot])
+        if safe or problems:
+            name=skin+'-'+str(w)+'x'+str(h)
+            print('OCCLUSION',name,problems+safe,flush=True)
+            issues.append((name,problems+safe))
+    print('PASS rotation, eleven landscape sizes, safe area',skin,flush=True)
+    frame(p,844,283,59,59,19)
+    snap(p,skin+'-short')
+    if skin=='moon':
+        assert p.locator('[data-side="3"].riverCard').first.bounding_box()['width']>=29
+    for side in (3,1,2,0):
+        p.locator('.riverCard[data-side="'+str(side)+'"]').first.tap()
+        expect(p.locator('.oneSeat .publicRow')).to_have_count(1)
+        expect(p.locator('.oneSeat .publicTiles svg')).to_have_count(7)
+        if side==3:
+            snap(p,skin+'-loupe')
+            p.locator('.riverBox [data-ui=river]').tap()
+            expect(p.locator('.publicRow')).to_have_count(4)
+            p.locator('.publicRow').filter(has=p.locator('[data-ui=river3]')).tap()
+            expect(p.locator('.oneSeat .publicRow')).to_contain_text('上家')
+        p.locator('.riverBox [data-ui=close]').tap()
+    frame(p,852,371,59,59,21)
+    snap(p,skin+'-safe')
+    if skin=='moon':
+        assert p.locator('[data-side="3"].riverCard').first.bounding_box()['width']>=30
+    frame(p,1180,820)
+    snap(p,skin+'-tablet')
+    frame(p,852,371)
+    for size,suffix in [((844,283,59,59,19),'-short-stroke'),((852,371),'-stroke')]:
+        frame(p,*size)
+        p.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+        key=p.locator('[data-pick="13"]')
+        box=key.bounding_box()
+        x,y=box['x']+.5*box['width'],box['y']+.5*box['height']
+        p.mouse.move(x,y)
+        p.mouse.down()
+        p.mouse.move(x-4,y-70,steps=6)
+        expect(p.locator('.dragHint')).to_contain_text('松手打出')
+        assert p.locator('.dragHint').bounding_box()['x']<x/2
+        snap(p,skin+suffix)
+        p.mouse.move(x,y,steps=7)
+        expect(p.locator('.dragHint')).to_contain_text('松手取消')
+        p.mouse.up()
+        expect(p.locator('#jade[data-drag-edge]')).to_have_count(0)
+        expect(p.locator('.handKey')).to_have_count(14)
+    fixed=p.locator('.riverCard').first.element_handle()
+    p.locator('[data-pick="8"]').tap()
+    expect(p.locator('.discardTile.match[data-kind="9"]')).to_have_count(2)
+    assert bright_tiles()==2
+    assert fixed.evaluate('e=>e.isConnected'), 'tap must keep the on-table pieces'
+    p.locator('[data-pick="13"]').tap()
+    expect(p.locator('.discardTile.match')).to_have_count(0)
+    p.locator('[data-ui="menu"]').tap()
+    expect(p.locator('.choices [aria-pressed="true"]')).to_have_attribute('data-ui','look-'+skin)
+    snap(p,skin+'-menu')
+    for target in (*themes,skin):
+        p.locator('.choices [data-ui="look-'+target+'"]').tap()
+        expect(p.locator('#jade')).to_have_attribute('data-skin',target)
+        expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
+    p.locator('.menu [data-ui="close"]').tap()
+    snap(p,skin+'-selection')
+    p.locator('.readRiver').tap()
+    expect(p.locator('.publicTiles svg')).to_have_count(28)
+    snap(p,skin+'-river')
+    p.locator('.menu [data-ui="close"]').tap()
+    for key in ['wait','swap','choose','ask','watch','end']:
+        scene(p,key)
+        if key=='swap':
+            for i in [11,12,13]:
+                p.locator('[data-pick="'+str(i)+'"]').tap()
+        snap(p,skin+'-'+key)
+    p.goto(origin+'/practice?table='+skin+'&scene=play')
+    expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
+    expect(p.locator('.scenes')).to_be_hidden()
+    expect(p.locator('.handKey')).to_have_count(14)
+    p.locator('[data-pick="8"]').tap()
+    for label in ('展开底栏','收起底栏'):
+        p.get_by_role('button',name=label).tap()
+        expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
+    p.locator('[data-ui=undo]').tap()
+    assert p.locator('.discardTile.match').count()==0
+    assert bright_tiles()==0
+    p.emulate_media(reduced_motion='no-preference')
+    metrics=p.evaluate("""async () => {
+        const table=document.querySelector('.fieldLayer')
+        const first=table.querySelector('.riverCard')
+        const probe=document.querySelector('[data-pick="13"]')
+        const times=[]
+        for(let j=0;j<10;j++){
+            const t=performance.now()
+            probe.click()
+            document.querySelector('[data-ui=undo]').click()
+            times.push((performance.now()-t)/2)
+            await new Promise(ready=>requestAnimationFrame(ready))
+        }
+        if(!first.isConnected||!probe.isConnected) throw Error('tap replaced a stable element')
+        const chosen=document.querySelector('[data-pick="4"]')
+        chosen.click()
+        chosen.click()
+        const animationCount=[...document.querySelectorAll('.handLayer .grip')].filter(g=>g.getAnimations().length>0).length
+        const flights=document.querySelectorAll('.discardTile.toss0').length
+        return [animationCount,flights,times.sort((a,b)=>a-b)[5]]
+    }""")
+    assert metrics[0]==13 and metrics[1]==1,metrics
+    print('PASS motion, retained nodes, median click JS ms',skin,metrics,flush=True)
+    print('PASS skin, preference, play, selection, river, room',skin,flush=True)
+
+def await_ready(p):
+    expect(p.locator('#create')).to_be_visible()
+    expect(p.locator('.foyer button')).to_have_count(3)
+
+with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),stdout=subprocess.PIPE,text=True) as proc:
+    try:
+        origin=proc.stdout.readline().strip()
+        assert origin.startswith("http://127.0.0.1:")
+        with sync_playwright() as pw:
+            browser=getattr(pw,os.getenv('BROWSER','webkit')).launch()
+            for theme in themes:
+                p=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,reduced_motion='reduce')
+                p.on('pageerror',lambda e:errors.append(str(e)))
+                p.set_default_timeout(6800)
+                try:
+                    check_room(p,origin,theme)
+                except Exception:
+                    print('ERRORS',errors,flush=True)
+                    print('PAGE',p.locator('body').inner_text()[:320],flush=True)
+                    raise
+                finally:p.context.close()
+            retina=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,device_scale_factor=3,reduced_motion='reduce')
+            retina.goto(origin+'/practice?table=moon&scene=play')
+            expect(retina.locator('.handKey')).to_have_count(14)
+            snap(retina,'moon-retina')
+            retina.context.close()
+            for view in ('home','table'):
+                compare(browser,view)
+            browser.close()
+            assert not errors,errors
+            assert not issues,issues
+    finally:proc.terminate()

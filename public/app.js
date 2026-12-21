@@ -58,40 +58,75 @@ const redWan='M7 8L20 7L18 2Q23 0 27 4L28 6L38 5L40 0Q48 0 47 4L53 3Q59 3 60 8L4
 function wan(n){
  return path(blackRanks[n-1],ink,'fill-rule="evenodd"')+group('translate(9 47) scale(.93 .84)',path(redWan,'#b82b1c','fill-rule="evenodd"'))
 }
+const themes={
+ jade:{title:'竹影茶庭',note:'竹青绒面 · 立体手牌',trim:'#ffd690',dim:'#15392d',light:'#a1f5d8',
+  gilt:'#fffad1 #dea857 #ffe88b #b87639',panel:'#244b42 #0b302f #062529',back:'#75ddb0 #139363 #026344',toe:'#007247 #063f31',face:'#ffffff #fffef4 #fff6df #f6e7c4',edge:'#fffaeb #dccc9a #a08252'},
+ moon:{title:'月下锦鲤',note:'蓝湖月色 · 正向横排',trim:'#a4e9ff',dim:'#101c43',light:'#b9eeff',
+  gilt:'#d8ffff #809ce3 #a3ffff #6685da',panel:'#253e77 #132e61 #121c43',back:'#a4e4fc #4e90d4 #434ea7',toe:'#486db4 #132688',face:'#ffffff #ffffff #f4fbff #d1e5f9',edge:'#ebf5ff #bfd7e9 #7688ab'},
+ silk:{title:'锦城灯火',note:'朱红蜀锦 · 四方牌面',trim:'#ffdb8c',dim:'#3e1520',light:'#ffd6a6',
+  gilt:'#fffcbb #e1943d #ffe898 #91461f',panel:'#682837 #4b1023 #2b0717',back:'#ffce6a #e38422 #ae451a',toe:'#b7431f #772025',face:'#fffffc #fffef4 #fff3da #ffe9bf',edge:'#fff8cf #d9b769 #9c572f'}
+}
+const defaultSkin='moon'
+let skin=defaultSkin
+const tint=()=>themes[skin]
+// The two portrait side panels give the river more width when Safari
+// reduces the viewport. Below that band, align the labels beside the faces.
+const miniPanel=()=>skin==='moon'&&tableH>=450&&tableH<570
+const sidePanel=()=>tableH>=570||miniPanel()
+const showRail=()=>skin!=='moon'&&tableH>=570&&Math.max(padL,padR)<158
+const orientRiver=d=>skin==='silk'?[0,-90,180,90][d]:0
+// The unmarked top is ivory. The contrasting foot shows the glaze on the
+// other side even when a tile is lying flat in a discard pile.
 function tiles(){
+ const enamel=skin==='moon'?'#8db5df':'#d8c292'
  return range(27,t=>{
- const n=t%9+1
- const pic=t<9?wan(n):t<18?dotFace(n):bamboo(n)
- return `<g id="z${t}">${rect(0,6,80,105,9,'#03292b')+rect(0,3,80,106,9,'url(#base)')+rect(1,0,78,102,8,'url(#bone)',edge('#d0c39d',1.5))+rect(3,2,74,97,7,'none',edge('#fffdf4',2))+pic}</g>`
+  const n=t%9+1,pic=t<9?wan(n):t<18?dotFace(n):bamboo(n)
+  return '<g id="z'+t+'">'+rect(.4,5,79.2,106,8,'#141a24')+
+   rect(.6,4,78.8,106,8,'url(#toe)')+rect(.7,1.7,78.6,104.2,8,'url(#edgeIvory)')+
+   rect(1.1,.6,77.8,99.4,7,'url(#bone)',edge(enamel,1.25))+
+   path('M4 70V10Q4 3 10 3H69Q76 3 76 10','none',edge('#fff',2.4))+
+   path('M4 94Q6 98 12 98H68Q74 98 76 94','none',edge('#fffcf1',1.4))+
+   group('translate(2 1.6) scale(.95 .945)',pic)+'</g>'
  })
 }
 function faceAt(t,x,y,w=40,h=w*1.3,a=0){
- return use(t==null?'back':'z'+t,`translate(${x} ${y}) rotate(${a}) scale(${w/80} ${h/110}) translate(-40 -55)`)
+ return use(t==null?'back':'z'+t,'translate('+x+' '+y+') rotate('+a+') scale('+w/80+' '+h/110+') translate(-40 -55)')
 }
-// Shared tile paths and table textures are immutable within a theme.
 const artBank=new Map()
 function defs(){
- if(!artBank.has(night))artBank.set(night,tableDefs())
- return artBank.get(night)
+ if(!artBank.has(skin))artBank.set(skin,tableDefs())
+ return artBank.get(skin)
 }
 function tableDefs(){
- return '<defs>'+grad('felt',night?'#426087 #2a4367 #182e50 #101831':'#35988a #207970 #105555 #062e37',true)+grad('bone','#ffffff #fffef3 #f7efd7 #f2e5c6',false,true)+grad('base','#faf5dc #edd9ab #bbaa84')+grad('gilt','#ffefb1 #c2833b #ffdd8f #8f5f34',false,true)+grad('backFill',night?'#b1b2f7 #6260bf #423c85':'#86ebca #20bb9c #097b75')+grad('metal','#314246 #162836 #101a29')+grad('glass','#0b1728 #1b3445')+grad('aura','#faf7a8 #7cf0af')+
- '<pattern id="grain" width="6" height="6" patternUnits="userSpaceOnUse">'+path('M0 0L6 6M0 6L6 0','none',edge('#f9ffe6',.6))+'</pattern>'+
- '<clipPath id="portrait">'+disk(0,0,42,'white')+'</clipPath><g id="petal">'+range(5,i=>group('rotate('+72*i+')',path('M0 0 Q-12 -18 -3 -18 L0 -15 L3 -18 Q12 -18 0 0','#ffada5',edge('#ffe2be',1.4))))+disk(0,0,4,gold)+'</g>'+
- '<g id="back">'+rect(0,2,80,108,9,'#0e2933')+rect(1,0,78,103,8,'url(#base)')+rect(2,0,76,82,8,'url(#backFill)',edge('#b4f5d6',2))+rect(9,6,62,67,5,'none',edge('#ebfdd5',1.3))+
- path('M40 14L58 39L40 64L22 39Z','none',edge('#ddffe9',2))+path('M40 22 Q58 38 40 56 Q22 38 40 22','#edffeb','opacity=".72"')+'</g>'+
- '<g id="branch">'+path('M-10 0 Q75 143 268 280 M100 144 Q122 226 113 335 M30 60 Q100 100 215 96','none',edge('#011e29',6))+[[32,57],[95,97],[135,98],[190,97],[227,247],[128,186],[117,226],[113,304]].map(([x,y],i)=>group('translate('+x+' '+y+') rotate('+(i*27%83)+')',range(4,k=>group('rotate('+(k*33-41)+')',path('M0 0 Q48 -24 102 9 Q62 1 0 0','#021928'))))).join('')+'</g>'+
- rackPieces()+tiles()+'</defs>'
+ const c=tint()
+ const seal=skin==='silk'?range(4,i=>group('rotate('+i*90+')',path('M0 0Q-7 -6 0 -10Q7 -6 0 0','#fff2af'))):
+  path('M-8 7Q-1 0 0 -11Q6 -2 -8 7M-6 10Q-1 1 10 0Q7 7 -6 10','#e2ffec')
+ return '<defs>'+grad('bone',c.face,false,true)+grad('edgeIvory',c.edge)+grad('toe',c.toe)+
+  grad('gilt',c.gilt,false,true)+grad('metal',c.panel)+grad('glaze',c.back,false,true)+
+  grad('ivoryTop','#fff8de #fffbf0 #d4c69c',false,true)+
+  '<g id="back">'+rect(.4,4,79,106,8,'url(#edgeIvory)')+rect(1,0,78,102,8,'url(#glaze)',edge('#fff8db',1.2))+
+  rect(6,5,68,92,5,'none',edge('#fff6dc',1.3)+' opacity=".54"')+group('translate(40 48) scale(1.95)',seal,'opacity=".84"')+'</g>'+
+  '<g id="stood">'+rect(-19,-21,38,51,4,'#00191f','opacity=".48"')+
+  rect(-18.4,-26,36.8,51,4.3,'url(#ivoryTop)',edge('#604b33',1))+
+  rect(-18.2,-13,36.4,38,4,'url(#glaze)',edge('#062d3880',1.3))+
+  rect(-15,-10,30,31,2.5,'none',edge('#fff8d3',.85)+' opacity=".56"')+
+  path('M-16 -17H16M-14 -23H13','none',edge('#fff',1.5))+
+  group('translate(0 5) scale(.84)',seal,'opacity=".66"')+'</g>'+
+  tiles()+'</defs>'
 }
+
 // Lay out a landscape playfield at the actual aspect ratio. Only the edges
 // that can be covered by a sensor or the home indicator are reserved for input.
 let tableH=750, padL=0, padR=0, bleedT=0, bleedB=0
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const gapY=()=>tableH-750
 const compact=()=>tableH<740
+// Tall landscapes can show a larger tile face while keeping the physical
+// height/width ratio. The hand, the hit areas, and the centre scale together.
+const extraRoom=()=>clamp((tableH-830)/230,0,1)
 function handMetrics(){
- const h=compact()?clamp(Math.round(tableH*.235),102,139):139
- const step=Math.min(99,h*.851,(1600-2*Math.max(padL,padR)-40)/14)
+ const h=compact()?clamp(Math.round(tableH*.235),102,139):139+Math.round(13*extraRoom())
+ const step=Math.min(99+8*extraRoom(),h*.851,(1600-2*Math.max(padL,padR)-40)/14)
  const lift=compact()?Math.round(h*.145):22
  const base=compact()?15.5:31.5
  const y=tableH-base-h*.5
@@ -99,35 +134,51 @@ function handMetrics(){
  return {h,step,lift,base,y,top}
 }
 function arena(){
- const top=compact()?56:78
+ const top=compact()?58:82
  const bottom=handMetrics().top-12
  const mid=(top+bottom)*.5
  const span=bottom-top
- const hubH=clamp(span*.4,84,193)
- const hubW=clamp(2*hubH+32,254,358)
- const rackX=Math.max(282,Math.max(padL,padR)+231)
+ const hubH=clamp(span*(skin==='moon'?.34:.36),85,185+21*extraRoom())
+ const hubW=clamp(2*hubH+42,242,336+40*extraRoom())
+ const railPad=Math.max(padL,padR)
+ const rackX=showRail()?Math.min(352,303+railPad*.4):railPad+(sidePanel()?158:222)
  return {top,bottom,mid,span,hubH,hubW,rackX}
 }
 const centerY=()=>arena().mid
-const seatX=d=>[Math.max(98,padL+50),Math.min(1407,1444-padR),1100,Math.max(74,padL+50)][d]
-const seatRadius=()=>clamp(Math.floor((tableH-240)/5),33,46)
-function seatY(d){
- const {mid,bottom}=arena()
- if(tableH<470){
-  const r=seatRadius()
-  if(d===0)return bottom-r
-  if(d===2)return r+3
-  return d===1?(bottom+4)/2:Math.min(mid-10,bottom-3*r-10)
- }
- if(d===0)return compact()?bottom-45:tableH-245
- if(d===2)return compact()?49:60
- return compact()?Math.min(mid-12,bottom-144):mid-32
+const centeredOpponent=()=>skin==='moon'&&tableH>=668
+function seatX(d){
+ if(d===0)return Math.max(80,padL+51)
+ if(d===2)return centeredOpponent()?741:1105
+ const inset=d===3?padL:padR
+ const near=sidePanel()?Math.max(84,inset+74):Math.max(72,inset+51)
+ return d===1?1600-near:near
 }
+const seatRadius=()=>miniPanel()?clamp(Math.round(36+(tableH-470)*.08),35,44):clamp(Math.floor((tableH-240)/5.4),32,45)
+const sideRadius=()=>miniPanel()?clamp(Math.round(33+(tableH-476)*.12),31,43):seatRadius()
+function seatY(d){
+ const {mid,bottom}=arena(),r=seatRadius()
+ if(d===0)return compact()?bottom-r-4:bottom-40.5
+ if(d===2)return compact()?r+5:55
+ if(miniPanel())return 83+sideRadius()+clamp((tableH-470)*.38,0,39)
+ if(sidePanel())return clamp(mid-60,159,bottom-213)
+ if(tableH<470)return d===1?(bottom+8)/2:Math.min(mid-10,bottom-3*r-14)
+ return Math.min(mid-23,bottom-152)
+}
+
 function boardHeight(width,height){
  if(!width||!height)return 750
  return Math.max(280,Math.round(1600*height/width))
 }
 let geometry=''
+function positionSeats(){
+ const set=(k,v)=>root.style.setProperty('--'+k,v)
+ for(let i=0;i<4;i++){
+  set('seat'+i,(seatY(i)*100/tableH)+'%')
+  set('sx'+i,seatX(i)/16+'%')
+ }
+ set('portrait',seatRadius()*1.965/16+'cqw')
+ set('side-face',sideRadius()*1.965/16+'cqw')
+}
 function fitTable(){
  const floor=$('.floor'),box=floor?.getBoundingClientRect?.()
  if(!box?.width||!box?.height)return
@@ -143,13 +194,10 @@ function fitTable(){
  root.toggleAttribute('data-roomy',next>750)
  root.toggleAttribute('data-short',next<690)
  root.toggleAttribute('data-tight',next<552)
+ root.toggleAttribute('data-inset',padR>32)
  const set=(k,v)=>root.style.setProperty('--'+k,v)
- for(let i=0;i<4;i++){
-  set('seat'+i,(seatY(i)*100/tableH)+'%')
-  set('sx'+i,seatX(i)/16+'%')
- }
+ positionSeats()
  const hand=handMetrics()
- set('portrait',seatRadius()*1.965/16+'cqw')
  set('step',hand.step/16+'%')
  set('hit-base',Math.max(0,hand.base-15.75)/16+'cqw')
  set('hit-size',(hand.h+21.5)/16+'cqw')
@@ -181,55 +229,91 @@ function watchTable(){
  globalThis.addEventListener('pageshow',refresh)
  document.addEventListener('focusout',refresh)
 }
+// The cloth continues under the notches. Draw only the physical edge and
+// light here. Each room uses its own mat rather than tinting one image.
 function felt(){
- const table='M332 -70 H1268 L1598 748 H2Z'
- return rect(0,0,1600,750,0,night?'#091033':'#04151a','opacity=".62"')+
- path(table,'url(#felt)',edge('#2e1715',51))+path(table,'none',edge('#9a502c',39))+
- path(table,'none',edge('url(#gilt)',26))+path(table,'none',edge('#602e21',21))+
- path(table,'none',edge('#1b2825',7))+path(table,'url(#grain)','opacity=".07"')+
- group('translate(800 310) scale(1 .8)',disk(0,0,356,'none',edge('#eef9c7',2))+disk(0,0,348,'none',edge('#eef9c7',1))+range(48,i=>group('rotate('+i*7.5+')',path('M0 -345 C-38 -300 -15 -266 0 -245 C15 -266 38 -300 0 -345 M0 -327 L0 -263 M-17 -296 L0 -276 L17 -296','none',edge('#dbf9cf',1.7)))),'opacity=".12"')+
- range(2,k=>group(k?'translate(1600 0) scale(-1 1)':'translate(0 0)',
- path('M0 272 L120 364L237 315 L314 381L422 317L570 497L833 545V750H0Z','#a4e6c8','opacity=".07"')+
- path('M0 349L80 311L207 425 L390 367L464 420L538 418L807 607V750H0Z','#052d45','opacity=".28"')+
- range(12,i=>path(`M0 ${473+12*i} C290 ${381+i*5} 327 ${629-i*6} 670 ${465+16*i}`,'none',edge('#ffdb8e',1.5)+' opacity=".22"'))+
- use('branch','scale(1.35 1.2)','opacity=".23"')+use('branch','translate(0 590) scale(.9 -.7)','opacity=".42"')+
- range(16,i=>group(`translate(${(i*173+59)%460} ${(i*179+39)%560}) rotate(${i*19}) scale(${.4+(i%3)*.36})`,i%4===0?use('petal',''):path('M0 0 Q14 -19 27 -4Q14 10 0 0','#ffd2b6'),'opacity=".65"'))))+
- range(59,i=>disk((i*129)%1590,(i*193)%572,i%4+.5,'#ffdfa1','opacity=".41"'))+
- rect(0,0,1600,750,0,'none',edge('#071c2e',19))+rect(10,10,1580,730,14,'none',edge('#caac65',2))
+ const silk=skin==='silk',moon=skin==='moon'
+ const arc='M800 325m-310 0a310 235 0 1 0 620 0a310 235 0 1 0 -620 0'
+ const corner=moon?'':range(2,k=>group(k?'translate(1600 0) scale(-1 1)':'',
+   path('M44 -30L-150 750H-40L98 -30Z',silk?'#31111c':'#37221a')+
+   path('M75 -20L-64 750','none',edge('#080c0d',24))+
+   path('M75 -20L-64 750','none',edge(silk?'#b45531':'#74432c',18))+
+   path('M91 -20L-48 750M103 -20L-36 750','none',edge('url(#gilt)',2))))
+ const mark=moon?range(2,k=>group('translate(800 328) scale('+[1,.95][k]+' '+[.82,.78][k]+')',disk(0,0,320,'none',edge('#a5dbff',1.2)),'opacity=".12"')):
+   silk?path(arc,'none',edge('#ffcc83',1.5)+' opacity=".16"')+group('translate(800 325) scale(1 .76)',range(16,i=>group('rotate('+i*22.5+')',path('M0 -305 Q65 -259 0 -202 Q-65 -259 0 -305 M0 -294V-225','none',edge('#ffd184',2)))),'opacity=".11"'):''
+ return rect(0,0,1600,750,0,moon?'#071339':silk?'#1e0b1a':'#003a37',moon?'opacity=".09"':'opacity=".17"')+mark+corner
 }
 function seat(p,side,i,active){
- const x=seatX(side),y=seatY(side),r=seatRadius()
- let status=p.won?'已胡':p.online?('locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'): '离线'
- const nm=[...p.name]
- return group(`translate(${x} ${y})`,rect(-5,7-r,152,r*2-10,12,'#03191d','opacity=".58"')+rect(-5,4-r,152,r*2-11,11,'url(#metal)',edge(active?'#fff19e':'#a18c62',active?4:2))+
- txt(r+4,-r*.24,nm.slice(0,4).join('')+(nm.length>4?'…':''),nm.length>4?19:22,'#fffce8','sans-serif',600,'start')+txt(r+5,r*.50,status,21,p.won?'#fff299':'#89e7d6','sans-serif',500,'start')+
- txt(138,r*.5,(p.points>0?'+':'')+p.points,22,gold,'sans-serif',700,'end')+(active?disk(0,0,r+5,'#ffe989'):'')+disk(0,0,r,'url(#gilt)'),'data-seat="'+side+'"')
+ const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
+ const mini=side%2&&miniPanel()
+ const status=p.won?'已胡':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
+ const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
+ const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
+ const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
+ const width=tower?123:r+117,cap=skin==='moon'?(tower?24:r):skin==='silk'?7:14
+ const live=p.won||active
+ const height=tower?(mini?r+48:108)+(count?29:0):r*(count?1.96:1.66)
+ const lx=tower?-width*.5:flip?-width:0,ly=tower?-1:-height*.5
+ const bar=rect(lx,ly+4,width,height,cap,'#020912','opacity=".33"')+
+   rect(lx,ly,width,height,cap,c.dim,edge(live?c.trim:'#ffffff45',live?2:1)+' fill-opacity=".87"')
+ const cx=tower?0:s*(r+57),cy=tower?(mini?r+19:69):count?-r*.44:-r*.16
+ const size=Math.min(22,r*.57)
+ const statusY=tower?(mini?r+41:97):count?r*.14:r*.53
+ const badge=txt(cx,cy,safe(name),nm.length>4?19:mini?20:22,'#fffdf7','sans-serif',700)+
+   txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
+   txt(cx+30,statusY,(p.points>0?'+':'')+p.points,Math.abs(p.points)>=10?size*.86:size,p.points<0?'#ffb996':c.trim,'sans-serif',700)
+ const badgeRing=disk(0,0,r+1,'url(#gilt)')+(active?disk(0,0,r+3,'none',edge(c.trim,3)):'')
+ const footer=count?group('translate('+cx+' '+(tower?(mini?r+60:118):r*.725-6)+') scale('+(tower?1:r/46)+')',
+   (tower?path('M-44 -12H44','none',edge('#ffffff42',1)):'')+
+   group('translate(-24 -1)',range(3,k=>group('rotate('+((k-1)*19)+' 0 11)',rect(-7,-9,14,19,3,c.light,edge(c.dim,1.8)))))+
+   txt(18,8,p.n+' 张',19,c.light,'sans-serif',550),'class="countRow" aria-label="手牌 '+p.n+' 张"'):''
+ return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"')
 }
-// The end cap, bevel and lit face are separate planes. Draw the row
-// from the far end so the front edge of each tile covers its predecessor.
-function rackPieces(){
- const enamel=night?'#575fad':'#0d8279'
- return grad('ridge','#fffbea #f0e1b9 #c4ab84',false,true)+
- grad('jadeFace',night?'#adb5ff #686bc9 #414777':'#66d7b4 #1da98e #08766e',false,true)+
- grad('jadeEdge',night?'#343268 #232d55':'#0c7065 #084845')+
- '<g id="stood">'+
- rect(-19,-24,40,56,4,'#031b20','opacity=".48"')+
- path('M-18 -21Q-18 -25 -14 -25H14Q18 -25 18 -21V20H-18Z','url(#jadeFace)',edge('#144c4f',1.2))+
- rect(-15,-21,30,37,2.8,'none',edge('#daffe5',.87)+' opacity=".66"')+
- path('M-18 17Q-16 19 -12 19H12Q17 19 18 16L18 23Q18 27 14 27H-14Q-18 27 -18 23Z','url(#ridge)')+
- path('M-17 17H17M-15 -23H14','none',edge('#e9fff2',1.4))+
- path('M0 -13Q13 -1 0 11Q-13 -1 0 -13 M0 -6V6','none',edge('#dbfde1',1.1))+
- '</g><g id="flank">'+
- path('M-31 -13L-12 -20H26Q31 -20 31 -15V9L10 20H-26Q-31 20 -31 15Z','#041f24')+
- path('M-30 -12L-12 -19H26L10 -11Z','url(#ridge)')+
- path('M10 -11L29 -18L30 7L10 18Z','url(#jadeEdge)')+
- path('M-30 -11H9V17H-27Q-30 17 -30 13Z','url(#jadeFace)')+
- path('M-29 -11L10 -11L29 -18M-26 -9H6','none',edge('#e5fce2',1.6))+
- path('M-26 -7L5 -7V13H-26Z','none',edge('#d8ffdb',1))+
- path('M-18 3Q-11 -5 -3 3Q-11 11 -18 3Z',enamel,edge('#d7f9dd',1.1))+
- path('M14 -9L27 -14M10 16V-8','none',edge('#a4edd7',1.15)+' opacity=".6"')+
- '</g>'
+// Project standing tiles on an oblique table. Two endpoints on the long
+// edge define each tile, with the enamel facing inward and the ivory cap
+// toward the camera. All adjacent tiles share a floor, never a vertical step.
+function railTile(a,b){
+ const [x,y,h,w,slant]=a,[u,v,k,z,next]=b
+ const A=[x-slant,y-h],B=[u-next,v-k],C=[u+z-next,v-k],D=[x+w-slant,y-h]
+ const E=[x+w,y],F=[u+z,v]
+ const poly=(pts,fill,stroke)=>path('M'+pts.map(p=>p.join(' ')).join('L')+'Z',fill,edge(stroke,1.35))
+ const shade=poly([[x-2,y+2],[u-2,v+2],[u+z+5,v+6],[x+w+5,y+5]],'#0411186b','#07152844')
+ const face=poly([D,C,F,E],'url(#glaze)','#132b2e')
+ const cap=poly([A,B,C,D],'url(#ivoryTop)','#837352')
+ const stripe=poly([[D[0]-w*.4,D[1]],[C[0]-z*.4,C[1]],C,D],'url(#glaze)','#eefad644')
+ const front=poly([B,C,F,[u,v]],'url(#edgeIvory)','#6c5536')+
+  poly([[C[0]-z*.4,C[1]],C,F,[u+z*.6,v]],'url(#toe)','#16202e33')
+ const mix=(xx,yy)=>[0,1].map(j=>+((1-xx)*((1-yy)*D[j]+yy*E[j])+xx*((1-yy)*C[j]+yy*F[j])).toFixed(2))
+ const line=(pts,color,width)=>path('M'+pts.map(p=>p.join(' ')).join('L'),'none',edge(color,width))
+ const fillet=poly([mix(.115,.12),mix(.885,.12),mix(.885,.87),mix(.115,.87)],'none','#ffffd68c')
+ const stamp=skin==='silk'?poly([mix(.50,.25),mix(.76,.48),mix(.5,.73),mix(.24,.48)],'#ffd3744d','#fff5bbac'):
+  path('M'+mix(.27,.71)+'Q'+mix(.21,.34)+' '+mix(.75,.28)+'Q'+mix(.82,.62)+' '+mix(.27,.71),'#eaffdec9')
+ const rim=line([mix(.04,.03),mix(.04,.97),mix(.965,.97)],'#041e3699',2.7)+
+  line([mix(.93,.08),mix(.93,.91)],'#f1fff9ba',1.6)
+ const seam=line([A,D,E],'#1c2635bb',2.25)
+ const light=line([B,C,D],'#fffbece0',1.3)
+ return group('',shade+face+fillet+stamp+rim+front+cap+stripe+light+seam,'class="standing"')
 }
+function sideRail(d,n,sets){
+ const {rackX,bottom,mid}=arena()
+ const atRest=Math.min(500,bottom-242)
+ const height=clamp(atRest*.132,30,55)
+ const high=Math.max(119,mid-atRest*.54)+Math.min(86,sets*52)
+ const near=Math.min(bottom-122,high+atRest)
+ const width=Math.max(0,near-high-height)
+ const length=Math.min(1,n/13.2)
+ const outer=Math.max(padL,padR)+148
+ const edgeAt=i=>{
+  const t=(i/n-.5)*length+.5
+  const f=t-.18*t*(1-t)
+  const sz=.84+.32*t
+  const rise=height*sz
+  return [rackX-(rackX-outer)*f,high+width*f+rise,rise,rise*.39,rise*.29].map(v=>+v.toFixed(2))
+ }
+ return group(d===1?'translate(1600 0) scale(-1 1)':'',
+  range(n,i=>railTile(edgeAt(i),edgeAt(i+1))),'class="rack side'+d+'"')
+}
+
 function meldSet(m,size){
  return range(3,k=>faceAt(m.t,(k-1)*size,0,size-.5,size*1.32))+
    (m.kind==='碰'?'':faceAt(m.t,0,-size*.44,size,size*1.32))
@@ -246,7 +330,7 @@ function ownSpacing(g){
  return {handWidth,extra,size}
 }
 function racks(p,d,g){
- const {rackX,top,bottom}=arena()
+ const {rackX}=arena()
  const n=p.won?0:p.n
  const sets=p.meld.length
  if(!d){
@@ -256,117 +340,217 @@ function racks(p,d,g){
   const left=(1600-handWidth-extra)*.5
   return p.meld.map((m,j)=>group('translate('+(left+(j*3.28+1.55)*size)+' '+(y+7)+')',meldSet(m,size),'class="exposed"')).join('')
  }
- const count=n+3.22*sets
+ const count=n+3.32*sets
  if(!count)return ''
  if(d===2){
-  const step=Math.min(39,504/count)
-  const cy=compact()?28:37
-  const start=791-step*count/2
+  if(centeredOpponent()){
+   const k=compact()?27:31
+   return p.meld.map((m,j)=>{
+    const x=800+(j<2?-1:1)*(166+(j%2+.5)*3.3*k)
+    return group('translate('+x+' 53)',meldSet(m,k),'class="exposed"')
+   }).join('')
+  }
+  const visible=skin==='moon'?0:n,slots=visible+3.32*sets
+  if(!slots)return ''
+  const step=Math.min(39,504/slots),cy=compact()?28:38,start=800-step*slots/2
   return group('translate('+start+' '+cy+')',
-   range(n,j=>use('stood','translate('+((j+.5)*step)+' 0) scale('+(step/37)+' '+(compact()?.87:1.12)+')'))+
-   p.meld.map((m,j)=>group('translate('+((n+j*3.22+1.65)*step)+' 3)',meldSet(m,Math.min(29,step-1)))).join(''))
+   range(visible,j=>use('stood','translate('+((j+.5)*step)+' 0) scale('+(step/37)+' '+(compact()?.84:1.12)+')'))+
+   p.meld.map((m,j)=>group('translate('+((visible+j*3.32+1.65)*step)+' 3)',meldSet(m,Math.min(compact()?25:32,step-1)),'class="exposed"')).join(''),
+   'class="farHand"')
  }
- const x=d===3?rackX:1600-rackX, start=compact()?94:109
- const available=bottom-start-(compact()?85:105)
- const step=Math.max(3.5,Math.min(39,available/14))
- const middle=start+available/2
- const pos=j=>middle+(j-count/2)*step
- const half=clamp(7+step*.78,15,31)
- const silk=rect(x-half,pos(0)-4,2*half,count*step+12,7,'#031f25','opacity=".38"')
- const stack=range(n,j=>use('flank','translate('+x+' '+pos(j+.52)+') scale('+(d===3?-1:1)*half/31+' '+step/34+')'))
- const groups=p.meld.map((m,j)=>{
-  const h=3.22*step
-  const size=Math.min(36,h*.65)
-  const many=m.kind==='碰'?3:4
-  const pieces=range(many,k=>faceAt(m.t,(d===1?1:-1)*((many-1)*.5-k)*size*.187,k*size*.04,size,size*1.29))
-  return group('translate('+x+' '+pos(n+j*3.22+1.55)+')',pieces,'class="exposed" aria-label="'+m.kind+(m.t!=null?label(m.t):'')+'"')
+ let result=n&&showRail()?sideRail(d,n,sets):''
+ if(!sets)return result
+ // Represent a public set with its tile and action at phone scale. The
+ // river reader lists every meld. A concealed kong never has a face.
+ const {band,top}=sideField(sets)
+ const limit=Math.max(padL,padR)+154
+ const size=showRail()?Math.min(46,(rackX+28-limit)/(sets*1.13)):Math.min(48,(band-16)/1.3,153/sets)
+ const far=showRail()?rackX+28:538
+ const offset=showRail()?143:top+size*.62
+ result+=p.meld.map((m,j)=>{
+  const dist=far-size*(j*1.13+.55),x=d===1?1600-dist:dist
+  const hide=m.kind==='暗杠'
+  const badge=hide?'暗':m.kind==='碰'?'碰':'杠'
+  return group('translate('+x+' '+offset+')',faceAt(hide?null:m.t,0,0,size,size*1.25)+
+   rect(-size*.52,size*.51,size*1.04,19,4,tint().dim)+
+   txt(0,size*.51+15,badge,16,tint().trim),
+   'class="exposed" aria-label="'+m.kind+(!hide&&m.t!=null?label(m.t):'')+'"')
  }).join('')
- return group('',silk+stack+groups,'class="rack side'+d+'"')
+ return result
 }
+
 function mostRecent(g){
  const last=g.last
  if(!last||g.players[last.i]?.river.at(-1)!==last.t)return null
  return g.log.at(-1)?.includes(' 打出 ')?last:null
 }
 function compass(g,d,left,ask=false){
- const {mid,hubH:h,hubW:w}=arena(),last=mostRecent(g)
- const half=w/2,base=clamp(h*.246,22,35),sm=clamp(h*.195,19,27)
- const cy=mid,fh=h*.84,fw=fh*.73
- const tx=last?(fw+16)*.5:0
- const text=ask?'等待回应':d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
- const title=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]+' · '+label(last.t):'血战到底'
- const bright=d===0&&!ask
- let content=rect(-half,-h/2+6,w,h,20,'#00161f','opacity=".48"')+
-  rect(-half,-h/2,w,h,20,'url(#metal)',edge(bright?'#ffe799':'#c6a875',3))+
-  rect(-half+7,-h/2+7,w-14,h-14,14,'url(#glass)',edge('#d7b87a',1)+' opacity=".83"')
+ const {mid,hubH:h,hubW:w}=arena(),last=mostRecent(g),c=tint(),half=w/2
+ const moon=skin==='moon',silk=skin==='silk'
+ const a=h/2,cut=clamp(h*.15,12,26)
+ const outline='M'+(-half+cut)+' '+(-a)+'H'+(half-cut)+'l'+cut+' '+cut+'V'+(a-cut)+'l-'+cut+' '+cut+'H'+(cut-half)+'l-'+cut+' -'+cut+'V'+(cut-a)+'Z'
+ const plate=(fill,stroke,width)=>silk?path(outline,fill,edge(stroke,width)):rect(-half,-a,w,h,moon?a:20,fill,edge(stroke,width))
+ const responding=ask&&g.actions.length>0
+ const turn=ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
+ const bright=responding||d===0&&!ask
+ const radius=clamp(h*.405,32,71+9*extraRoom())
+ const tx=last?(moon?h*.46:radius*.92):0
+ const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
+ const title=last?source+' '+label(last.t):'血战到底'
+ const slot=-half+(moon?a:radius+17)
+ let body=group('translate(1 6)',plate('#000e17','#000e17',4),'opacity=".46"')+
+   plate('url(#metal)','url(#gilt)',moon?1.65:3.2)
+ // The bead track is also useful without sound when the wall is low.
+ const rail=last?half*.65:half*1.1
+ const tipsColor=left<9?'#ff966e':c.light
+ if(moon){
+  const x=-half+a
+  body+=group('scale(.966 .932)',plate('none','#bcdcff',1),'opacity=".23"')
+  if(last)body+=group('translate('+x+' 0)',
+   disk(0,0,a*.972,'#051637',edge('#68aee9',2))+
+   disk(0,0,a*.865,'url(#metal)',edge('#d8fdff66',1.6))+
+   path('M0 '+(-a*.94)+'a'+a*.94+' '+a*.94+' 0 0 0 0 '+a*1.88,'none',edge(c.trim,4))+
+   disk(0,-a*.94,4,'#e8ffff'))
+ }else{
+  body+=group('scale(.961 .907)',plate('none',c.light,1.35),'opacity=".52"')
+  body+=range(4,i=>{
+   const dx=(i&1?1:-1)*(half-(silk?cut:17)),dy=(i<2?1:-1)*(a-(silk?15:16))
+   return group('translate('+dx+' '+dy+')',silk?path('M0 -6L4 0L0 6L-4 0Z',c.trim):disk(0,0,3.5,'url(#gilt)'))
+  })
+ }
  if(last){
-   content+=group('',faceAt(last.t,-half+16+fw/2,0,fw,fh),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
+  body+=group('translate('+slot+' 0)',faceAt(last.t,0,0,radius*1.45,radius*2.01),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
  }
- content+=txt(tx,-h*.205,title,base,gold,'sans-serif',700)+
-   txt(tx,h*.080,'余 '+left+' 张',sm+1,'#f0f6ee','sans-serif',600)+
-   txt(tx,h*.345,text,sm,bright?'#ffe789':'#abf2da','sans-serif',600)
+ const word=clamp(h*.189,17,31+3*extraRoom())
+ const titleSize=moon&&last?Math.min(word,half*.177):word
+ body+=txt(tx,-h*.203,title,titleSize,'#fffefa','sans-serif',700)+
+   txt(tx,h*.048,turn,word,bright?z:'#e5faff','sans-serif',650)+
+   txt(tx,h*.275,'余 '+left+' 张',word*.91,tipsColor,'sans-serif',500)+
+   rect(tx-rail*.5,h*.346,rail,4,2,'#00000070')+
+   rect(tx-rail*.5,h*.346,rail*clamp(left/55,0,1),4,2,tipsColor)
  if(g.phase==='play'||g.phase==='ask'){
-  content+=group('translate('+(half-23)+' '+(h/2-23)+')',disk(-2,-2,6,'none',edge('#ebd598',2.5))+path('M2 2L8 8M-5 -2H1M-2 -5V1','none',edge('#ebd598',2.5)))
+  body+=group('translate('+(half-20)+' 0)',disk(-1,-1,7,'none',edge(c.light,2.25))+path('M4 4L10 10M-4 -1H2M-1 -4V2','none',edge(c.light,2.25)))
  }
- if(d>=0){
-   const a=[0,-90,180,90][d]
-   content+=group('rotate('+a+') translate(0 '+(d%2?half:h/2)+')',path('M-30 -2L0 8L30 -2Z','#ffc253',edge('#fff3ac',2)))
- }
- return group('translate(800 '+cy+')',content,'class="turnIndicator"')
+ if(d>=0)body+=group('rotate('+[0,-90,180,90][d]+') translate(0 '+(d%2?half:a)+')',
+   path('M-24 -4L0 9L24 -4Z',z,edge('#fffee0',1.8)))
+ return group('translate(800 '+mid+')',body,'class="turnIndicator"')
 }
-// All four discard piles face the reader. Short screens add columns before
-// reducing the tile size, with a separate full-size view for longer games.
-function riverGrid(d,n){
+
+// Silk follows the orientation of each seat. Jade keeps standing hands
+// but turns the discards face-up to the reader, like the spacious moon room.
+function sideField(sets=0){
+ const z=arena()
+ const top=Math.max(z.top+8,seatY(2)+seatRadius()+9)
+ const edge=z.bottom-(tableH>=570?112:miniPanel()?2*seatRadius()+21:92)
+ const band=sets&&!showRail()?clamp((edge-top)*.36,39,82):0
+ return {top,edge,band}
+}
+function riverGrid(d,n,sets=0){
  const {top,bottom,mid,hubH,rackX}=arena()
  const side=d%2===1
- const inside=538,outer=rackX+46
- const horizontal=inside-outer
- const w=side?horizontal:504
- const y1=side?Math.max(top+8,seatY(2)+seatRadius()+9):d===2?top+4:mid+hubH/2+15
- const y2=side?bottom-(compact()?89:108):d===2?mid-hubH/2-15:bottom-4
- const h=Math.max(32,y2-y1)
+ const inside=538,outer=rackX+(showRail()&&skin==='silk'?47:30)
+ const w=side?inside-outer:504
+ const field=sideField(sets)
+ const oppTop=centeredOpponent()?field.top+3:top+4
+ const y1=side?field.top+field.band:d===2?oppTop:mid+hubH/2+15
+ const y2=side?field.edge:d===2?mid-hubH/2-15:bottom-4
+ const h=Math.max(30,y2-y1)
  const center=side?(d===1?1600-(inside+outer)/2:(inside+outer)/2):800
- let cols=1,u=0
+ // Allocate a complete row from the first discard. A second tile must not
+ // move the first one. Phone sides read horizontally in the moon room.
+ const spacious=tableH>=960
+ const preferred=side?(w>325?5:4)-(spacious?1:0):spacious?6:7
  const max=side?8:14
- for(let i=side?2:7;i<=max;i++){
-  const unit=Math.min(side?58:63,w/i,h/(Math.ceil(n/i)*1.22))
-  if(unit>u+.01){u=unit;cols=i}
+ let cols=preferred,u=0
+ for(let i=preferred;i<=max;i++){
+  const unit=Math.min(68+16*extraRoom(),w/i,h/(Math.ceil(n/i)*1.22))
+  if(unit>u*1.06){u=unit;cols=i}
  }
  const rows=Math.ceil(n/cols)
- const x0=center-u*Math.min(cols,n)/2+u*.5
- const first=side?(y1+y2-u*1.22*rows)/2+u*.61:d===2?y2-u*.61:y1+u*.61
- return {u,cols,rows,x0,first}
+ const x0=center-u*cols/2+u*.5
+ const reserved=Math.min(h,Math.max(2,rows)*u*1.22)
+ const first=side?(y1+y2-reserved)/2+u*.61:d===2?y2-u*.61:y1+u*.61
+ return {u,cols,rows,x0,first,y1,y2,inside,w,h}
 }
-function river(p,d,s,last){
+function riverPositions(d,n,sets=0){
+ const {u,cols,x0,first,y1,y2,inside,w,h}=riverGrid(d,n,sets)
+ const angle=orientRiver(d)
+ if(Math.abs(angle)===90){
+  // Six across a normal seat, four or five when the Safari bars are open.
+  // Add a parallel row on the cloth instead of balancing tiles atop tiles.
+  const per=clamp(Math.round(h/53),3,6),rows=Math.ceil(n/per)
+  const unit=Math.min(63,w/(1.22*Math.max(rows,2)),h/per)
+  const start=(y1+y2-per*unit)*.5+unit*.5
+  return Array.from({length:n},(_,j)=>{
+   const x=inside-(Math.floor(j/per)+.5)*unit*1.22,y=start+j%per*unit
+   return {cx:d===3?x:1600-x,cy:d===3?y:y1+y2-y,u:unit,angle}
+  })
+ }
+ return Array.from({length:n},(_,j)=>{
+  const x=x0+(j%cols)*u
+  return {cx:angle===180?1600-x:x,cy:first+Math.floor(j/cols)*u*1.22*(d===2?-1:1),u,angle}
+ })
+}
+function river(p,d,last){
  if(!p.river.length)return ''
- const {u,cols,x0,first}=riverGrid(d,p.river.length)
+ const layout=riverPositions(d,p.river.length,p.meld.length)
  return p.river.map((t,j)=>{
-  const cx=x0+(j%cols)*u,cy=first+Math.floor(j/cols)*u*1.22*(d===2?-1:1)
+  const {cx,cy,u,angle}=layout[j]
   const recent=last&&j===p.river.length-1
   const fx=recent&&justDiscarded?' discarding toss'+d:''
+  if(fx&&d!==0){
+   const {rackX,mid}=arena()
+   const rail=showRail()?rackX-54:(d===3?padL:padR)+110
+   const x=d===2?800:d===3?rail:1600-rail
+   const y=d===2?48:mid-48
+   root.style.setProperty('--from-x',(x-cx).toFixed(1)+'px')
+   root.style.setProperty('--from-y',(y-cy).toFixed(1)+'px')
+  }
+  const w=u*.973,h=u*1.195
+  const shade=rect(-w/2,-h/2,w,h,u*.105,'#030c15','opacity=".58"')
+  const face=faceAt(t,0,0,w,h)
+  const mark=rect(-w/2,-h/2,w,h,u*.1,recent?'#ffba181a':'#ffd43355',edge(recent?'#ff8325':'#ffdd31',Math.min(4,u*.09))+(recent?'':' class="echo" opacity="0"'))
+  const flag=recent?path('M'+(w*.06)+' '+(-h*.49)+'h'+(w*.43)+'v'+(w*.43)+'Z','#ec471c'):''
   return group('translate('+cx+' '+cy+')',group('',
-    rect(-u*.5,-u*.53,u*.99,u*1.2,5,'#001f26','opacity=".65"')+
-    faceAt(t,0,0,u*.982,u*1.208)+
-    (recent||s===t?rect(-u*.485,-u*.59,u*.97,u*1.17,5,recent?'#ffbd3533':'#ffd64253',edge(recent?'#ff9033':'#ffe139',3.4)):'')+
-    (recent?path('M'+(u*.07)+' '+(-u*.59)+'h'+(u*.4)+'v'+(u*.4)+'Z','#ef471c'):''),
-    'class="discardTile'+fx+'" data-kind="'+t+'"'),'class="riverCard"')
+   group('translate(.6 '+Math.min(u*.066,4)+') rotate('+angle+')',shade)+
+   group('rotate('+angle+')',face+mark+flag),
+   'class="discardTile'+fx+'" data-kind="'+t+'"'),'class="riverCard" data-side="'+d+'"')
  }).join('')
 }
-function board(g,focus){
+
+// The server state and table geometry determine the standing tiles and
+// rivers. A tap changes just the hand and the matching discard highlights.
+let drawnTable
+function board(g){
+ const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.turn,g.left,g.me,
+  g.players,g.log.at(-1),g.last,g.hand,g.offer,g.responded,g.phase==='ask'?g.actions:null,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
+ if(drawnTable?.view===view)return drawnTable.art
  const swapping=g.phase==='swap'||(g.phase==='choose'&&g.direction)
  const active=swapping||g.phase==='choose'?-1:(g.turn+4-g.me)%4
  const last=mostRecent(g)
  let content=''
  for(let i=0;i<4;i++){
   const p=g.players[i],d=(i+4-g.me)%4
-  content+=racks(p,d,g)+river(p,d,focus,last?.i===i)+seat(p,d,i,active===d)
+  content+=racks(p,d,g)+river(p,d,last?.i===i)+seat(p,d,i,active===d)
  }
- const badge=group('translate('+Math.max(16,padL+11)+' '+(compact()?9:19)+')',
-  rect(0,0,286,55,14,'#08232d','opacity=".85"')+txt(15,36,'竹里川麻',28,gold,serif,800,'start')+
-  txt(207,36,g.code,24,'#dcf2e8','sans-serif',600))
+ const bx=Math.max(27,padL+20),by=compact()?35:48
+ const guide=demo&&$('.scenes')?.hidden
+ const badge=demo?group('translate('+bx+' '+by+')',
+  rect(-9,-27,247,55,skin==='silk'?5:27,tint().dim,'opacity=".89"')+
+  path(guide?'M10 -2H38M10 -9H38M13 7L24 15L35 7':'M10 7H38M10 14H38M13 -4L24 -12L35 -4','none',edge(tint().trim,3))+
+  txt(51,9,guide?'展开底栏':'收起底栏',25,'#fffbea','sans-serif',630,'start')+
+  txt(196,8,'演示',21,tint().light,'sans-serif',500)):
+  group('translate('+bx+' '+by+')',rect(-9,-25,296,50,skin==='silk'?5:25,tint().dim,'opacity=".8"')+
+  path('M10 0L26 -13L42 0V15H14V0M23 14V3H32V14','none',edge(tint().trim,3))+
+  txt(54,9,g.code,26,'#fffbea','sans-serif',650,'start')+
+  path('M216 -13V13','none',edge('#ffffff55',1.4))+
+  txt(250,8,(g.round||1)+' 局',21,tint().light,'sans-serif',500))
  content+=(swapping?swapBoard(g):compass(g,active,g.left,g.phase==='ask'))+badge
+ drawnTable={view,art:content}
  return content
 }
+
 function ordered(g){
  let arr=g.hand.map((t,i)=>({t,i}))
  const drawn=g.log.length>0&&!g.log.at(-1)?.startsWith('换三张 · ')&&g.turn===g.me&&g.phase==='play'&&g.hand.length%3===2&&!g.afterPung&&!g.log.at(-1)?.startsWith(g.players[g.me].name+' 碰')
@@ -393,7 +577,7 @@ function cards(g,chosen){
  const moving=seen&&!!on!==seen.has(i)?on?'tileLift':'tileSettle':''
  y-=on?lift:0
  const fx=motion==='deal'?'dealing deal'+order:motion==='swap'&&on?'swapping receive'+g.direction:motion==='draw'&&i===g.hand.length-1?'takeNew':moving
- const body=rect(-49,-59,99,140,11,'#001a21','opacity=".70"')+faceAt(t,0,0,98,139)+
+ const body=rect(-47,-52,98,134,10,'#000717','opacity=".48"')+rect(-47,-51,99,139,10,'#000717','opacity=".21"')+faceAt(t,0,0,98,139)+
    (on?rect(-47,-68,94,132,10,'#ffd7471c',edge('#ffbd37',5)):off?rect(-48,-69,96,136,10,'#0e244a4a'):'')
  return group('translate('+x+' '+y+') scale('+step/99+' '+h/139+')',group('',group('',body,fx?'class="'+fx+'"':'')+rect(-47,-68,94,132,10,'none','class="pushEdge"'),'class="grip"'),'data-hand="'+i+'"')
  }).join('')
@@ -623,13 +807,64 @@ function saveProfile(){
  toast('资料已保存')
 }
 
+const skinIcons={
+ jade:'M3 21Q11 14 12 4Q3 5 6 14M8 19Q12 10 22 9Q19 19 8 19',
+ moon:'M20 16A9 9 0 0 1 8 3A9.7 9.7 0 1 0 20 16M16 3V9M13 6H19',
+ silk:'M12 2C7 6 7 14 12 19C17 14 17 6 12 2M12 20C4 20 2 13 2 8C8 9 9 11 12 20C20 20 22 13 22 8C16 9 15 11 12 20Z'
+}
+const signs={
+ book:'M5 4H18A2 2 0 0 1 20 6V20H6A2 2 0 0 1 4 18V6A2 2 0 0 1 6 4M8 3V7M16 3V7M8 11H16M8 15H13',
+ menu:'M3 6H7M11 6H21M3 18H13M17 18H21M7 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M3 12H21',
+ audio:'M4 9H8L13 4V20L8 15H4V9M16 8Q20 12 16 16M19 5Q25 12 19 19',
+ back:'M5 12H20M11 5L4 12L11 19'
+}
+function symbol(s){
+ return '<svg class="tiny" viewBox="0 0 24 24" aria-hidden="true">'+path(s,'none',edge('currentColor',1.9))+'</svg>'
+}
+function looks(place){
+ return '<div class="looks '+place+'" role="group" aria-label="牌桌风格">'+
+  Object.entries(themes).map(([id,q])=>'<button type="button" data-ui="look-'+id+'" title="'+q.note+'" aria-pressed="'+(skin===id)+'">'+symbol(skinIcons[id])+'<span>'+q.title+(place==='choices'?'<small class="feature">'+q.note.split(' · ')[1]+'</small>':'')+'</span></button>').join('')+'</div>'
+}
+function setLook(key,redraw=true){
+ if(!Object.hasOwn(themes,key))return
+ skin=key
+ root.setAttribute?.('data-skin',skin)
+ document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
+ for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))
+ if(!redraw)return
+ persist('zhuli-look',skin)
+ cancelStroke()
+ const zone=arena()
+ root.style.setProperty('--hub-w',zone.hubW/16+'cqw')
+ root.style.setProperty('--hub-h',zone.hubH/16+'cqw')
+ positionSeats()
+ if(state)render()
+}
+function loadLook(){
+ let old
+ try{old=JSON.parse(stored('bamboo-prefs')||'{}')?.night}catch{}
+ const key=stored('zhuli-look')
+ setLook(Object.hasOwn(themes,key)?key:old?'moon':defaultSkin,false)
+}
+function wordmark(){
+ // Four original brush silhouettes, kept in the page for the same title on
+ // iOS, Windows and Android even when none of the Chinese serif fonts match.
+ const strokes=[
+ 'M23 5Q29 3 38 11L28 27L40 24Q48 21 51 30Q43 32 35 33L33 89Q28 97 25 88L24 35L21 36Q13 47 3 51Q19 27 23 5M61 1Q71 3 75 10L67 25Q80 24 90 20Q99 21 99 29L80 32Q84 34 82 42L82 79Q82 94 72 98Q63 87 55 83Q71 85 70 79L71 33L62 34Q55 44 45 48Q59 23 61 1',
+ 'M14 11Q20 9 26 13L70 8L78 5Q86 6 91 14L83 51Q80 59 74 54L56 55L55 66L74 64Q82 62 86 70L55 74L55 85L88 82Q95 83 98 92Q61 89 13 96Q5 95 3 87L44 85L44 75L22 78Q15 77 13 70L44 67L44 56L29 57Q22 62 20 52ZM27 21L28 32L44 30V19ZM55 18L56 29L74 27L75 16ZM29 39L30 50L44 49V38ZM56 37V48L72 46L73 35Z',
+ 'M16 11Q24 10 30 17Q31 73 3 91Q21 62 16 11M44 14Q53 13 58 20L55 78Q47 87 45 73ZM75 3Q87 3 90 12L89 90Q81 103 78 86Z',
+ 'M46 3Q55 -1 63 13L59 17L84 14Q94 12 98 21L25 27Q26 76 3 91Q17 60 13 17L22 20L51 18ZM35 29Q43 28 48 33L47 46L53 44Q60 47 58 52L47 53V56Q61 62 58 71Q53 72 46 63L46 92Q42 100 37 92L37 69Q30 80 18 84Q31 67 34 55L27 56L22 49L37 47ZM65 26Q74 25 78 30L77 43L87 41Q96 41 96 49L79 51Q88 70 103 76L93 84Q85 81 76 60L76 93Q70 101 67 93L68 65Q62 80 50 85Q62 68 65 53L60 53L57 46L68 44Z'
+ ]
+ return '<svg viewBox="-4 -4 500 113" aria-hidden="true">'+range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'currentColor','fill-rule="evenodd"')))+
+  group('translate(453 14) rotate(6)',rect(0,0,41,43,6,'#bd3021',edge('#ffe7a3',1.8))+txt(20.5,32,'蜀',28,'#fff3cd',serif,700))+'</svg><span class="announce">竹里川麻</span>'
+}
 function lobby(){
- lastView=null;raised=null;launched=null
+ lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
   btn('wait','入座试一局','hot mainChoice')+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
   `<input aria-label="昵称" placeholder="你的昵称" id="name" autocomplete="nickname" maxlength="10" autocapitalize="off" enterkeyhint="go" spellcheck="false"><button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
- $('#desk').innerHTML=svg(defs())+`<div class="salon"><div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio','声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}</div><div class="brand"><div class="kicker">蜀中茶馆</div><h1>竹里川麻</h1><div class="smallline">四人好友房　·　血战到底</div>${entry}</div></div>`
+ $('#desk').innerHTML=svg(defs())+`<div class="salon"><div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">四人好友房　·　血战到底</div>${entry}</div></div>`
  if(!demo){
   $('#name').value=profileName()
   $('#name').oninput=()=>{$('.profileTag small').textContent=$('#name').value.trim()||'选头像 · 改昵称'}
@@ -670,6 +905,7 @@ function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
  const list=range(4,i=>{
   const q=g.players[i]
+  if(waiting&&!q&&!demo)return '<div class="guest empty"><button class="openSeat" data-ui="openSeat" aria-label="邀请好友入座，第 '+(i+1)+' 席"><i aria-hidden="true" class="portrait vacant">＋</i><span>第 '+(i+1)+' 席</span><small>邀请入座　›</small></button></div>'
   const status=waiting?(q?(q.online?'':'离线 · ')+(q.ready?'已准备':'未准备'):'等人加入'):(q.again?'等待续局':q.won||'未胡')
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
   return `<div class="guest">${person}<span>${safe(q?.name||'空位')}${i===g.me?'（我）':''}</span><small class="${q?.ready&&waiting||!waiting&&q?.again?'good':''}">${safe(status)}</small>${waiting?'':`<strong class="${q.points<0?'neg':''}">${q.points>0?'+':''}${q.points}</strong>`}</div>`
@@ -681,11 +917,12 @@ function roster(g,waiting,title,seats){
   btn('ledger','得分明细')+btn('book','牌局记录')+btn(me.again?'noVote':'vote',me.again?'取消续局': '再来一局',me.again?'':'hot')
  const stage=waiting?countReady+'/4 已准备':(countReady?countReady+'/4 续局':'第 '+(g.round||1)+' 局')
  const sub=waiting?title:g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
- const stamp=[g.code,g.phase,g.me,g.round||1].join('/')
+ const stamp=[g.code,g.phase,g.me,g.round||1,skin].join('/')
+ const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
+ const cap='<h2>'+sub+'</h2><small>'+stage+(waiting?'':' · 净分')+'</small>'
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}"><div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.
@@ -708,8 +945,12 @@ function ledgerView(g){
 }
 
 function portraits(g){
- return '<div class="boardFaces">'+range(4,i=>portrait(g.players[i].avatar??i,'at'+((i-g.me+4)%4)+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':'')))+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
+ return '<div class="boardFaces">'+range(4,i=>{
+  const d=(i-g.me+4)%4,p=g.players[i]
+  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':''))
+ })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
+
 let picks=[]
 const sameSuit=(hand,i,j)=>suit(hand[i])===suit(hand[j])
 const swapKey=indices=>'换'+[...indices].sort((a,b)=>a-b).join(',')
@@ -732,29 +973,19 @@ function swapBoard(g){
  const ready=g.players.filter(q=>q.locked).length
  const target=['','下家','对家','上家'][g.direction]
  const from=['','上家','对家','下家'][g.direction]
- const head=waiting?'换三张':'换给'+target+'　·　来自'+from
- const summary=waiting?(locked?'已确认　等待其他玩家 '+ready+'/4':'选择三张同花色的牌　'+picks.length+'/3'):(g.actions.length?'金边为新牌，请定缺':'已定缺，等待其他玩家')
- const zone=arena()
- if(zone.span<245){
-  const h=clamp(zone.span-22,119,180),size=Math.min(84,h*.6)
-  const headline=waiting?'换三张':head
-  const line2=waiting?(locked?'已确认 · '+ready+'/4':'同花色三张 · '+picks.length+'/3'):summary
-  const cx=waiting?800:Math.min(800,880-padR)
-  return group('translate('+cx+' '+zone.mid+')',rect(-305,-h/2+5,610,h,20,'#021824','opacity=".66"')+
-   rect(-305,-h/2,610,h,20,'url(#metal)',edge('url(#gilt)',3))+
-   txt(-148,-10,headline,waiting?39:24,gold,serif)+txt(-148,32,line2,23,'#fff7df')+
-   range(3,j=>group('translate('+(37+103*j)+' 0)',
-    rect(-size/2,-size*.65,size,size*1.3,9,'#0a1c27',edge('#a78e59',2))+
-    (taken[j]==null?txt(0,9,'＋',32,'#82a999'):faceAt(taken[j],0,0,size,size*1.32)))))
- }
- const zoom=Math.min(1+Math.max(0,gapY())*.00054,Math.max(.49,(zone.span-22)/327))
- return group('translate(800 '+zone.mid+') scale('+zoom+')',rect(-304,-159,608,318,32,'#041925','opacity=".6"')+
- rect(-299,-162,598,314,30,'url(#metal)',edge('url(#gilt)',3))+
- txt(0,-98,head,waiting?46:37,gold,serif)+
- range(3,j=>group(`translate(${(j-1)*112} -6)`,
- rect(-48,-63,96,126,12,'#0a1c27',edge('#a78e59',2))+
- (taken[j]==null?txt(0,7,'＋',38,'#6f948c'):faceAt(taken[j],0,0,87,117))))+
- txt(0,118,summary,29,'#f2f2d6'))
+ const head=waiting?'换三张':'选定缺门'
+ const desc=waiting?(locked?'已确认 · 等待其他人 '+ready+'/4':'选择同花色的三张牌　'+picks.length+'/3'):g.actions.length?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
+ const {span,mid}=arena(),c=tint()
+ const low=span<333,scale=low?Math.min(1,(span-2)/155):Math.min(1.23,(span-25)/335)
+ const cx=low&&!waiting?Math.min(800,857-padR):800
+ const slots=range(3,j=>group('translate('+((j-1)*106)+' 0)',
+  rect(-47,-62,94,124,11,'#061019','fill-opacity=".47" '+edge(c.trim+'88',2))+
+  (taken[j]==null?path('M-13 0H13M0 -13V13','none',edge(c.light+'99',3)):faceAt(taken[j],0,0,88,117))))
+ const words=group('translate('+(low?-163:0)+' 0)',txt(0,low?-3:-96,head,low?38:51,c.trim,serif,800)+
+  txt(0,low?39:126,desc,low?23:28,'#fff9e9','sans-serif',500))
+ const visuals=group(low?'translate(159 0) scale(.84)':'translate(0 3)',slots)
+ return group('translate('+cx+' '+mid+') scale('+scale+')',
+  words+visuals,'class="swapTray"')
 }
 
 const root=document.getElementById('jade')
@@ -765,7 +996,7 @@ const btn=(a,text,cls='')=>`<button data-ui="${a}" class="${cls}">${text}</butto
 const action=(a,text,cls='')=>`<button data-a="${a}" class="${cls}">${text}</button>`
 const line=(t,v)=>`<div class="line"><span>${t}</span><b>${v}</b></div>`
 const caption=a=>a.startsWith('缺')?'缺'+'万筒条'[a[1]]:a.length>2&&a.includes('杠')?a.slice(0,2)+' '+label(+a.slice(2)):a
-let night=false,sortOn=true,hints=true,state,selected,toastTimer,layer='',page=0,bookOrigin=''
+let sortOn=true,hints=true,state,selected,toastTimer,layer='',page=0,bookOrigin=''
 function toast(s){
  $('.toast').textContent=s
  clearTimeout(toastTimer)
@@ -782,20 +1013,23 @@ function waits(g,idx){
 
 
 // This panel only uses public discards already visible at the table.
-function riverPanel(g){
+let readerSeat=-1
+function riverPanel(g,only=-1){
  const last=mostRecent(g)
  const rows=range(4,d=>{
   const i=(g.me+d)%4,q=g.players[i]
-  if(!q)return ''
+  if(!q||(only>=0&&d!==only))return ''
   const tiles=q.river.map((t,j)=>{
    const now=last?.i===i&&j===q.river.length-1
    return '<svg class="'+(now?'newest':'past')+'" viewBox="0 0 80 111" role="img" aria-label="'+label(t)+(now?' 最近打出':'')+'">'+use('z'+t,'')+'</svg>'
   }).join('')
   const who=['自己','下家','对家','上家'][d]
-  const melds=q.meld.map(m=>safe(m.kind)+(m.t==null?'':' '+label(m.t))).join('　')
-  return '<section class="publicRow"><div><b>'+who+' · '+safe(q.name)+'</b><small>'+q.river.length+' 张</small></div><div class="publicTiles">'+(tiles||'<small>暂未出牌</small>')+'</div>'+(melds?'<small class="shownSets">'+melds+'</small>':'')+'</section>'
+  const melds=q.meld.map(m=>safe(m.kind)+(m.kind==='暗杠'||m.t==null?'':' '+label(m.t))).join('　')
+  const count=q.river.length+' 张'
+  const detail=only>=0?'<small>'+count+'</small>':btn('river'+d,count+'　放大','zoomSeat')
+  return '<section class="publicRow"><div><b>'+who+' · '+safe(q.name)+'</b>'+detail+'</div><div class="publicTiles">'+(tiles||'<small>暂未出牌</small>')+'</div>'+(melds?'<small class="shownSets">'+melds+'</small>':'')+'</section>'
  })
- return '<div class="read riverView">'+rows+'</div>'
+ return '<div class="read riverView'+(only>=0?' oneSeat':'')+'">'+rows+'</div>'
 }
 const isSelfKong=a=>/^(暗杠|补杠)\d+$/.test(a)
 function actionRow(g){
@@ -807,6 +1041,8 @@ function actionRow(g){
 }
 function pop(k,keep=false){
  if(k)cancelStroke()
+ if(/^river[0-3]$/.test(k)){readerSeat=+k.at(-1);k='river'}
+ else if(k==='river'&&!keep)readerSeat=-1
  const prior=layer
  layer=k
  const panel=$('#overlay');panel.hidden=!k
@@ -819,12 +1055,12 @@ function pop(k,keep=false){
  }
  const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',chooseKong:'选择杠牌',rules:'试玩规则',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',leaveConfirm:'要离开房间吗？'}
  let body=''
- if(k==='menu')body=line('桌布',btn('theme',night?'月夜蓝':'竹影青'))+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>'
+ if(k==='menu')body=looks('choices')+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio'){
   body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
  }
  if(k==='book')body='<div class="read">'+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分')).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
- if(k==='river')body=riverPanel(state)
+ if(k==='river')body=riverPanel(state,readerSeat)
  if(k==='chooseKong')body='<div class="waitChoices">'+state.actions.filter(isSelfKong).map(a=>{
   const t=Number(a.slice(2))
   return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')
@@ -844,17 +1080,47 @@ function pop(k,keep=false){
  }
  if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
  const scroll=keep&&prior===k?$('.read')?.scrollTop:0
- const more=k==='book'?btn('river','牌河大图'):''
+ const more=k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
  const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+more+btn('close','返回','hot')+'</div>'
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
 }
 
 
+// Match the confirmed hand to its previous physical slots. Remove only
+// the copy that actually flew out. There can be four copies of one tile.
+let previousHand=null
+function bridgeHand(g,layout){
+ const key=[g.code,g.round,g.me,geometry,skin].join('|')
+ const prior=previousHand
+ previousHand={key,layout}
+ const gone=releasedIndex
+ releasedIndex=-1
+ if(gone<0||!prior||prior.key!==key||prior.layout.length!==layout.length+1||
+    !globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)return
+ const before=prior.layout.filter(v=>v.i!==gone)
+ const step=handMetrics().step
+ for(const item of layout){
+  const j=before.findIndex(v=>v.t===item.t)
+  if(j<0)continue
+  const [from]=before.splice(j,1)
+  const dx=(from.x-item.x)*99/step
+  if(Math.abs(dx)<1)continue
+  const el=$('[data-hand="'+item.i+'"] .grip')
+  const far=Math.abs(dx)>135
+  // The last draw sometimes slides past several tiles after auto-sorting.
+  // Lift it slightly so the eye can follow it into its new slot.
+  const frames=[{transform:'translateX('+dx.toFixed(2)+'px)'}]
+  if(far)frames.push({transform:'translate('+(dx*.46).toFixed(2)+'px,-18px)',offset:.48})
+  frames.push({transform:'translate(0,0)'})
+  el?.animate?.(frames,{duration:far?227:158,easing:'cubic-bezier(.21,.68,.32,1)'})
+ }
+}
+
 // Retain the tablecloth, vector tile library and stable touch targets between
 // actions. Replacing a pressed button between taps can lose the second tap on iOS.
 function mountTable(g,art,faces,buttons,ui,announce){
- const key=geometry+(night?'n':'d')
+ const key=geometry+skin
  const field=$('.fieldLayer')
  const layers=[['.fieldLayer',art],['.handLayer',faces],['.portraitLayer',portraits(g)],
   ['.keyLayer',buttons],['.moveLayer',ui],['.boardInfo',announce]]
@@ -862,7 +1128,8 @@ function mountTable(g,art,faces,buttons,ui,announce){
  if(!same){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+bg+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
-  const controls='<div class="controls">'+btn('book','记录')+btn('menu','设置')+'</div>'
+  const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
+  const controls=toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -874,8 +1141,13 @@ function mountTable(g,art,faces,buttons,ui,announce){
   if(same)node.innerHTML=source
   node._drawn=signature
  }
- const step=handMetrics().step
- for(const {x,i} of cardLayout(g)){
+ const focus=g.hand[selected]
+ for(const tile of root.querySelectorAll?.('.discardTile[data-kind]')||[]){
+  tile.classList.toggle('match',Number(tile.dataset.kind)===focus)
+ }
+ const step=handMetrics().step,layout=cardLayout(g)
+ bridgeHand(g,layout)
+ for(const {x,i} of layout){
   const key=$('[data-pick="'+i+'"]')
   const left=(x-step/2)/16+'%'
   if(key.style.left!==left)key.style.left=left
@@ -907,7 +1179,7 @@ function render(){
  if(w||end){
  roster(g,w,title,seats)
  }else{
- const art=board(g,g.hand[selected]),faces=cards(g,selected)
+ const art=board(g),faces=cards(g,selected)
  // In browsers the selected state is patched without replacing the hit area.
  const pressed=i=>swap?picks.includes(i):i===selected
  const buttons=cardLayout(g).map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
@@ -926,7 +1198,8 @@ function render(){
  if(phase==='ask'&&moves&&tableH>530)tip=`<div class="tips">${safe(shortName(g.players[g.turn]))} · ${label(g.last.t)}</div>`
  if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
  const shortcut=!swap&&phase!=='choose'?'<button class="readRiver" aria-label="放大查看四家出牌" data-ui="river"></button>':''
- const tools=shortcut+tip+(moves?'<div class="move'+(phase==='ask'&&g.actions.length===4?' fourMoves':'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
+ const dragHint=can?'<div class="stat dragHint" hidden></div>':''
+ const tools=shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
  mountTable(g,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true)
@@ -936,17 +1209,31 @@ function render(){
 
 // Capture the chosen physical copy (including duplicates) for the flight only.
 // The card never leaves the hand until the server has confirmed the discard.
-let launched=null
-function submitTile(i,up=0){
+let launched=null,releasedIndex=-1
+function submitTile(i,up=0,dx=0){
  if(!canThrow(i))return
  const card=cardLayout(state).find(v=>v.i===i)
  if(!card)return
  const {h,lift}=handMetrics()
- const y=card.y-(selected===i?lift:0)-clamp(up,0,h*1.1)
- launched={geometry,x:card.x,y,seat:state.me,t:card.t,room:state.code,round:state.round}
+ const distance=clamp(up,0,h*1.48)
+ const y=card.y-(selected===i?lift:0)-distance
+ launched={geometry,x:card.x+dx,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
  if(demo)selected=i
- else $('[data-hand="'+i+'"]')?.setAttribute?.('data-pending','')
+ else{
+  const face=$('[data-hand="'+i+'"]')
+  face?.setAttribute?.('data-pending','')
+  if(up>0){
+   const grip=face?.querySelector?.('.grip')
+   grip?.setAttribute('transform','translate('+(dx*99/handMetrics().step).toFixed(1)+' '+(-distance*139/h).toFixed(1)+')')
+  }
+ }
  send('打'+card.t)
+}
+function clearPending(){
+ root.removeAttribute?.('data-drag-edge')
+ const tile=$('[data-pending]')
+ tile?.querySelector?.('.grip')?.removeAttribute('transform')
+ tile?.removeAttribute?.('data-pending')
 }
 function pointOfRelease(g){
  const q=g.players[g.me],n=q.river.length
@@ -958,9 +1245,10 @@ function pointOfRelease(g){
   root.style.setProperty('--throw-x','0px');root.style.setProperty('--throw-y','140px')
   return
  }
- const grid=riverGrid(0,n)
- const dx=shot.x-(grid.x0+(j%grid.cols)*grid.u)
- const dy=shot.y-(grid.first+Math.floor(j/grid.cols)*grid.u*1.22)
+ releasedIndex=shot.i
+ const target=riverPositions(0,n)[j]
+ const dx=shot.x-target.cx
+ const dy=shot.y-target.cy
  root.style.setProperty('--throw-x',dx.toFixed(2)+'px')
  root.style.setProperty('--throw-y',dy.toFixed(2)+'px')
 }
@@ -982,11 +1270,20 @@ function canThrow(i){
 function threshold(dx,dy,h){
  return -dy>=Math.max(28,Math.min(h*.53,68))&&-dy>Math.abs(dx)*1.36
 }
-function cancelStroke(discardClick=true){
+function cancelStroke(discardClick=true,commit=false){
  if(!stroke)return
  const old=stroke;stroke=null
  old.grip.removeAttribute('transform')
  old.face.removeAttribute('data-push')
+ if(old.drag){
+  root.removeAttribute('data-dragging')
+  if(!commit||demo)root.removeAttribute('data-drag-edge')
+  if(old.hint)old.hint.hidden=true
+  if(!commit&&old.grip.isConnected&&globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+   old.grip.animate?.([{transform:'translate('+old.tx+'px,'+old.ty+'px)'},{transform:'translate(0,0)'}],
+     {duration:135,easing:'cubic-bezier(.24,.76,.36,1)'})
+  }
+ }
  if(discardClick)swallowed=true
 }
 root.addEventListener('pointerdown',e=>{
@@ -998,9 +1295,12 @@ root.addEventListener('pointerdown',e=>{
  if(!canThrow(i))return
  const face=$('[data-hand="'+i+'"]'),grip=face?.querySelector('.grip')
  if(!grip)return
- const rect=target.getBoundingClientRect(),width=$('#desk').getBoundingClientRect().width
+ for(const tween of grip.getAnimations?.()||[])tween.cancel()
+ const rect=target.getBoundingClientRect(),board=$('#desk').getBoundingClientRect()
+ const width=board.width,position=(rect.x+rect.width/2-board.left)/width
  stroke={i,face,grip,target,id:e.pointerId,x:e.clientX,y:e.clientY,h:rect.height,scale:1600/width,
-  round:state.round,v:state.version,hand:state.hand.join(','),drag:false}
+  round:state.round,v:state.version,hand:state.hand.join(','),drag:false,hint:$('.dragHint'),kind:label(state.hand[i]),
+  edge:position<.26?'left':position>.61?'right':'middle'}
  try{target.setPointerCapture(e.pointerId)}catch{}
 })
 root.addEventListener('pointermove',e=>{
@@ -1008,13 +1308,24 @@ root.addEventListener('pointermove',e=>{
  if(!s||e.pointerId!==s.id)return
  const dx=e.clientX-s.x,dy=e.clientY-s.y
  if(!s.drag&&dx*dx+dy*dy<100)return
+ if(!s.drag)root.setAttribute('data-drag-edge',s.edge)
  s.drag=true
  if(e.cancelable)e.preventDefault()
  const {step,h}=handMetrics()
  const tx=clamp(dx*s.scale*.22,-24,24)*99/step
  const ty=clamp(dy*s.scale,-h*1.48,6)*139/h
- s.grip.setAttribute('transform','translate('+tx.toFixed(1)+' '+ty.toFixed(1)+')')
- s.face.setAttribute('data-push',threshold(dx,dy,s.h)?'release':'move')
+ s.tx=tx.toFixed(1);s.ty=ty.toFixed(1)
+ s.grip.setAttribute('transform','translate('+s.tx+' '+s.ty+')')
+ const release=threshold(dx,dy,s.h)
+ if(s.ready===release)return
+ s.ready=release
+ const phase=release?'release':'move'
+ root.setAttribute('data-dragging',phase)
+ s.face.setAttribute('data-push',phase)
+ if(s.hint){
+  s.hint.textContent=release?'松手打出 '+s.kind+(s.edge==='right'?'\n':' · ')+'滑回取消':'松手取消'
+  s.hint.hidden=false
+ }
 })
 root.addEventListener('pointerup',e=>{
  const s=stroke
@@ -1023,11 +1334,12 @@ root.addEventListener('pointerup',e=>{
  const drag=s.drag||dx*dx+dy*dy>=100
  const valid=canThrow(s.i)&&s.target.isConnected&&s.face.isConnected&&
   state.round===s.round&&state.version===s.v&&state.hand.join(',')===s.hand
- cancelStroke(drag||!valid)
- if(!drag||!valid||!threshold(dx,dy,s.h))return
+ const commit=drag&&valid&&threshold(dx,dy,s.h)
+ cancelStroke(drag||!valid,commit)
+ if(!commit)return
  if(e.cancelable)e.preventDefault()
  clickTile()
- submitTile(s.i,-dy*s.scale)
+ submitTile(s.i,-dy*s.scale,clamp(dx*s.scale*.22,-24,24))
 })
 for(const k of ['pointercancel','lostpointercapture']){
  root.addEventListener(k,e=>{if(stroke?.id===e.pointerId)cancelStroke()})
@@ -1038,7 +1350,12 @@ document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancelStr
 root.addEventListener('click',e=>{
  if(swallowed&&e.detail){swallowed=false;e.preventDefault();return}
  const b=e.target.closest('button')
- if(!b||b.disabled)return
+ if(!b){
+  const hit=e.target.closest?.('.riverCard[data-side]')
+  if(hit&&state&&!layer)pop('river'+hit.dataset.side)
+  return
+ }
+ if(b.disabled)return
  if(['sound','music','softer','louder'].includes(b.dataset.ui))return toggle(b.dataset.ui)
  if(audioCtx&&audioCtx.state!=='running'&&(sound||music))audioReady()
  if(!demo&&busy&&busy!=='state'&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return
@@ -1064,15 +1381,28 @@ root.addEventListener('click',e=>{
  if(id==='resetSwap'){picks=[];return render()}
  if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
  if(id==='river'&&layer==='book')bookOrigin='book'
+ if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
  if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
- if(layer==='invite'&&['copy','share'].includes(id))return change(id)
+ if(id==='openSeat'&&!demo&&state?.phase==='wait')return pop('invite')
+ if(layer==='invite'&&['copy','share','copyCode'].includes(id))return change(id)
  if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
- if(id==='theme')night=!night
- else if(id==='sort')sortOn=!sortOn
+ if(demo&&id==='toggleScenes'){
+  const bar=$('.scenes')
+  bar.hidden=!bar.hidden
+  geometry=''
+  fitTable()
+  return
+ }
+ if(id==='theme'){
+  setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
+  return toast(tint().title+' · '+tint().note.split(' · ')[1])
+ }
+ if(id.startsWith('look-'))return setLook(id.slice(5))
+ if(id==='sort')sortOn=!sortOn
  else if(id==='hint')hints=!hints
  else if(id==='undo')selected=undefined
  else return change(id)
- if(!demo)persist('bamboo-prefs',JSON.stringify({night,sortOn,hints}))
+ if(!demo)persist('bamboo-prefs',JSON.stringify({sortOn,hints}))
  render()
 })
 
@@ -1170,15 +1500,16 @@ function inviteView(){
  const url=link()
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
  const hint=local?'当前仅限本机。用局域网入口才能让手机加入。':location.protocol==='https:'?'扫码或打开邀请链接即可入座':'同一 Wi-Fi 下扫码或打开邀请链接'
- return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div><b>'+state.code+'</b><small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
+ return '<div class="invitation">'+(local?'':qrImage(url))+'<div><div>房间码</div>'+'<button data-ui="copyCode" class="codeCopy" aria-label="复制房间码 '+state.code+'" title="复制房间码"><b>'+state.code+'</b>'+symbol('M8 8h12v13H8ZM4 16H3V3h12v1')+'</button>'+'<small>'+hint+'</small><div class="navrow">'+btn('copy','复制链接','hot')+(navigator.share&&!local?btn('share','分享'):'')+'</div></div></div>'
 }
 function change(id){
  if(id==='home'){location.href='/';return}
  if(id==='practice'){location.href='/practice';return}
- if(id==='copy'){
-  const url=link()
-  if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('邀请链接已复制'),()=>prompt('长按复制邀请链接',url))
-  else prompt('长按复制邀请链接',url)
+ if(id==='copy'||id==='copyCode'){
+  const text=id==='copy'?link():state.code
+  const what=id==='copy'?'邀请链接':'房间码'
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast(what+'已复制'),()=>prompt('长按复制'+what,text))
+  else prompt('长按复制'+what,text)
  }else if(id==='share'&&navigator.share)navigator.share({title:'竹里川麻',text:'血战到底 · 房间 '+state.code,url:link()}).catch(()=>{})
  else if(id==='vote'||id==='noVote')api('vote',id==='vote')
  else if(id==='leave')api('leave')
@@ -1282,22 +1613,30 @@ async function api(op,action,watch=false) {
    return
   }
   busy=false
-  if(op==='act')$('[data-pending]')?.removeAttribute?.('data-pending')
+  if(op==='act'){
+   clearPending()
+   if(!done)launched=null
+  }
   root.toggleAttribute('data-sending',false)
   const n=queued;queued=null
   if(edit)profileBusy(false)
   if(done&&n&&state&&n.code===state.code&&(n.op==='profile'||n.version===state.version))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
-  else if(n&&state&&done)toast('牌局已更新，请重新选择')
+  else if(n&&state){
+   launched=null
+   clearPending()
+   if(done)toast('牌局已更新，请重新选择')
+  }
   watchAgain()
  }
 }
 try{
  const p=JSON.parse(stored('bamboo-prefs')||'{}')
- hints=p.hints!==false;sortOn=p.sortOn!==false;night=!!p.night
+ hints=p.hints!==false;sortOn=p.sortOn!==false
  const val=Number(stored('bamboo-volume')??65)
  volume=Number.isFinite(val)?Math.max(0,Math.min(val,100)):65
 }catch{}
+loadLook()
 home()
 watchTable()
 if(code&&token())api('state')

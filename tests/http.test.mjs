@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { once } from "node:events";
-import { server,chooseHost } from "../server.mjs";
+import { readFileSync } from 'node:fs';
+import { server,chooseHost,inlineArtwork } from "../server.mjs";
 import { fixture } from "./fixture.mjs";
 
 async function serve(run,controlled=true,clock=Date.now) {
@@ -236,4 +237,41 @@ test("网站模式限定反向代理、来源、健康检查和独立访客的�
   assert.equal((await post('/api',body)).status,400)
   assert.equal((await post('/api',body,{'x-real-ip':'2001:db8::23'})).status,200)
  }finally{svc.closeAllConnections();svc.close()}
+})
+
+test("在线样式只按需请求本站的七张带版本图片，离线包保留原图",async()=>{
+ await serve(async base=>{
+  const html=await (await fetch(base+'/')).text()
+  assert(html.includes('href="/room.css"'))
+  const style=await (await fetch(base+'/room.css')).text()
+  const original=await (await fetch(base+'/style.css')).text()
+  const embedded=inlineArtwork(original)
+  assert(!embedded.includes('url("/art/'))
+  assert(!style.includes('data:image/webp'))
+  assert(style.length<80000)
+  const names=[...style.matchAll(/url\("(\/art\/[a-f0-9]{24}\.webp)"\)/g)].map(x=>x[1])
+  assert.equal(new Set(names).size,7)
+  for(const path of names){
+   const response=await fetch(base+path)
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'image/webp')
+   assert.match(response.headers.get('cache-control'),/immutable/)
+   const image=Buffer.from(await response.arrayBuffer())
+   assert.equal(image.toString('ascii',8,12),'WEBP')
+   assert(image.length>1000 && image.length<240000)
+   assert(original.includes(path)||original.includes(image.toString('base64')))
+   assert(embedded.includes(image.toString('base64')))
+  }
+  const bad=await fetch(base+'/art/missing.webp')
+  assert(!bad.ok)
+  assert.equal(bad.headers.get('cache-control'),'no-store')
+ })
+})
+
+test("七份运行文件均符合首次安装与自动更新的尺寸要求",()=>{
+ const paths=['server.mjs','game.mjs','demo.js','public/style.css','public/index.html','public/rules.txt','public/app.js']
+ for(const file of paths){
+   const size=readFileSync(new URL('../'+file,import.meta.url)).byteLength
+   assert(size>0&&size<500000,file+' '+size+' bytes')
+ }
 })
