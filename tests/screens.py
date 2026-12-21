@@ -20,7 +20,7 @@ def capture(p, name):
     p.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
     print("MEASURE",name,p.evaluate("""()=> {
       const box=s=>document.querySelector(s)?.getBoundingClientRect(),round=b=>b&&[b.x,b.y,b.width,b.height].map(n=>Math.round(n))
-      return Object.fromEntries(['.floor','#desk','.turnIndicator','.riverCard','.handKey','[data-hand]','.move','.stat','.at2','.rack','.brand','#create','.bamboo'].map(s=>[s,round(box(s))]))
+      return Object.fromEntries(['.floor','#desk','.turnIndicator','.riverCard','.handKey','[data-hand]','.move','.stat:not(.dragHint)','.at2','.rack','.brand','#create','.bamboo'].map(s=>[s,round(box(s))]))
     }"""),flush=True)
     qa=overlaps(p)
     if qa:

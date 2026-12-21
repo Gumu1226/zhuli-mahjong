@@ -150,13 +150,13 @@ function seatX(d){
  const near=sidePanel()?Math.max(84,inset+74):Math.max(72,inset+51)
  return d===1?1600-near:near
 }
-const seatRadius=()=>clamp(Math.floor((tableH-240)/5.4),32,45)
+const seatRadius=()=>miniPanel()?clamp(Math.round(36+(tableH-470)*.08),35,44):clamp(Math.floor((tableH-240)/5.4),32,45)
 const sideRadius=()=>miniPanel()?clamp(Math.round(33+(tableH-476)*.12),31,43):seatRadius()
 function seatY(d){
  const {mid,bottom}=arena(),r=seatRadius()
  if(d===0)return compact()?bottom-r-4:tableH-245
  if(d===2)return compact()?r+5:55
- if(miniPanel())return 79+sideRadius()+clamp((tableH-470)*.38,0,39)
+ if(miniPanel())return 83+sideRadius()+clamp((tableH-470)*.38,0,39)
  if(sidePanel())return clamp(mid-60,159,bottom-213)
  if(tableH<470)return d===1?(bottom+8)/2:Math.min(mid-10,bottom-3*r-14)
  return Math.min(mid-23,bottom-152)
@@ -381,9 +381,10 @@ function compass(g,d,left,ask=false){
  const a=h/2,cut=clamp(h*.15,12,26)
  const outline='M'+(-half+cut)+' '+(-a)+'H'+(half-cut)+'l'+cut+' '+cut+'V'+(a-cut)+'l-'+cut+' '+cut+'H'+(cut-half)+'l-'+cut+' -'+cut+'V'+(cut-a)+'Z'
  const plate=(fill,stroke,width)=>silk?path(outline,fill,edge(stroke,width)):rect(-half,-a,w,h,moon?a:20,fill,edge(stroke,width))
- const turn=ask?'等待回应':d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const responding=ask&&g.actions.length>0
+ const turn=ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
- const bright=d===0&&!ask
+ const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71)
  const tx=last?(moon?h*.46:radius*.92):0
  const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
@@ -432,7 +433,7 @@ function compass(g,d,left,ask=false){
 function sideField(sets=0){
  const z=arena()
  const top=Math.max(z.top+8,seatY(2)+seatRadius()+9)
- const edge=z.bottom-(tableH>=570?112:92)
+ const edge=z.bottom-(tableH>=570?112:miniPanel()?2*seatRadius()+21:92)
  const band=sets&&!showRail()?clamp((edge-top)*.36,39,82):0
  return {top,edge,band}
 }
@@ -513,7 +514,7 @@ function river(p,d,last){
 let drawnTable
 function board(g){
  const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.turn,g.left,g.me,
-  g.players,g.log.at(-1),g.last,g.hand,g.offer,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
+  g.players,g.log.at(-1),g.last,g.hand,g.offer,g.responded,g.phase==='ask'?g.actions:null,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
  if(drawnTable?.view===view)return drawnTable.art
  const swapping=g.phase==='swap'||(g.phase==='choose'&&g.direction)
  const active=swapping||g.phase==='choose'?-1:(g.turn+4-g.me)%4
@@ -909,7 +910,7 @@ function roster(g,waiting,title,seats){
  const stamp=[g.code,g.phase,g.me,g.round||1,skin].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
+ const cap='<h2>'+sub+'</h2><small>'+stage+(waiting?'':' · 净分')+'</small>'
  if(!same){
   $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
@@ -1187,7 +1188,8 @@ function render(){
  if(phase==='ask'&&moves&&tableH>530)tip=`<div class="tips">${safe(shortName(g.players[g.turn]))} · ${label(g.last.t)}</div>`
  if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
  const shortcut=!swap&&phase!=='choose'?'<button class="readRiver" aria-label="放大查看四家出牌" data-ui="river"></button>':''
- const tools=shortcut+tip+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
+ const dragHint=can?'<div class="stat dragHint" hidden></div>':''
+ const tools=shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
  mountTable(g,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true)
@@ -1198,20 +1200,21 @@ function render(){
 // Capture the chosen physical copy (including duplicates) for the flight only.
 // The card never leaves the hand until the server has confirmed the discard.
 let launched=null,releasedIndex=-1
-function submitTile(i,up=0){
+function submitTile(i,up=0,dx=0){
  if(!canThrow(i))return
  const card=cardLayout(state).find(v=>v.i===i)
  if(!card)return
  const {h,lift}=handMetrics()
- const y=card.y-(selected===i?lift:0)-clamp(up,0,h*1.1)
- launched={geometry,x:card.x,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
+ const distance=clamp(up,0,h*1.48)
+ const y=card.y-(selected===i?lift:0)-distance
+ launched={geometry,x:card.x+dx,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
  if(demo)selected=i
  else{
   const face=$('[data-hand="'+i+'"]')
   face?.setAttribute?.('data-pending','')
   if(up>0){
    const grip=face?.querySelector?.('.grip')
-   grip?.setAttribute('transform','translate(0 '+(-clamp(up,0,h*1.1)*139/h).toFixed(1)+')')
+   grip?.setAttribute('transform','translate('+(dx*99/handMetrics().step).toFixed(1)+' '+(-distance*139/h).toFixed(1)+')')
   }
  }
  send('打'+card.t)
@@ -1256,11 +1259,19 @@ function canThrow(i){
 function threshold(dx,dy,h){
  return -dy>=Math.max(28,Math.min(h*.53,68))&&-dy>Math.abs(dx)*1.36
 }
-function cancelStroke(discardClick=true){
+function cancelStroke(discardClick=true,commit=false){
  if(!stroke)return
  const old=stroke;stroke=null
  old.grip.removeAttribute('transform')
  old.face.removeAttribute('data-push')
+ if(old.drag){
+  root.removeAttribute('data-dragging')
+  if(old.hint)old.hint.hidden=true
+  if(!commit&&old.grip.isConnected&&globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+   old.grip.animate?.([{transform:'translate('+old.tx+'px,'+old.ty+'px)'},{transform:'translate(0,0)'}],
+     {duration:135,easing:'cubic-bezier(.24,.76,.36,1)'})
+  }
+ }
  if(discardClick)swallowed=true
 }
 root.addEventListener('pointerdown',e=>{
@@ -1275,7 +1286,7 @@ root.addEventListener('pointerdown',e=>{
  for(const tween of grip.getAnimations?.()||[])tween.cancel()
  const rect=target.getBoundingClientRect(),width=$('#desk').getBoundingClientRect().width
  stroke={i,face,grip,target,id:e.pointerId,x:e.clientX,y:e.clientY,h:rect.height,scale:1600/width,
-  round:state.round,v:state.version,hand:state.hand.join(','),drag:false}
+  round:state.round,v:state.version,hand:state.hand.join(','),drag:false,hint:$('.dragHint'),kind:label(state.hand[i])}
  try{target.setPointerCapture(e.pointerId)}catch{}
 })
 root.addEventListener('pointermove',e=>{
@@ -1288,8 +1299,18 @@ root.addEventListener('pointermove',e=>{
  const {step,h}=handMetrics()
  const tx=clamp(dx*s.scale*.22,-24,24)*99/step
  const ty=clamp(dy*s.scale,-h*1.48,6)*139/h
- s.grip.setAttribute('transform','translate('+tx.toFixed(1)+' '+ty.toFixed(1)+')')
- s.face.setAttribute('data-push',threshold(dx,dy,s.h)?'release':'move')
+ s.tx=tx.toFixed(1);s.ty=ty.toFixed(1)
+ s.grip.setAttribute('transform','translate('+s.tx+' '+s.ty+')')
+ const release=threshold(dx,dy,s.h)
+ if(s.ready===release)return
+ s.ready=release
+ const phase=release?'release':'move'
+ root.setAttribute('data-dragging',phase)
+ s.face.setAttribute('data-push',phase)
+ if(s.hint){
+  s.hint.textContent=release?'松手打出 '+s.kind+' · 滑回取消':'松手取消'
+  s.hint.hidden=false
+ }
 })
 root.addEventListener('pointerup',e=>{
  const s=stroke
@@ -1298,11 +1319,12 @@ root.addEventListener('pointerup',e=>{
  const drag=s.drag||dx*dx+dy*dy>=100
  const valid=canThrow(s.i)&&s.target.isConnected&&s.face.isConnected&&
   state.round===s.round&&state.version===s.v&&state.hand.join(',')===s.hand
- cancelStroke(drag||!valid)
- if(!drag||!valid||!threshold(dx,dy,s.h))return
+ const commit=drag&&valid&&threshold(dx,dy,s.h)
+ cancelStroke(drag||!valid,commit)
+ if(!commit)return
  if(e.cancelable)e.preventDefault()
  clickTile()
- submitTile(s.i,-dy*s.scale)
+ submitTile(s.i,-dy*s.scale,clamp(dx*s.scale*.22,-24,24))
 })
 for(const k of ['pointercancel','lostpointercapture']){
  root.addEventListener(k,e=>{if(stroke?.id===e.pointerId)cancelStroke()})

@@ -529,10 +529,14 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .publicRow b,#jade .publicRow span{color:var(--paper)}
 #jade .scenes{background:var(--bg);border-top-color:var(--edge)}
 #jade .scenes button:not(.hot){color:var(--muted)}
-#jade .sceneSwitch{position:absolute;top:0;left:max(.6cqw,var(--safe-l));height:max(33px,4.66cqw);width:16.2cqw;border:0;box-shadow:none;border-radius:var(--curve);background:none}
+#jade .sceneSwitch{position:absolute;min-height:0;top:0;left:max(.6cqw,var(--safe-l));height:max(33px,4.66cqw);width:16.2cqw;border:0;box-shadow:none;border-radius:var(--curve);background:none}
 #jade .sceneSwitch:focus-visible{outline:2px solid var(--light)}
 #jade .scenes button[data-ui=theme]{color:var(--tint);border-color:var(--edge);border-radius:var(--curve)}
 #jade .scenes button{padding-inline:.56cqw}
+#jade .dragHint[hidden]{display:none}
+#jade[data-dragging] .moveLayer :is(.move,.stat:not(.dragHint)){visibility:hidden}
+#jade .stat.dragHint{font-weight:700;color:var(--paper);border:1px solid var(--edge);background:var(--well);padding:.7cqw 1.35cqw;white-space:nowrap}
+#jade[data-dragging=release] .stat.dragHint{color:#fff1b7;border-color:#ffc260;background:#231a12f0}
 #jade .controls button:hover,#jade .looks button[aria-pressed=false]:hover{color:var(--tint)}
 #jade .readRiver:active{background:#fff6ad1c}
 #jade .riverCard{pointer-events:all;cursor:zoom-in;touch-action:manipulation}

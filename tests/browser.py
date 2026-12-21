@@ -13,26 +13,42 @@ def state(p, **fields):
     }""",fields)
 
 
-def drag_tile(p,key,dx,dy):
+def drag_tile(p,key,dx,dy,return_hand=False):
     box=key.bounding_box()
     assert box
     x=box['x']+box['width']*.5
     y=box['y']+box['height']*.5
+    def check_ready():
+        expect(p.locator('.dragHint')).to_be_visible()
+        expect(p.locator('.dragHint')).to_contain_text('松手打出')
+        local_frame(p,'swipe')
+    def check_cancel():
+        expect(p.locator('.dragHint')).to_contain_text('松手取消')
     if p.context.browser.browser_type.name=='chromium':
         # Use this engine's native touch pipeline, including pointer capture,
         # touch-action and the synthesized click on release.
         devtools=p.context.new_cdp_session(p)
         try:
-            events=[('touchStart',0)]+[('touchMove',i/7) for i in range(1,8)]+[('touchEnd',1)]
+            events=[('touchStart',0)]+[('touchMove',i/7) for i in range(1,8)]
+            if return_hand:
+                events+=[('touchMove',i/7) for i in range(6,-1,-1)]
+            events.append(('touchEnd',0))
             for kind,t in events:
                 points=[] if kind=='touchEnd' else [dict(x=x+t*dx,y=y+t*dy,id=1)]
                 devtools.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=points))
+                if return_hand and kind=='touchMove':
+                    if t==1:check_ready()
+                    if t==0:check_cancel()
         finally:
             devtools.detach()
         return
     p.mouse.move(x,y)
     p.mouse.down()
     p.mouse.move(x+dx,y+dy,steps=7)
+    if return_hand:
+        check_ready()
+        p.mouse.move(x,y,steps=7)
+        check_cancel()
     p.mouse.up()
 
 def local_frame(p,name):
@@ -40,7 +56,13 @@ def local_frame(p,name):
     assert p.url.startswith('http://127.0.0.1:')
     dst=Path("screens/controlled")
     dst.mkdir(parents=True,exist_ok=True)
-    p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
+    pic=p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
+    if name in ('response','watch','result','swipe') and os.getenv('BROWSER')=='chromium':
+        import base64
+        data=base64.b64encode(pic).decode()
+        print('ROOM',name,len(pic),flush=True)
+        for j in range(0,len(data),6500):
+            print('PREVIEW/'+name+'/'+str(j)+'/'+data[j:j+6500],flush=True)
 
 def game(browser,fixture):
     errors=[]
@@ -204,12 +226,18 @@ def game(browser,fixture):
                 drag_tile(a,first,26,-17)
                 expect(a.locator('.handKey[aria-pressed=true]')).to_have_count(0)
                 assert state(a)['hand']==current['hand'] and len(change_count)==0
+                drag_tile(a,first,3,-65,return_hand=True)
+                expect(a.locator('.dragHint')).to_be_hidden()
+                expect(a.locator('.handKey[aria-pressed=true]')).to_have_count(0)
+                assert state(a)['hand']==current['hand'] and len(change_count)==0
                 drag_tile(a,first,3,-65)
                 expect(b.locator('[data-a="胡"]')).to_be_visible()
                 expect(a.locator('.handKey')).to_have_count(13)
                 assert len(state(a)['players'][0]['river'])==1
                 assert a.locator('#jade').evaluate("el=>el.style.getPropertyValue('--throw-x').endsWith('px')")
                 assert b.locator('#jade').evaluate("el=>el.style.getPropertyValue('--from-x').endsWith('px')")
+                expect(b.locator('.turnIndicator')).to_contain_text('请你回应')
+                expect(a.locator('.turnIndicator')).to_contain_text('等待回应')
                 local_frame(b,'response')
                 print('PASS one swipe, one discard and one response prompt')
                 assert len(change_count)==1,change_count
