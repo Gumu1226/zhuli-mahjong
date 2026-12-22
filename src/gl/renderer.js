@@ -7,6 +7,8 @@ function createTable3D(){
  let surface=null,slow=0,lastFrame=0
  let governor=qualityGovernor(qualityMode,initialQuality())
  const air=gardenAtmosphere(canvas)
+ const night=nightAtmosphere(canvas)
+ let tide=0
  let viewport,limit=4096
  function resize(){
   const desk=$('#desk')
@@ -65,6 +67,7 @@ function createTable3D(){
   raf=0
   canvas.remove()
   air.clear()
+  night.clear()
   surface?.canvas.remove()
   root.removeAttribute('data-gl')
   console.warn('3D 牌桌不可用',e)
@@ -137,9 +140,13 @@ function createTable3D(){
     else slow=Math.max(0,slow-1)
     if(slow>=2)partialDisplay()
    }
+   if(active&&lastFrame&&!surface&&!reduced.matches&&governor.level!=='low'&&skin==='moon'){
+    tide=(tide+Math.min(now-lastFrame,50)*.0034)%(Math.PI*2)
+   }
    lastFrame=active?now:0
-   gpu(parts,surface,governor.level,frame.tea)
-   air.update(frame.tea,governor.level)
+   gpu(parts,surface,governor.level,frame.decor,tide)
+   air.update(frame.decor?.kind==='tea'?frame.decor.gifts[0]:null,governor.level)
+   night.update(frame.decor,governor.level)
    if(canvas.dataset.ready!=='true'){
     if(gl.getError()!==gl.NO_ERROR)throw Error('绘制首帧失败')
     canvas.dataset.ready='true'
@@ -232,13 +239,14 @@ function createTable3D(){
     if(item)item.from=null
    }
   }
-  frame={items,origins:next.origins,newDraw,tea:teaPlace()}
+  frame={items,origins:next.origins,newDraw,decor:stillLife()}
   prior={key,version:g.version,stamp}
   skip=false
   queue()
  }
  function reset(){
   air.clear()
+  night.clear()
   prior=frame=drag=film=null
   viewport=null
   lastFrame=0

@@ -44,7 +44,7 @@ function client(audio){
     group('ui',['profile','themes','rules','lobby','roster','ledger','swap','components','panels']),
     group('client',['render','gestures','commands']),
     'const rules='+JSON.stringify(source('public/rules.txt').trim()),
-    group('gl',['mesh','atlas','teaware','garden']),
+    group('gl',['mesh','atlas','teaware','garden','koi','lantern','night']),
     shader('tableVertex','table.vert'),
     shader('textileFragment','cloth.frag'),
     shader('tableFragment','table.frag'),
@@ -56,7 +56,7 @@ function client(audio){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio','atrium','gather','setup','hud'],'css')
+  const studio=group('styles',['audio','atrium','gather','setup','hud','night'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 

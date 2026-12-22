@@ -7,6 +7,7 @@ uniform vec3 baize;
 uniform vec3 teaCenter;
 uniform bool hasArt;
 out vec4 frag;
+#include "night.glsl"
 float hash(vec2 p){
  vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
  v+=dot(v,v.yzx+33.33);
@@ -81,6 +82,15 @@ void main(){
  felt+=tint*(.025*pool+.114*window*(1.-.94*shade));
  felt+=vec3(.035,.065,.091)*smoothstep(.5,1.,uv.x)*(.3+.7*soft);
  felt*=1.-.24*shade;
+ float inset=1600.*min(uv.x,1.-uv.x)-75.+86.*uv.y;
+ if(moon){
+  felt=moonPool(felt,p,uv,soft,border,inset);
+  light+=.29*moonGlow(p,uv);
+ }
+ if(silk){
+  felt=redSilk(felt,p,uv,soft,border,inset);
+  if(teaCenter.z>0.)light+=.36*exp(-.24*length(p-teaCenter.xy)/teaCenter.z);
+ }
  if(jade){
   // Deep malachite in the shade, a warm sunlit patch on the left. The
   // reflected window remains subdued under the ivory faces.
@@ -94,7 +104,6 @@ void main(){
   felt+=vec3(.092,.076,.02)*shaft+vec3(.058,.047,.008)*window*(1.-shade);
   felt+=vec3(.117,.082,.022)*bounce*(1.-.72*shade);
   felt*=1.-.13*shade;
-  float inset=1600.*min(uv.x,1.-uv.x)-75.+86.*uv.y;
   float trim=1.-smoothstep(.54,1.86,min(abs(inset-17.),abs(inset-23.)));
   float tick=1.-smoothstep(1.,4.,abs(inset-20.)+abs(mod(p.y+18.,36.)-18.));
   float pattern=damask(p);

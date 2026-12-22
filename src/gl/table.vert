@@ -7,6 +7,7 @@ layout(location=3) in vec4 angles;
 layout(location=4) in vec4 info;
 uniform vec4 camera;
 uniform bool sunView;
+uniform float tide;
 out vec3 world, local, N, lightPos;
 flat out vec3 keyLocal;
 flat out vec4 detail;
@@ -21,8 +22,19 @@ void main(){
  face=angles.w;
  detail=info;
  keyLocal=vec3(-.64,-.48,1.)*rot;
- N=rot*normal;
- world=placement.xyz+rot*point*placement.w;
+ vec3 v=point;
+ vec3 n=normal;
+ if(info.x>=9.&&info.x<15.){
+  // A travelling wave grows behind the pectoral fins and reaches the
+  // bifurcated tail. Inverse-transpose the normals for the local shear.
+  float t=max(0.,v.x+.78);
+  float p=3.15*t-tide+info.y*3.14;
+  v.y+=.056*t*t*sin(p)+.045*sin(tide+info.y);
+  v.x+=.067*cos(tide+info.y);
+  n.x-=n.y*.056*t*(2.*sin(p)+3.15*t*cos(p));
+ }
+ N=rot*n;
+ world=placement.xyz+rot*v*placement.w;
  lightPos=vec3((world.xy+vec2(.64,.48)*world.z)/vec2(1120.,1200.),(.0-world.z)/400.);
  if(sunView){
   gl_Position=vec4(lightPos,1);

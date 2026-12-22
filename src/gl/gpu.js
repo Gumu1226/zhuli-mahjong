@@ -25,11 +25,12 @@ function tableGPU(canvas,gl,atlas,refresh){
  const sun=program('#version 300 es\nprecision highp float;void main(){}')
  const textile=program(textileFragment)
  const view=program(tableFragment)
+ const shadowTide=gl.getUniformLocation(sun,'tide')
  gl.useProgram(sun)
  gl.uniform1i(gl.getUniformLocation(sun,'sunView'),1)
  gl.useProgram(view)
  const uniforms={}
- for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps'])uniforms[k]=gl.getUniformLocation(view,k)
+ for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps','tide'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
  for(const k of ['camera','size','cloth','hasArt','baize','teaCenter'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
@@ -129,23 +130,23 @@ function tableGPU(canvas,gl,atlas,refresh){
  const table=batch(plane),contacts=batch(plane),meshes=new Map()
  const rail=batch(glTileMesh(79,3600,47,10,9)),line=batch(glTileMesh(4,3600,4,1.5,1.3,3))
  table.set([0,0,0,2200, 0,0,0,0, 1,0,0,0])
- const ceramics=new Map()
- let teapot=[]
- function furnish(tea,level){
-  if(skin==='jade'){
-   const {borders,fillets}=joinery()
-   rail.set(borders)
-   line.set(fillets)
-  }else{
-   rail.set([-867,0,-5,1, 0,0,0,0, 2,0,0,0, 867,0,-5,1, 0,0,0,0, 2,0,0,0])
-   line.set([-842,842,-876,876].flatMap(x=>[x,0,18,1, 0,0,0,0, 3,0,0,0]))
-  }
-  teapot=[]
-  if(!tea)return
+ const models=new Map()
+ let ornaments=[]
+ function furnish(scene,level){
+  const {borders,fillets}=joinery()
+  rail.set(borders)
+  line.set(fillets)
+  ornaments=[]
+  if(!scene)return
   const coarse=level==='low'||level==='balanced'
-  if(!ceramics.has(coarse))ceramics.set(coarse,teaGeometry(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
-  teapot=ceramics.get(coarse)
-  for(const {obj,material} of teapot)obj.set([tea.wx,tea.wy,.5,tea.radius,0,0,-.32,0,material,0,0,0])
+  const key=scene.kind+(coarse?'-low':'')
+  if(!models.has(key)){
+   const make={tea:teaGeometry,koi:koiGeometry,lantern:lanternGeometry}[scene.kind]
+   models.set(key,make(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
+  }
+  ornaments=models.get(key)
+  for(const {obj,material} of ornaments)obj.set(scene.gifts.flatMap(p=>
+    [p.wx,p.wy,.5,p.radius,0,0,p.rz,0,material,p.secondary,0,0]))
  }
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.CULL_FACE)
@@ -174,14 +175,14 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.scissor(x,y,Math.ceil(rect[2]*w)-x,Math.ceil(rect[3]*h)-y)
  }
  let solids,blobs
- return function draw(parts,surface,level,tea){
+ return function draw(parts,surface,level,scene,tide){
   if(artwork!==skin)loadCloth()
   const budget=qualityLevels[level]
   shadowTarget(budget.shadow)
   if(!meshes.has(level))meshes.set(level,batch(glTileMesh(1,1.30,.70,.132,.078,budget.steps)))
   const tiles=meshes.get(level)
   const w=canvas.width,h=canvas.height,key=[skin,w,h,geometry,level].join('/')
-  if(baked!==key){furnish(tea,level);bake(w,h,tea);baked=key}
+  if(baked!==key){furnish(scene,level);bake(w,h,scene?.gifts[0]);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
   if(solids?.length!==parts.length*12){
@@ -206,15 +207,17 @@ function tableGPU(canvas,gl,atlas,refresh){
   }
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.useProgram(sun)
+  gl.uniform1f(shadowTide,tide)
   gl.frontFace(gl.CCW)
   tiles.draw()
   rail.draw()
-  for(const {obj} of teapot)obj.draw()
+  for(const {obj} of ornaments)obj.draw()
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   gl.viewport(0,0,canvas.width,canvas.height)
   if(rect)clip(rect.camera,w,h)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.useProgram(view)
+  gl.uniform1f(uniforms.tide,tide)
   gl.frontFace(gl.CW)
   gl.uniform4f(uniforms.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(uniforms.size,canvas.width,canvas.height)
@@ -229,7 +232,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.disable(gl.BLEND)
   rail.draw()
   line.draw()
-  for(const {obj} of teapot)obj.draw()
+  for(const {obj} of ornaments)obj.draw()
   tiles.draw()
   if(rect)gl.disable(gl.SCISSOR_TEST)
   if(surface){

@@ -1,0 +1,41 @@
+#jade .nightLight{display:none;position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#jade .nightLight>div{
+ position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;isolation:isolate;pointer-events:none
+}
+#jade .nightLight i{display:block;position:absolute;opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ #jade[data-gl] .nightLight:not([hidden]){display:block}
+ #jade .pond i{
+  inset:19% 1%;border-radius:50%;border:.1cqw solid #aeffff0e;border-top-color:#e9ffffd1;
+  border-bottom-color:#adeeff99;animation:waterEdge 7.8s ease-out infinite
+ }
+ #jade .pond i:nth-child(2){animation-delay:-.8s;inset-inline:4%}
+ #jade .pond i:nth-child(3){animation-delay:-3.9s;inset:16% 4% 37% 17%}
+ #jade .pond i:nth-child(4){animation-delay:-4.5s;inset:16% 4% 37% 17%}
+ #jade .pond+.pond i{animation-duration:6.4s}
+ #jade .lamplight i:first-child{
+  inset:-4%;background:radial-gradient(#ffeb9d5b,#ff842c54 27%,#ff612317 45%,transparent 70%);
+  animation:candlePulse 4.7s ease-in-out infinite
+ }
+ #jade .lamplight i:not(:first-child){
+  left:9%;top:63%;width:2.9%;aspect-ratio:1;border-radius:100%;box-shadow:0 0 .56cqw .15cqw #ffa53d;
+  background:#ffe895;animation:ember 5.3s ease-in-out infinite
+ }
+ #jade .lamplight i:nth-child(3){left:89%;top:56%;animation-delay:-2.4s;animation-duration:6.1s}
+ #jade .lamplight i:nth-child(4){left:71%;top:32%;animation-delay:-4.1s;animation-duration:7.3s}
+ @keyframes waterEdge{
+  0%{transform:translate(-6%,4%) scale(.18);opacity:0}
+  14%{opacity:.55}
+  53%{opacity:.26}
+  100%{transform:translate(4%,0) scale(1.34);opacity:0}
+ }
+ @keyframes candlePulse{
+  0%,100%{opacity:.43;transform:scale(.96)}
+  26%{opacity:.78}44%{opacity:.58}69%{opacity:.86;transform:scale(1.08)}84%{opacity:.63}
+ }
+ @keyframes ember{
+  0%{transform:translateY(.28cqw) scale(.5);opacity:0}
+  26%{opacity:.87}76%{opacity:.23}
+  100%{transform:translate(-.62cqw,-3.8cqw) scale(.47);opacity:0}
+ }
+}

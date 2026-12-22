@@ -41,6 +41,8 @@ vec3 studio(vec3 r){
  return (vec3(1.,.928,.784)*a+vec3(.58,.87,1.)*b)*smoothstep(.0,.42,r.z)+vec3(.49,.68,.86)*c*.42;
 }
 #include "porcelain.glsl"
+#include "koi.glsl"
+#include "lantern.glsl"
 void main(){
  vec2 uv=gl_FragCoord.xy/size;
  int material=int(detail.x);
@@ -68,6 +70,14 @@ void main(){
   frag=vec4(porcelain(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
   return;
  }
+ if(material>=9&&material<15){
+  frag=vec4(koiFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
+ if(material>=15){
+  frag=vec4(lanternFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
  if(material==2||material==3){
   float x=local.x,y=local.y;
   float water=x*.335+.77*sin(.012*y)+.24*sin(.025*y+x*.56)+.15*cos(.029*y+x*.25);
@@ -85,6 +95,17 @@ void main(){
   float pane=1.-smoothstep(.035,.14,abs(uv.y-.89-.008*sin(water)));
   vec3 base=material==3?gold:mix(walnut,gold,.55*knot)+(.065*rim+.019*ridge);
   vec3 gleam=.22*reflection+.41*glint+.18*fresnel+pane*(.059+.02*silk);
+  if(baize.b>.3){
+   float cloud=.8+.14*sin(.071*y+.81*sin(.017*y))+.075*sin(.53*x+.081*y);
+   vec3 inlay=vec3(.622,.876,.977)*cloud;
+   vec3 ebony=vec3(.037,.098,.174)*(.71+silk*.35)+.018*ridge+vec3(.062,.16,.242)*rim;
+   base=material==3?inlay:mix(ebony,inlay,.68*knot);
+   gleam+=vec3(.011,.041,.09)*pane;
+  }else if(baize.r>.3){
+   walnut=vec3(.436,.079,.047)*silk+vec3(.076,.017,.017);
+   base=material==3?gold:mix(walnut,gold,.8*knot)+.062*rim;
+   gleam+=vec3(.108,.056,.015)*smoothstep(.57,.98,uv.y);
+  }
   frag=vec4(base*(.44+.75*lit*visibility)+gleam*vec3(1.,.84,.66),1.);
   return;
  }
@@ -144,6 +165,8 @@ void main(){
  color+=(vec3(1.,.976,.88)*bead*.181-vec3(.175,.157,.136)*bevel)*top;
  color+=vec3(1.,.971,.875)*(.35*relief-.096*dot(slope,slope)*top);
  color+=vec3(.147,.11,.033)*max(detail.z,0.);
+ if(baize.b>.3)color+=vec3(.004,.035,.062)*(.37*thin+side+.35*layer);
+ if(baize.r>.3)color+=vec3(.053,.019,.003)*(.31*thin+side+.44*layer);
  color*=detail.z<-.5?.59:1.;
  vec3 over=max(color-.881,vec3(0.));
  color=min(color,vec3(.881))+.119*(1.-exp(-over*8.4));

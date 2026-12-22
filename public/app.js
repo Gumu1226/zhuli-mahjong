@@ -2717,6 +2717,315 @@ function gardenAtmosphere(canvas){
  return {update,clear}
 }
 
+// The centreline is also used to lay the pigment and scales down in koi.glsl.
+function koiGeometry(coarse=false){
+ const skin=9,web=10,ray=11,amber=12,ink=13,pearl=14
+ const parts=new Map([skin,web,ray,amber,ink,pearl].map(id=>
+  [id,{vertices:[],indices:[],lookup:new Map()}]))
+ const {cos,sin,PI,hypot}=Math
+ const unit=v=>{const d=hypot(...v);return v.map(x=>x/d)}
+ const add=(a,b,k)=>a.map((x,i)=>x+b[i]*k)
+ const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]
+ const point=p=>({p,n:[0,0,0]})
+ function triangle(mat,a,b,c){
+  if(a===b||b===c||a===c)return
+  const n=unit(cross(add(b.p,a.p,-1),add(c.p,a.p,-1)))
+  const {lookup,indices}=parts.get(mat)
+  for(const v of [a,b,c]){
+   v.n=add(v.n,n,1)
+   if(!lookup.has(v))lookup.set(v,lookup.size)
+   indices.push(lookup.get(v))
+  }
+ }
+ // Smooth normals across material seams. A single vertex closes a pole.
+ function strip(a,b,mat,flip=false){
+  for(let j=0;j<a.length-1;j++){
+   const m=typeof mat==='function'?mat(j):mat
+   const [lo,hi]=flip?[b,a]:[a,b]
+   triangle(m,lo[j],hi[j],hi[j+1])
+   triangle(m,lo[j],hi[j+1],lo[j+1])
+  }
+ }
+ function lathe(count,profile,position){
+  let prev
+  for(const row of profile){
+   const ring=row[1]===0?Array(count).fill(point(position(row,0,0))):
+    Array.from({length:count},(_,i)=>{
+     const a=i*2*PI/count
+     return point(position(row,cos(a),sin(a)))
+    })
+   ring.push(ring[0])
+   if(prev)strip(prev,ring,row[3]??skin,true)
+   prev=ring
+  }
+ }
+ function spine(s,y,z){
+  const a=4*(s+.33),slope=-.62*sin(a),d=y/hypot(1,slope)
+  return [s-slope*d,.155*cos(a)+d,z]
+ }
+ // Elliptical cross sections (distance, half breadth, half depth). The
+ // belly flattens below the lateral line and narrows into the caudal joint.
+ const stations=[
+  [-.98,0,0],[-.975,.032,.025],[-.966,.049,.041],[-.948,.07,.058],
+  [-.925,.089,.073],[-.893,.108,.089],[-.854,.126,.103],[-.815,.139,.114],
+  [-.775,.149,.125],[-.734,.158,.134],[-.69,.165,.143],[-.645,.171,.15],
+  [-.6,.177,.156],[-.556,.182,.162],[-.512,.186,.167],[-.46,.19,.172],
+  [-.406,.192,.175],[-.347,.193,.176],[-.29,.192,.175],[-.225,.189,.172],
+  [-.162,.182,.166],[-.105,.173,.158],[-.044,.16,.148],[.015,.144,.135],
+  [.075,.126,.12],[.13,.108,.106],[.185,.092,.094],[.236,.078,.083],
+  [.286,.066,.074],[.337,.055,.065],[.378,.047,.057],[.416,.042,.05],
+  [.448,.039,.042],[.484,.037,.03],[.504,.033,.019],[.522,.023,.01],[.53,0,0]
+ ]
+ lathe(coarse?16:28,stations.filter((_,i)=>!coarse||!(i%2)),([s,w,h],c,t)=>
+  spine(s,w*c*(1-.055*t),.188+h*t*(1+.05*t)))
+
+ // Radiating fins. Each ray has a raised leading edge and its own scallop
+ // at the margin. The two outermost rays bind the free edges of the fin.
+ function fan(count,steps,side,shape){
+  let prev
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,row=[]
+   for(let j=0;j<=count*2;j++){
+    const u=(Math.floor(j/2)+(j%2?.18:0))/count
+    const ridge=j%2?1:0
+    row.push(point(shape(t,u,ridge)))
+   }
+   if(prev)strip(prev,row,j=>j%2&&j!==count*2-1?web:ray,side<0)
+   prev=row
+  }
+ }
+ // A flexed fork, longer on the outside of the turn. Sweep the fan
+ // forwards first, then curl the tips back across the wake.
+ fan(coarse?12:22,coarse?6:11,1,(t,u,ridge)=>{
+  const q=2*u-1,k=Math.abs(q)
+  const a=.31+.59*q
+  const length=.284+.375*k**1.77-.079*k**14-.015*q+.006*ridge
+  const r=.022+t*(length-.022)
+  const dx=r*cos(a)
+  return [.414+dx,-.159+r*sin(a)-.059*sin(PI*dx/.565),
+   .19+.04*q*t+.022*sin(PI*t)*cos(3*q)+t*(.007*sin(7*q)+.0015*ridge)]
+ })
+ for(const side of [-1,1]){
+  for(const pelvic of [false,true]){
+   const base=spine(pelvic?-.047:-.592,side*(pelvic?.095:.114),pelvic?.114:.157)
+   const size=pelvic?.63:1,turn=pelvic?-.45:.305
+   fan(pelvic?(coarse?4:7):(coarse?7:12),coarse?4:8,side,(t,u,ridge)=>{
+    const a=turn+side*(.05+1.16*u-.32*t)
+    const rim=.205+.153*sin(2.14*u+.19)-.044*u**12+.006*ridge
+    const r=size*(.046+t*(rim-.046))
+    return [base[0]+r*cos(a),base[1]+r*sin(a),
+     base[2]+size*(.033*sin(PI*t)-.044*t+.023*u*t+.0014*t*ridge)]
+   })
+  }
+ }
+ // A swept-back dorsal fin with a slightly folded, translucent crest.
+ let prev
+ const spans=coarse?14:30
+ for(let i=0;i<=spans;i++){
+  const u=i/spans,t=Math.sin(PI*u),s=-.437+.683*u
+  const h=.188+.185-.201*(s+.36)**2-.17*Math.max(0,s+.14)
+  const row=[-1,-.5,-.19,0,.19,.5,1].map(v=>{
+   const fold=1-v*v,lift=.015+.057*Math.pow(t,.47)*(1-.54*u)
+   return point(spine(s+.024*t*fold,v*(.017+.014*t)+fold*.004*t,
+    h-.035+fold*(lift+.028+(i%2?.003:0))))
+  })
+  if(prev)strip(prev,row,j=>j===2||j===3?ray:web)
+  prev=row
+ }
+
+ // A turned bezel, iris, pupil and curved cornea share rings. Keep the
+ // catchlight visible even when the iris is only a few pixels across.
+ function dome(center,axis,profile){
+  const u=unit(cross([0,0,1],axis)),v=cross(axis,u)
+  lathe(coarse?10:16,profile,([z,r,h],c,t)=>
+   add(add(add(center,axis,z),u,c*r),v,t*h))
+ }
+ for(const side of [-1,1]){
+  const center=spine(-.824,.112*side,.25)
+  const axis=unit([-.31*side,.51*side,.78])
+  dome(center,axis,[
+   [-.018,0,0],[-.005,.037,.033,amber],[.007,.035,.031,ink],
+   [.014,.029,.026,amber],[.018,.022,.02,amber],[.024,.015,.014,ink],[.027,0,0,ink]
+  ])
+  dome(add(add(center,axis,.025),[-1,0,.25],.007),axis,[
+   [-.003,0,0],[.001,.0065,.0065,pearl],[.005,0,0,pearl]
+  ])
+  // Paired barbels curve back towards the opercula.
+  const steps=coarse?6:11
+  let last
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,s=-.953-.047*sin(t*PI)+.088*t
+   const y=side*(.042+.164*t),r=.0085-.0065*t,z=.175+.017*sin(PI*t)
+   const row=[-1,0,1].map(k=>point(spine(s+k*r,y,z+(1-Math.abs(k))*r*.54)))
+   if(last)strip(last,row,amber,side>0)
+   last=row
+  }
+ }
+ dome(spine(-.963,0,.18),unit([-1,-.29,.05]),[
+  [-.044,0,0],[-.012,.065,.035,skin],[.012,.057,.028,amber],
+  [.021,.045,.017,amber],[.018,.034,.009,amber],[.013,0,0,ink]
+ ])
+ return Array.from(parts,([material,{vertices,indices,lookup}])=>{
+  for(const {p,n} of lookup.keys())vertices.push(...p,...unit(n))
+  return {material,mesh:{vertices:new Float32Array(vertices),indices:new Uint16Array(indices)}}
+ })
+}
+
+// Eight stretched silk panels, turned brass fittings and a hinged bail.
+function lanternGeometry(coarse=false){
+ const silk=15,brass=16,lacquer=17,grille=18
+ const parts=new Map([silk,brass,lacquer,grille].map(id=>[id,{vertices:[],indices:[]}]))
+ const sides=coarse?32:64,tau=2*Math.PI
+ // Radius, height, material of the next strip, depth of the rib channel.
+ // The channels fade out where the cloth is tucked into the round collars.
+ const profile=[
+  [0,0,lacquer],[.53,0,brass],[.56,.028,brass],[.56,.061,lacquer],
+  [.512,.087,lacquer],[.392,.115,lacquer],[.378,.16,brass],
+  [.46,.176,brass],[.48,.207,brass],[.456,.243,silk],
+  [.65,.314,silk,.018],[.813,.437,silk,.039],
+  [.919,.594,silk,.049],[.982,.79,silk,.054],[1,.983,silk,.056],
+  [.983,1.182,silk,.054],[.923,1.373,silk,.049],
+  [.809,1.524,silk,.039],[.65,1.628,silk,.018],[.456,1.696,brass],
+  [.45,1.71,brass],[.489,1.727,brass],[.49,1.751,brass],[.461,1.768,lacquer],
+  [.426,1.769,lacquer],[.417,1.791,brass],[.404,1.807,brass],
+  [.366,1.804,grille],[.301,1.829,grille],[.175,1.856,brass],
+  [.149,1.876,brass],[.119,1.873,lacquer],[.098,1.901,lacquer],
+  [.065,1.916,brass],[0,1.916]
+ ]
+ function connect(indices,a,b,count){
+  for(let j=0;j<count;j++){
+   const k=(j+1)%count
+   indices.push(a+j,a+k,b+k,a+j,b+k,b+j)
+  }
+ }
+ function ring(i,vertices){
+  const [radius,z,,depth=0]=profile[i],start=vertices.length/6
+  if(!radius){
+   vertices.push(0,0,z,0,0,i?1:-1)
+   return start
+  }
+  for(let j=0;j<sides;j++){
+   const a=tau*j/sides,x=Math.cos(a),y=Math.sin(a)
+   const groove=.5-.5*Math.cos(8*a),r=radius-depth*groove*groove
+   const slope=-8*depth*groove*Math.sin(8*a)/r
+   // Bisect the adjoining profile normals. Include the angular derivative
+   // so each curved panel catches light along the edge of the recessed rib.
+   let nr=0,nz=0
+   for(const sign of [-1,1]){
+    const [next,height,,cut=0]=profile[i+sign]
+    const dr=next-cut*groove*groove-r,dz=height-z,d=sign*Math.hypot(dr,dz)
+    nr+=dz/d
+    nz-=dr/d
+   }
+   const d=Math.hypot(nr,nr*slope,nz)
+   vertices.push(x*r,y*r,z,(x+y*slope)*nr/d,(y-x*slope)*nr/d,nz/d)
+  }
+  return start
+ }
+ let last
+ for(let i=0;i<profile.length-1;i++){
+  const material=profile[i][2],{vertices,indices}=parts.get(material)
+  const a=profile[i-1]?.[2]===material?last:ring(i,vertices),b=ring(i+1,vertices)
+  if(!i||i===profile.length-2){
+   for(let j=0;j<sides;j++){
+    const k=(j+1)%sides
+    if(!i)indices.push(a,b+k,b+j)
+    else indices.push(a+j,a+k,b)
+   }
+  }else connect(indices,a,b,sides)
+  last=b
+ }
+
+ // Lean the loop away from the player. Its lower arc sits in the finial.
+ const {vertices,indices}=parts.get(brass)
+ const segments=coarse?24:40,tube=coarse?6:10,start=vertices.length/6
+ const s=Math.sin(.46),c=Math.cos(.46)
+ for(let i=0;i<segments;i++){
+  const a=tau*i/segments,x=Math.cos(a),y=Math.sin(a)
+  const row=vertices.length/6
+  for(let j=0;j<tube;j++){
+   const b=tau*j/tube,u=Math.cos(b),v=Math.sin(b)
+   const nx=x*u,ny=-s*y*u+c*v,nz=c*y*u+s*v
+   vertices.push(.254*x+.038*nx,-.254*s*(1+y)+.038*ny,1.84+.254*c*(1+y)+.038*nz,nx,ny,nz)
+  }
+  connect(indices,row,i+1===segments?start:row+tube,tube)
+ }
+ return Array.from(parts,([material,{vertices,indices}])=>({
+  material,mesh:{vertices:new Float32Array(vertices),indices:new Uint16Array(indices)}
+ }))
+}
+
+// Project a shallow pool or a lantern into the free space between a rack
+// and the rail. Include the projection of its height when checking the edge.
+// The two sides have different touch targets above them.
+function nightPlace(){
+ if(!showRail())return null
+ const lantern=skin==='silk',room=clamp((tableH-620)/480,0,1)
+ const gifts=[]
+ for(const side of lantern?[3]:[3,1]){
+  const left=side===3,inset=left?padL:padR
+  const outer=Math.max(77,inset+7),upper=left?64:111
+  const lower=seatY(side)-sideRadius()-10
+  const y=Math.min((upper+lower)*.5,(left?139:155)+room*83)
+  const edge=800-(800-arena().rackX+112)/onTable(800,y,30)[2]-32
+  const a=lantern?1.1:left?.84:.95
+  const r=Math.min((edge-outer)*.5,(y-upper)/a,(lower-y)/a,
+    lantern?44+14*room:(left?62:53)+room*21)
+  if(r<(lantern?29:33))continue
+  const x=left?outer+r:1600-outer-r
+  const height=lantern?.89:.16
+  let radius=r
+  for(let k=0;k<2;k++)radius=r*onTable(x,y,radius*height)[2]
+  const [wx,wy]=onTable(x,y,radius*height)
+  gifts.push({x,y,r,wx,wy,radius,rz:lantern?-.16:left?-.84:2.52,secondary:left?0:1})
+ }
+ return gifts.length?{kind:lantern?'lantern':'koi',gifts}:null
+}
+function stillLife(){
+ if(skin!=='jade')return nightPlace()
+ const item=teaPlace()
+ return item?{kind:'tea',gifts:[{...item,rz:-.32,secondary:0}]}:null
+}
+
+// Ripples and the light reflected on silk live in small independent layers.
+// No idle timers, no extra frame required from the WebGL table.
+function nightAtmosphere(canvas){
+ let element,signature=''
+ function clear(){
+  element?.remove()
+  element=null
+  delete canvas.dataset.ornament
+  delete canvas.dataset.footprint
+  signature=''
+ }
+ function update(scene,level){
+  if(!scene||scene.kind==='tea'){if(element)clear();return}
+  const {kind,gifts}=scene
+  const footprints=gifts.map(({x,y,r})=>[x/1600,y/tableH,r/1600].map(v=>v.toFixed(6)).join(',')).join('|')
+  const key=[kind,footprints,level].join('/')
+  if(key===signature&&element?.isConnected)return
+  clear()
+  signature=key
+  canvas.dataset.ornament=kind
+  canvas.dataset.footprint=footprints
+  element=document.createElement('div')
+  element.className='nightLight'
+  element.setAttribute('aria-hidden','true')
+  element.hidden=level==='low'
+  for(const {x,y,r} of gifts){
+   const spot=document.createElement('div')
+   spot.className=kind==='koi'?'pond':'lamplight'
+   spot.style.left=x/16+'%'
+   spot.style.top=y*100/tableH+'%'
+   spot.style.width=r*2.54/16+'%'
+   spot.innerHTML='<i></i><i></i><i></i><i></i>'
+   element.append(spot)
+  }
+  canvas.parentElement.append(element)
+ }
+ return {update,clear}
+}
+
 const tableVertex=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 point;
@@ -2726,6 +3035,7 @@ layout(location=3) in vec4 angles;
 layout(location=4) in vec4 info;
 uniform vec4 camera;
 uniform bool sunView;
+uniform float tide;
 out vec3 world, local, N, lightPos;
 flat out vec3 keyLocal;
 flat out vec4 detail;
@@ -2740,8 +3050,19 @@ void main(){
  face=angles.w;
  detail=info;
  keyLocal=vec3(-.64,-.48,1.)*rot;
- N=rot*normal;
- world=placement.xyz+rot*point*placement.w;
+ vec3 v=point;
+ vec3 n=normal;
+ if(info.x>=9.&&info.x<15.){
+  // A travelling wave grows behind the pectoral fins and reaches the
+  // bifurcated tail. Inverse-transpose the normals for the local shear.
+  float t=max(0.,v.x+.78);
+  float p=3.15*t-tide+info.y*3.14;
+  v.y+=.056*t*t*sin(p)+.045*sin(tide+info.y);
+  v.x+=.067*cos(tide+info.y);
+  n.x-=n.y*.056*t*(2.*sin(p)+3.15*t*cos(p));
+ }
+ N=rot*n;
+ world=placement.xyz+rot*v*placement.w;
  lightPos=vec3((world.xy+vec2(.64,.48)*world.z)/vec2(1120.,1200.),(.0-world.z)/400.);
  if(sunView){
   gl_Position=vec4(lightPos,1);
@@ -2761,6 +3082,70 @@ uniform vec3 baize;
 uniform vec3 teaCenter;
 uniform bool hasArt;
 out vec4 frag;
+// Frequency-limited folds of light over blue satin. This pass runs when
+// the cloth changes, independent of the number of tiles and shadow samples.
+float caustic(vec2 p){
+ vec2 q=p*.031;
+ q+=.75*vec2(cos(.78*q.y+sin(q.x)),sin(.48*q.x+.66*q.y));
+ float beam=sin(.78*q.x+.34*q.y)+.73*sin(q.y-.13*q.x)+.46*cos(q.y+.83*q.x);
+ float spread=max(fwidth(beam),.012);
+ return 1.-smoothstep(.006,.032+spread*1.12,abs(beam));
+}
+float moonGlow(vec2 p,vec2 uv){
+ vec2 s=(uv-vec2(.23,.164))*vec2(1.58,.88);
+ float wave=sin(p.y*.027+.42*cos(p.x*.017-.79*p.y*.03));
+ return exp(-dot(s,s)*5.6)*(.6+.29*wave+.11*cos(.013*p.x+.012*p.y));
+}
+float brocade(vec2 p){
+ // Eight split petals interleave at the corners of the repeating cell.
+ vec2 q=fract(p/124.+.5)-.5;
+ float d=length(q);
+ float a=atan(q.y,q.x);
+ float petal=sin(4.*a);
+ float flower=abs(d-.204-.121*abs(petal));
+ float edge=abs(max(abs(q.x),abs(q.y))+.413*min(abs(q.x),abs(q.y))-.512);
+ float w=max(.012,fwidth(d));
+ return (1.-smoothstep(.0,w,flower))*.81+
+    (1.-smoothstep(.004,w+.006,edge))*.69+
+    (1.-smoothstep(.004,w+.006,abs(d-.069)))*.92;
+}
+vec3 moonPool(vec3 felt,vec2 p,vec2 uv,float soft,float border,float inset){
+ float rim=smoothstep(.23,.5,abs(uv.x-.5));
+ float arc=caustic(p)*(.12+.84*rim)*(1.-smoothstep(.58,1.,uv.y));
+ float fan=moonGlow(p,uv);
+ float bounce=1.-smoothstep(.0,.24,length((uv-vec2(.87,.27))*vec2(1.52,.91)));
+ vec3 color=mix(felt*vec3(.76,1.04,.98),vec3(.023,.084,.219),.13+.13*border);
+ color+=vec3(.052,.147,.149)*fan+vec3(.083,.127,.184)*arc;
+ color+=vec3(.061,.105,.187)*bounce*(.46+.54*soft);
+ float foam=1.-smoothstep(.0,.022,abs(fract((inset+6.*sin(p.y*.034))/37.)-.5));
+ color+=vec3(.126,.192,.196)*foam*(1.-smoothstep(2.,98.,inset));
+ float trim=1.-smoothstep(.47,1.7,min(abs(inset-12.),abs(inset-17.)));
+ return color*(.68+.32*smoothstep(-1.,23.,inset))+vec3(.15,.23,.274)*trim;
+}
+vec3 redSilk(vec3 felt,vec2 p,vec2 uv,float soft,float border,float inset){
+ float rim=smoothstep(.16,.5,abs(uv.x-.5));
+ float fold=sin(.0031*p.y+.017*p.x+.62*sin(.013*p.y)+.83*soft);
+ float threads=brocade(mat2(.957,.29,-.29,.957)*p);
+ float sash=1.-smoothstep(.0,.26,abs(uv.x-.76+.24*uv.y));
+ vec3 gold=vec3(.989,.62,.237);
+ vec3 color=mix(felt*vec3(1.052,.88,1.03),vec3(.275,.025,.065),.12+.13*border);
+ color+=gold*(.014+rim*.051)*threads+vec3(.043,.014,.018)*fold*(.26+.74*rim);
+ color+=vec3(.113,.038,.014)*sash*(.47+.48*soft);
+ float keyline=1.-smoothstep(.65,1.84,min(abs(inset-12.),abs(inset-29.)));
+ float lozenge=abs(abs(inset-20.5)+abs(mod(p.y-11.,30.)-15.)*.68-6.);
+ keyline+=1.-smoothstep(.21,1.68,lozenge);
+ color=color*(.64+.36*smoothstep(-4.,34.,inset))+gold*.32*keyline;
+ if(teaCenter.z>0.){
+  // The raised silk throws a soft amber pool onto the cloth. Leave the
+  // metal foot dark where it touches the surface.
+  vec2 v=(p-teaCenter.xy)/teaCenter.z;
+  float d=length(v);
+  float pool=exp(-.185*d*d);
+  color+=vec3(.429,.174,.039)*pool*(.92+.075*cos(8.*atan(v.y,v.x)));
+  color*=.47+.53*smoothstep(.49,.98,d);
+ }
+ return color;
+}
 float hash(vec2 p){
  vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
  v+=dot(v,v.yzx+33.33);
@@ -2835,6 +3220,15 @@ void main(){
  felt+=tint*(.025*pool+.114*window*(1.-.94*shade));
  felt+=vec3(.035,.065,.091)*smoothstep(.5,1.,uv.x)*(.3+.7*soft);
  felt*=1.-.24*shade;
+ float inset=1600.*min(uv.x,1.-uv.x)-75.+86.*uv.y;
+ if(moon){
+  felt=moonPool(felt,p,uv,soft,border,inset);
+  light+=.29*moonGlow(p,uv);
+ }
+ if(silk){
+  felt=redSilk(felt,p,uv,soft,border,inset);
+  if(teaCenter.z>0.)light+=.36*exp(-.24*length(p-teaCenter.xy)/teaCenter.z);
+ }
  if(jade){
   // Deep malachite in the shade, a warm sunlit patch on the left. The
   // reflected window remains subdued under the ivory faces.
@@ -2848,7 +3242,6 @@ void main(){
   felt+=vec3(.092,.076,.02)*shaft+vec3(.058,.047,.008)*window*(1.-shade);
   felt+=vec3(.117,.082,.022)*bounce*(1.-.72*shade);
   felt*=1.-.13*shade;
-  float inset=1600.*min(uv.x,1.-uv.x)-75.+86.*uv.y;
   float trim=1.-smoothstep(.54,1.86,min(abs(inset-17.),abs(inset-23.)));
   float tick=1.-smoothstep(1.,4.,abs(inset-20.)+abs(mod(p.y+18.,36.)-18.));
   float pattern=damask(p);
@@ -2978,6 +3371,155 @@ vec3 porcelain(int material,vec3 n,vec3 eye,float lit,float visibility,vec3 refl
  vec3 over=max(color-.78,vec3(0.));
  return min(color,vec3(.78))+.22*over/(.22+over);
 }
+float koiSpot(vec2 p,vec2 center,vec2 radius){
+ return (length((p-center)/radius)-1.)*min(radius.x,radius.y);
+}
+
+// Recover length along the body and distance around the flank. The two
+// projections track the same swept elliptical sections at either mesh LOD.
+vec2 koiFlank(vec3 p){
+ float s=p.x;
+ for(int i=0;i<2;i++){
+  float a=4.*(s+.33),slope=-.62*sin(a);
+  s+=(p.x-s+slope*(p.y-.155*cos(a)))/(1.+slope*slope);
+ }
+ float a=4.*(s+.33),slope=-.62*sin(a);
+ float v=dot(vec2(p.x-s,p.y-.155*cos(a)),normalize(vec2(-slope,1.)));
+ return vec2(s,atan(v,max(.002,p.z-.188))*mix(.162,.063,smoothstep(-.12,.43,s)));
+}
+
+vec3 koiFinish(int material,vec3 n,vec3 eye,float lit,float visibility,vec3 reflection,float fresnel,float glint){
+ vec3 ivory=vec3(1.,.976,.9),sky=vec3(.69,.895,1.);
+ float direct=lit*(.46+.54*visibility),gold=step(.5,detail.y);
+ float up=.5+.5*n.z;
+ vec3 fill=mix(vec3(.18,.297,.375),vec3(.706,.782,.807),up*up);
+ vec3 light=fill+vec3(.47,.379,.261)*direct;
+ vec3 shine=.22*reflection+sky*(.13*fresnel+.28*glint);
+ if(material>=12){
+  if(material==14)return vec3(.98,1.,1.);
+  if(material==13)return vec3(.025,.035,.059)+.22*reflection+.47*glint;
+  // Warm lip and barbels, a brighter metallic ring around each pupil.
+  float iris=smoothstep(.207,.24,local.z);
+  vec3 rim=mix(vec3(1.,.676,.477),vec3(1.,.765,.256),iris);
+  return rim*(.38+.67*light)+shine;
+ }
+ if(material>=10){
+  // Light passes through the membranes between the raised fin rays.
+  // At the dorsal crest the opaque body is immediately underneath.
+  float ridge=material==11?1.:0.;
+  float dorsal=smoothstep(.248,.304,local.z);
+  float tail=smoothstep(.406,.53,local.x);
+  float root=tail*(1.-smoothstep(.046,.285,length(local.xy-vec2(.446,-.153))));
+  float wash=.18+.37*root+.15*ridge+.21*dorsal;
+  vec3 blush=mix(vec3(1.,.478,.249),vec3(1.,.763,.274),gold);
+  vec3 fin=mix(vec3(.884,.966,1.),blush,wash);
+  fin*=.59+.39*light;
+  fin+=shine*.39+ridge*vec3(.078,.066,.043);
+  vec3 water=texture(litCloth,gl_FragCoord.xy/size).rgb;
+  return mix(water,fin,mix(.45+.29*ridge+.18*root,.94,dorsal));
+ }
+
+ vec2 p=koiFlank(local);
+ float s=p.x,v=p.y;
+ float pixel=clamp(.52*length(fwidth(local)),.003,.026);
+ // Scalloped rows, staggered by half a scale. Fade before the individual
+ // crescents become smaller than a pixel on a narrow phone display.
+ vec2 cell=p/vec2(.05,.043);
+ float row=floor(cell.y+.5),across=cell.y-row;
+ float phase=cell.x+.5*mod(row,2.)+1.47*sq(across);
+ float lip=fract(phase+.5)-.5;
+ float scaleMask=(1.-smoothstep(.006,.019,pixel))*smoothstep(-.625,-.545,s);
+ float edge=1.-smoothstep(.013,.079+pixel*6.,abs(lip));
+ float flash=exp(-sq((lip+.151)*8.))*(1.-3.5*sq(across));
+ float fleck=.5+.5*cos(9.345*floor(phase+.5)+6.86*row);
+
+ // Broken vermilion saddles and smaller sumi islands. The secondary koi
+ // has a warmer metallic ground and its own pattern, mirrored across the back.
+ vec2 q=vec2(s,mix(v,-v,gold));
+ float wave=.009*sin(52.*q.x+32.*q.y)+.008*cos(67.*q.y-23.*q.x);
+ wave+=.004*sin(121.*q.x+89.*q.y)+.005*scaleMask*(fleck-.5);
+ float red=koiSpot(q,vec2(-.757,.009),vec2(.121,.112));
+ red=min(red,koiSpot(q,vec2(-.404,-.072),vec2(.164,.182)));
+ red=min(red,koiSpot(q,vec2(-.282,.078),vec2(.125,.128)));
+ red=min(red,koiSpot(q,vec2(.027,.074),vec2(.118,.16)));
+ red=min(red,koiSpot(q,vec2(.313,-.04),vec2(.101,.103)));
+ float sumi=koiSpot(q,vec2(-.473,.138),vec2(.053,.063));
+ sumi=min(sumi,koiSpot(q,vec2(-.106,-.093),vec2(.068,.06)));
+ sumi=min(sumi,koiSpot(q,vec2(.188,.058),vec2(.039,.047)));
+ float scarlet=1.-smoothstep(-pixel,pixel,red+wave-gold*.028);
+ float black=(1.-smoothstep(-pixel,pixel,sumi-wave))*(1.-.88*gold);
+ vec3 flame=mix(vec3(1.,.209,.058),vec3(1.,.642,.101),gold);
+ flame+=vec3(.045,.119,.017)*smoothstep(-.092,.001,red+wave);
+ vec3 color=mix(ivory,flame,scarlet);
+ color=mix(color,vec3(.043,.059,.085),black);
+ color*=light;
+ // Gill cover sweeps forward at the cheek. Keep the forehead smooth.
+ float gill=s+.565+2.04*sq(abs(v)-.114);
+ float cheek=smoothstep(.046,.135,abs(v));
+ color*=1.-.34*cheek*exp(-sq(gill/(.006+pixel)));
+ color+=ivory*.128*cheek*exp(-sq((gill+.016)/(.006+pixel)));
+ color*=1.-scaleMask*edge*.203;
+ color+=sky*scaleMask*(.116*flash+.053*fleck)*(.41+.59*direct);
+ float satin=pow(max(dot(n,eye),0.),4.);
+ color+=shine+sky*(.048*satin+.047*up);
+ vec3 over=max(color-.856,vec3(0.));
+ return min(color,vec3(.856))+.144*over/(over+.144);
+}
+vec3 lanternFinish(int material,vec3 n,vec3 eye,float lit,float visibility,vec3 reflection,float fresnel,float glint){
+ float r=length(local.xy),z=local.z;
+ float direct=lit*visibility;
+ vec3 ray=reflect(-eye,n);
+ float stripe=exp(-sq((ray.z-.54)*6.))+.46*exp(-sq((ray.x+.48)*10.));
+ vec3 warm=vec3(1.,.79,.45);
+ vec3 gold=vec3(.94,.548,.163)*(.49+.49*direct+.16*n.z+.21*stripe);
+ gold+=warm*(reflection*.53+.39*glint*visibility+.19*stripe+.21*fresnel);
+ // Warm bounce from the shade on the underside of the rim and the handle.
+ gold+=vec3(.23,.059,.009)*max(-n.z,0.);
+ if(material==16)return gold;
+ vec3 wood=vec3(.244,.046,.032)*(.61+.64*direct+.32*n.z);
+ wood+=warm*(.21*reflection+.21*glint*visibility+.12*fresnel+.088*stripe);
+ if(material==17)return wood;
+
+ // Fold the azimuth into eight panels. The angle seam is at a panel centre.
+ float a=atan(local.y,local.x);
+ float u=abs(fract(a*1.273239545+.5)-.5)*2.;
+ float pixel=clamp(length(fwidth(local)),.002,.10);
+ if(material==18){
+  // Petal-shaped openings in the dark lid reveal the diffuser underneath.
+  float petal=length(vec2((r-.27)*.82,.115*u));
+  float inset=1.-smoothstep(.047,.047+pixel,petal);
+  float light=1.-smoothstep(.025,.025+pixel,petal);
+  return mix(mix(wood,gold,inset),vec3(1.,.48,.112),light);
+ }
+
+ float facing=clamp(dot(n,eye),0.,1.);
+ float middle=1.-u*u;
+ float glow=exp(-sq((z-1.07)*1.95))*(.18+.82*middle)*(.46+.54*facing);
+ vec3 silk=mix(vec3(.562,.017,.045),vec3(1.24,.20,.034),glow);
+ silk+=vec3(.22,.64,.24)*glow*glow;
+ silk*=.71+.29*smoothstep(.0,.77,facing);
+ // A woven lozenge repeat under fine horizontal silk threads. Fade the
+ // smaller frequencies first as an entire panel contracts to a few pixels.
+ float yarn=cos(142.*z+.55*middle)*(1.-smoothstep(.009,.043,pixel));
+ float weave=cos(24.*a)*cos(23.*z)*(1.-smoothstep(.033,.095,pixel));
+ silk*=1.+.039*yarn+.08*weave+.057*direct;
+ silk+=warm*(.041*reflection+.036*glint*visibility);
+
+ // Double-lobed ruyi border following the curved shoulders of the shade.
+ float hem=.726-abs(z-.97)+.53*(r-.456);
+ float scallop=hem-.29-.074*cos(3.141593*u)-.053*cos(9.424778*u);
+ float band=1.-smoothstep(-pixel,pixel,scallop);
+ silk=mix(silk,vec3(.426,.012,.042)+.32*silk,.81*band);
+ float line=1.-smoothstep(.009,.009+pixel,abs(scallop));
+ float bead=length(vec2(.32*u,hem-.259));
+ line=max(line,1.-smoothstep(.028,.028+pixel,bead));
+ // Recessed seams carry a thin couched gold cord above a dark backing.
+ float dist=(1.-u)*.392699*r;
+ silk*=.78+.22*smoothstep(.012,.055+pixel,dist);
+ float cord=1.-smoothstep(.004,.004+pixel,dist);
+ vec3 thread=gold*.83+vec3(.254,.12,.027)+.12*glow*warm;
+ return mix(silk,thread,max(line,.88*cord));
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/size;
  int material=int(detail.x);
@@ -3005,6 +3547,14 @@ void main(){
   frag=vec4(porcelain(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
   return;
  }
+ if(material>=9&&material<15){
+  frag=vec4(koiFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
+ if(material>=15){
+  frag=vec4(lanternFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
  if(material==2||material==3){
   float x=local.x,y=local.y;
   float water=x*.335+.77*sin(.012*y)+.24*sin(.025*y+x*.56)+.15*cos(.029*y+x*.25);
@@ -3022,6 +3572,17 @@ void main(){
   float pane=1.-smoothstep(.035,.14,abs(uv.y-.89-.008*sin(water)));
   vec3 base=material==3?gold:mix(walnut,gold,.55*knot)+(.065*rim+.019*ridge);
   vec3 gleam=.22*reflection+.41*glint+.18*fresnel+pane*(.059+.02*silk);
+  if(baize.b>.3){
+   float cloud=.8+.14*sin(.071*y+.81*sin(.017*y))+.075*sin(.53*x+.081*y);
+   vec3 inlay=vec3(.622,.876,.977)*cloud;
+   vec3 ebony=vec3(.037,.098,.174)*(.71+silk*.35)+.018*ridge+vec3(.062,.16,.242)*rim;
+   base=material==3?inlay:mix(ebony,inlay,.68*knot);
+   gleam+=vec3(.011,.041,.09)*pane;
+  }else if(baize.r>.3){
+   walnut=vec3(.436,.079,.047)*silk+vec3(.076,.017,.017);
+   base=material==3?gold:mix(walnut,gold,.8*knot)+.062*rim;
+   gleam+=vec3(.108,.056,.015)*smoothstep(.57,.98,uv.y);
+  }
   frag=vec4(base*(.44+.75*lit*visibility)+gleam*vec3(1.,.84,.66),1.);
   return;
  }
@@ -3081,6 +3642,8 @@ void main(){
  color+=(vec3(1.,.976,.88)*bead*.181-vec3(.175,.157,.136)*bevel)*top;
  color+=vec3(1.,.971,.875)*(.35*relief-.096*dot(slope,slope)*top);
  color+=vec3(.147,.11,.033)*max(detail.z,0.);
+ if(baize.b>.3)color+=vec3(.004,.035,.062)*(.37*thin+side+.35*layer);
+ if(baize.r>.3)color+=vec3(.053,.019,.003)*(.31*thin+side+.44*layer);
  color*=detail.z<-.5?.59:1.;
  vec3 over=max(color-.881,vec3(0.));
  color=min(color,vec3(.881))+.119*(1.-exp(-over*8.4));
@@ -3231,11 +3794,12 @@ function tableGPU(canvas,gl,atlas,refresh){
  const sun=program('#version 300 es\nprecision highp float;void main(){}')
  const textile=program(textileFragment)
  const view=program(tableFragment)
+ const shadowTide=gl.getUniformLocation(sun,'tide')
  gl.useProgram(sun)
  gl.uniform1i(gl.getUniformLocation(sun,'sunView'),1)
  gl.useProgram(view)
  const uniforms={}
- for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps'])uniforms[k]=gl.getUniformLocation(view,k)
+ for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps','tide'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
  for(const k of ['camera','size','cloth','hasArt','baize','teaCenter'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
@@ -3335,23 +3899,23 @@ function tableGPU(canvas,gl,atlas,refresh){
  const table=batch(plane),contacts=batch(plane),meshes=new Map()
  const rail=batch(glTileMesh(79,3600,47,10,9)),line=batch(glTileMesh(4,3600,4,1.5,1.3,3))
  table.set([0,0,0,2200, 0,0,0,0, 1,0,0,0])
- const ceramics=new Map()
- let teapot=[]
- function furnish(tea,level){
-  if(skin==='jade'){
-   const {borders,fillets}=joinery()
-   rail.set(borders)
-   line.set(fillets)
-  }else{
-   rail.set([-867,0,-5,1, 0,0,0,0, 2,0,0,0, 867,0,-5,1, 0,0,0,0, 2,0,0,0])
-   line.set([-842,842,-876,876].flatMap(x=>[x,0,18,1, 0,0,0,0, 3,0,0,0]))
-  }
-  teapot=[]
-  if(!tea)return
+ const models=new Map()
+ let ornaments=[]
+ function furnish(scene,level){
+  const {borders,fillets}=joinery()
+  rail.set(borders)
+  line.set(fillets)
+  ornaments=[]
+  if(!scene)return
   const coarse=level==='low'||level==='balanced'
-  if(!ceramics.has(coarse))ceramics.set(coarse,teaGeometry(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
-  teapot=ceramics.get(coarse)
-  for(const {obj,material} of teapot)obj.set([tea.wx,tea.wy,.5,tea.radius,0,0,-.32,0,material,0,0,0])
+  const key=scene.kind+(coarse?'-low':'')
+  if(!models.has(key)){
+   const make={tea:teaGeometry,koi:koiGeometry,lantern:lanternGeometry}[scene.kind]
+   models.set(key,make(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
+  }
+  ornaments=models.get(key)
+  for(const {obj,material} of ornaments)obj.set(scene.gifts.flatMap(p=>
+    [p.wx,p.wy,.5,p.radius,0,0,p.rz,0,material,p.secondary,0,0]))
  }
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.CULL_FACE)
@@ -3380,14 +3944,14 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.scissor(x,y,Math.ceil(rect[2]*w)-x,Math.ceil(rect[3]*h)-y)
  }
  let solids,blobs
- return function draw(parts,surface,level,tea){
+ return function draw(parts,surface,level,scene,tide){
   if(artwork!==skin)loadCloth()
   const budget=qualityLevels[level]
   shadowTarget(budget.shadow)
   if(!meshes.has(level))meshes.set(level,batch(glTileMesh(1,1.30,.70,.132,.078,budget.steps)))
   const tiles=meshes.get(level)
   const w=canvas.width,h=canvas.height,key=[skin,w,h,geometry,level].join('/')
-  if(baked!==key){furnish(tea,level);bake(w,h,tea);baked=key}
+  if(baked!==key){furnish(scene,level);bake(w,h,scene?.gifts[0]);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
   if(solids?.length!==parts.length*12){
@@ -3412,15 +3976,17 @@ function tableGPU(canvas,gl,atlas,refresh){
   }
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.useProgram(sun)
+  gl.uniform1f(shadowTide,tide)
   gl.frontFace(gl.CCW)
   tiles.draw()
   rail.draw()
-  for(const {obj} of teapot)obj.draw()
+  for(const {obj} of ornaments)obj.draw()
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   gl.viewport(0,0,canvas.width,canvas.height)
   if(rect)clip(rect.camera,w,h)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.useProgram(view)
+  gl.uniform1f(uniforms.tide,tide)
   gl.frontFace(gl.CW)
   gl.uniform4f(uniforms.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(uniforms.size,canvas.width,canvas.height)
@@ -3435,7 +4001,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.disable(gl.BLEND)
   rail.draw()
   line.draw()
-  for(const {obj} of teapot)obj.draw()
+  for(const {obj} of ornaments)obj.draw()
   tiles.draw()
   if(rect)gl.disable(gl.SCISSOR_TEST)
   if(surface){
@@ -3855,6 +4421,8 @@ function createTable3D(){
  let surface=null,slow=0,lastFrame=0
  let governor=qualityGovernor(qualityMode,initialQuality())
  const air=gardenAtmosphere(canvas)
+ const night=nightAtmosphere(canvas)
+ let tide=0
  let viewport,limit=4096
  function resize(){
   const desk=$('#desk')
@@ -3913,6 +4481,7 @@ function createTable3D(){
   raf=0
   canvas.remove()
   air.clear()
+  night.clear()
   surface?.canvas.remove()
   root.removeAttribute('data-gl')
   console.warn('3D 牌桌不可用',e)
@@ -3985,9 +4554,13 @@ function createTable3D(){
     else slow=Math.max(0,slow-1)
     if(slow>=2)partialDisplay()
    }
+   if(active&&lastFrame&&!surface&&!reduced.matches&&governor.level!=='low'&&skin==='moon'){
+    tide=(tide+Math.min(now-lastFrame,50)*.0034)%(Math.PI*2)
+   }
    lastFrame=active?now:0
-   gpu(parts,surface,governor.level,frame.tea)
-   air.update(frame.tea,governor.level)
+   gpu(parts,surface,governor.level,frame.decor,tide)
+   air.update(frame.decor?.kind==='tea'?frame.decor.gifts[0]:null,governor.level)
+   night.update(frame.decor,governor.level)
    if(canvas.dataset.ready!=='true'){
     if(gl.getError()!==gl.NO_ERROR)throw Error('绘制首帧失败')
     canvas.dataset.ready='true'
@@ -4080,13 +4653,14 @@ function createTable3D(){
     if(item)item.from=null
    }
   }
-  frame={items,origins:next.origins,newDraw,tea:teaPlace()}
+  frame={items,origins:next.origins,newDraw,decor:stillLife()}
   prior={key,version:g.version,stamp}
   skip=false
   queue()
  }
  function reset(){
   air.clear()
+  night.clear()
   prior=frame=drag=film=null
   viewport=null
   lastFrame=0
