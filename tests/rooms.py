@@ -136,6 +136,34 @@ def check_setup(p,skin):
     expect(p.locator('[data-ui=confirmRoom]')).to_have_count(0)
     print('PASS rules editor layout, dependencies, cancel and reset',skin,flush=True)
 
+def check_materials(p,skin):
+    # Decode all three active maps. The suit art must remain vector paths,
+    # including when a skin is changed or the layout has just been rebuilt.
+    specs=p.evaluate("""async () => {
+        const ids=['resinMap','resinBackMap','penumbraMap']
+        return Promise.all(ids.map(async id=>{
+            const bitmap=document.querySelector('.art pattern#'+id+' image')
+            const im=new Image()
+            im.src=bitmap.href.baseVal
+            await im.decode()
+            const surface=document.createElement('canvas')
+            surface.width=im.width;surface.height=im.height
+            const ctx=surface.getContext('2d')
+            ctx.drawImage(im,0,0)
+            const pixel=(x,y)=>[...ctx.getImageData(x*im.width,y*im.height,1,1).data]
+            return {size:[im.width,im.height],corner:pixel(0,0),face:pixel(.5,.42),base:pixel(.5,.957)}
+        }))
+    }""")
+    front,back,shadow=specs
+    assert [m['size'] for m in specs]==[[320,440],[160,220],[224,300]]
+    assert all(m['corner'][3]<8 for m in specs),specs
+    assert min(front['face'][:3])>200 and shadow['face'][3]>185,specs
+    # Read the coloured layer on the shell, and its matching reverse.
+    for color in [front['base'],back['face']]:
+        assert max(range(3),key=color.__getitem__)=={'jade':1,'moon':2,'silk':0}[skin],(skin,color)
+    expect(p.locator('.art [id^="suit"]')).to_have_count(27)
+    expect(p.locator('.handLayer [data-cast]')).to_have_count(14)
+
 def check_room(p,origin,skin):
     assets=[]
     def observe(req):
@@ -228,6 +256,7 @@ def check_room(p,origin,skin):
         return p.locator('.echo').evaluate_all("els=>els.filter(e=>getComputedStyle(e).opacity==='1').length")
     assert bright_tiles()==0
     snap(p,skin+'-table')
+    check_materials(p,skin)
     if skin=='moon':
         expect(p.locator('.rack')).to_have_count(0)
     if skin!='silk':
@@ -301,6 +330,7 @@ def check_room(p,origin,skin):
         p.mouse.down()
         p.mouse.move(x-4,y-70,steps=6)
         expect(p.locator('.dragHint')).to_contain_text('松手打出')
+        assert p.locator('[data-cast="13"]').get_attribute('transform').startswith('translate(')
         assert p.locator('.dragHint').bounding_box()['x']<x/2
         snap(p,skin+suffix)
         p.mouse.move(x,y,steps=7)
@@ -309,7 +339,10 @@ def check_room(p,origin,skin):
         expect(p.locator('#jade[data-drag-edge]')).to_have_count(0)
         expect(p.locator('.handKey')).to_have_count(14)
     fixed=p.locator('.riverCard').first.element_handle()
+    untouched=p.locator('[data-hand="0"]').element_handle()
+    assert not p.locator('[data-cast="13"]').get_attribute('transform')
     p.locator('[data-pick="8"]').tap()
+    assert untouched.evaluate('e=>e.isConnected'), 'tap must retain untouched hand tiles'
     expect(p.locator('.discardTile.match[data-kind="9"]')).to_have_count(2)
     assert bright_tiles()==2
     assert fixed.evaluate('e=>e.isConnected'), 'tap must keep the on-table pieces'
@@ -324,6 +357,7 @@ def check_room(p,origin,skin):
         expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
     p.locator('.menu [data-ui="close"]').tap()
     snap(p,skin+'-selection')
+    check_materials(p,skin)
     p.locator('.readRiver').tap()
     expect(p.locator('.publicTiles svg')).to_have_count(28)
     snap(p,skin+'-river')
@@ -489,6 +523,17 @@ def await_ready(p):
     expect(p.locator('#create')).to_be_visible()
     expect(p.locator('.foyer button')).to_have_count(3)
 
+def high_density(browser,origin):
+    retina=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,device_scale_factor=3,reduced_motion='reduce')
+    try:
+        for skin in themes:
+            retina.goto(origin+'/practice?table='+skin+'&scene=play')
+            expect(retina.locator('#jade')).to_have_attribute('data-skin',skin)
+            expect(retina.locator('.handKey')).to_have_count(14)
+            snap(retina,skin+'-retina')
+    finally:
+        retina.context.close()
+
 with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),stdout=subprocess.PIPE,text=True) as proc:
     try:
         origin=proc.stdout.readline().strip()
@@ -507,11 +552,7 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT="17849"),st
                     raise
                 finally:p.context.close()
             check_guests(browser,origin)
-            retina=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,device_scale_factor=3,reduced_motion='reduce')
-            retina.goto(origin+'/practice?table=moon&scene=play')
-            expect(retina.locator('.handKey')).to_have_count(14)
-            snap(retina,'moon-retina')
-            retina.context.close()
+            high_density(browser,origin)
             for view in ('home','table'):
                 compare(browser,view)
             browser.close()

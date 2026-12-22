@@ -81,6 +81,7 @@ function change(mode){
  if(mode==='wait'){visited.clear();sampleSize=null}
  if(mode==='vote'){const r=state.round+1;change('swap');state.round=r;render();return}
  if(!Object.hasOwn(modes,mode))return
+ table3D?.reset()
  lastView=null;clearTimeout(fxTimeout);$('.fx').textContent=''
  clearTimeout(timer);bookOrigin='';pop('')
  picks=[];selected=undefined;$('.toast').textContent=''

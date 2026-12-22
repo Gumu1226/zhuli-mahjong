@@ -60,6 +60,10 @@ def inspect(page, url):
     for short in ('wait','end','play','ask','choose','swap'):
         page.locator('.scenes [data-ui="'+short+'"]').tap()
         capture(page,'compact'+short)
+        if short=='end':
+            page.set_viewport_size(dict(width=932,height=269))
+            capture(page,'compactEnd932')
+            page.set_viewport_size(dict(width=852,height=274))
     page.locator('#jade').evaluate("""el=>{
        for(const k of ['l','r','b'])el.style.removeProperty('--safe-'+k)
     }""")
@@ -83,6 +87,11 @@ def inspect(page, url):
             }""")
             page.set_viewport_size(dict(width=844,height=283))
             capture(page,'notch')
+            assert page.locator('.handKey').evaluate_all("""keys=>keys.every(key=>{
+              const b=key.getBoundingClientRect()
+              return b.left>=59 && b.right<=innerWidth-59 && b.bottom<=innerHeight-18 &&
+                     getComputedStyle(key).touchAction==='none'
+            })""")
             page.locator('#jade').evaluate("""el=>{
              for(const k of ['l','r','b'])el.style.removeProperty('--safe-'+k)
             }""")
@@ -208,6 +217,60 @@ def stress(browser,url,errors):
             expect(p.locator('.bookBox')).to_be_visible()
         p.context.close()
 
+def settlement(browser,url,errors):
+    """Projected final standings, with long scrollable receipts and simulated safe areas."""
+    p=browser.new_page(viewport=dict(width=852,height=274),has_touch=True,is_mobile=True,reduced_motion='reduce')
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    names=['山野有雾十里听风归来','竹影照青山','竹里茶客','夏夜流萤']
+    scores=[-33,99,-33,-33]
+    players=[dict(name=name,avatar=i,online=True,points=scores[i],total=scores[i]*16,
+                  n=13,river=[],meld=[],won='自摸 · 清一色龙七对 +99' if i==1 else '')
+             for i,name in enumerate(names)]
+    win=dict(kind='胡牌',winner=1,payers=[0,2,3],self=True,name='清一色龙七对',base=32,amount=33,fan=7,paidFan=5)
+    # Extra rows exercise scrolling on the tablet too. This is not a scoring fixture.
+    g=dict(code='65743912',version=132,me=0,round=16,profileVersion=0,players=players,
+           phase='end',turn=0,hand=[],left=0,actions=[],log=[],ledger=[win]*12,
+           history=[dict(round=r,scores=scores,ledger=[win]) for r in range(1,16)],
+           rules=dict(rounds=16,cumulative=True),final=True)
+    p.route(url+'/api',lambda route:route.fulfill(json=dict(g,token='f'*64)))
+    p.goto(url)
+    p.locator('#create').tap()
+    p.locator('[data-ui=confirmRoom]').tap()
+    expect(p.locator('.scoreList strong')).to_have_count(8)
+    for w,h,pad,foot in ((667,260,0,0),(812,258,44,21),(932,269,59,21),(1180,820,0,20)):
+        p.set_viewport_size(dict(width=w,height=h))
+        p.locator('#jade').evaluate("""(e,[pad,b])=>{
+          for (const side of ['l','r'])e.style.setProperty('--safe-'+side,pad+'px')
+          e.style.setProperty('--safe-b',b+'px')
+        }""",[pad,foot])
+        capture(p,'scores'+str(w))
+        assert p.locator('.venue,.rosterActions button').evaluate_all("""(buttons,[pad,foot])=>buttons.every(e=>{
+          const b=e.getBoundingClientRect()
+          return b.left>=pad && b.right<=innerWidth-pad && b.bottom<=innerHeight-foot+1 && b.height>=36
+        })""",[pad,foot]),w
+        assert p.locator('.scoreList strong').evaluate_all("""cells=>cells.every(e=>{
+          const box=e.getBoundingClientRect(),row=e.parentElement.getBoundingClientRect()
+          return box.top>=row.top && box.bottom<=row.bottom && box.right<=row.right+1 && e.scrollWidth<=e.clientWidth+1
+        })"""),w
+        for panel in ('ledger','history'):
+            p.locator('.rosterActions [data-ui='+panel+']').tap()
+            box=p.locator('.'+panel+'Box')
+            if panel=='history':
+                box.locator('summary').first.tap()
+                expect(box.locator('details[open] .bill')).to_have_count(1)
+                assert box.locator('summary').first.bounding_box()['height']>=44
+            capture(p,panel+str(w))
+            assert box.evaluate("""(e,foot)=>{
+              const read=e.querySelector('.read'),head=e.querySelector('.menuCap'),total=e.querySelector('.line')
+              read.scrollTop=read.scrollHeight
+              return read.scrollTop>0 && read.scrollWidth<=read.clientWidth+1 && e.scrollHeight<=e.clientHeight+1 &&
+                     head.getBoundingClientRect().bottom<=read.getBoundingClientRect().top+1 &&
+                     (!total || total.getBoundingClientRect().top>=read.getBoundingClientRect().bottom-1) &&
+                     e.getBoundingClientRect().bottom<=innerHeight-foot+1
+            }""",foot),(w,panel)
+            box.locator('[data-ui=close]').tap()
+    p.context.close()
+
 Path('screens').mkdir(exist_ok=True)
 with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),stdout=subprocess.PIPE,text=True) as proc:
     try:
@@ -220,6 +283,7 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
             page.on('pageerror',lambda e:errors.append(str(e)))
             inspect(page,url)
             stress(browser,url,errors)
+            settlement(browser,url,errors)
             offline=Path('preview.html')
             if offline.is_file():
                 sample=browser.new_page(viewport=dict(width=844,height=372),has_touch=True,is_mobile=True)

@@ -4,7 +4,7 @@ import { brotliCompressSync, gzipSync, constants as zlib } from "node:zlib";
 import { randomBytes, randomInt, createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { act, project, vote, roomRules } from "./game.mjs";
+import { act, project, vote, roomRules, expireConsents } from "./game.mjs";
 const files = new Map(
   ["index.html", "app.js", "style.css", "rules.txt"].map((name, i) => [
     i ? "/" + name : "/",
@@ -124,7 +124,7 @@ function changed(g) {
 }
 function waitForTable(g, p, res, delay) {
   const pending = g.listeners ??= new Set();
-  if ((p.watching || 0) >= 3 || res.destroyed) return Promise.resolve();
+  if (res.destroyed) return;
   p.watching=(p.watching || 0)+1;
   return new Promise(resolve=>{
     const done=()=>{
@@ -143,11 +143,24 @@ export function server(deal, direction, clock = Date.now, site = false, release,
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
+  // Request IDs authorize seat recovery. Keep only digests, and retain a bounded
+  // record of retired IDs so a delayed retry cannot create a replacement seat.
+  const entries = new Map(), retired = new Map();
+  function retire(p) {
+    if (!p.entryKey) return;
+    entries.delete(p.entryKey);
+    retired.set(p.entryKey, clock());
+    if (retired.size > 8192) retired.delete(retired.keys().next().value);
+  }
+  function dropRoom(g) {
+    for (const p of g.players) retire(p);
+    rooms.delete(g.code);
+  }
   const cleanup = setInterval(() => {
     limits.clear();
-    for (const [code, g] of rooms)
-      if (expired(g))
-        rooms.delete(code);
+    for (const g of rooms.values()) if (expired(g)) dropRoom(g);
+    for (const [key, time] of retired)
+      if (clock() - time >= 3600000) retired.delete(key);
   }, 60000).unref();
   return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -233,6 +246,13 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       check(body && typeof body === "object", "格式错误");
       let { op, code, token, name, version, action } = body;
       const fresh = op === "create" || op === "join";
+      let entryKey, entrySpec, replay;
+      if ("requestId" in body) {
+        check(fresh && typeof body.requestId === "string" && /^[a-f0-9]{64}$/.test(body.requestId), "入座请求凭据无效");
+        entryKey = createHash("sha256").update(body.requestId).digest("hex");
+        check(!retired.has(entryKey), "入座请求已过期，请重新入座");
+        replay = entries.get(entryKey);
+      }
       check(op === "create" || !("rules" in body), "房规只能在建房时设置");
       if (fresh || op === "profile") {
         const a = body.avatar;
@@ -244,8 +264,16 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         if (body.autoNick !== undefined) {
           check(fresh && body.autoNick === true && /^竹友[0-9]{2}$/.test(name), "默认昵称无效");
         }
-        if (op === "create") {
-          const rules = roomRules(body.rules);
+        const rules = op === "create" ? roomRules(body.rules) : undefined;
+        if (entryKey) {
+          // Bind the original inputs before resolving generated names or avatars.
+          entrySpec = JSON.stringify([op, name, a, body.autoNick, rules]);
+        }
+        if (replay) {
+          check(replay.spec === entrySpec && (op === "create" || code === replay.code), "入座请求不匹配");
+          code = replay.code;
+          token = replay.token;
+        } else if (op === "create") {
           // Synchronous check after the request body is complete. No await until rooms.set.
           check(!site || !release?.paused(), "牌桌正在更新，请稍后再建房");
           if(site){
@@ -268,10 +296,10 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         }
       }
       check(typeof code === "string" && /^[1-9]\d{7}$/.test(code), "请输入 8 位房间码");
-      if(rooms.has(code) && expired(rooms.get(code)))rooms.delete(code);
+      if(rooms.has(code) && expired(rooms.get(code)))dropRoom(rooms.get(code));
       const g = rooms.get(code);
       check(g, "房间不存在或已过期");
-      if (fresh) {
+      if (fresh && !replay) {
         check(g.phase === "wait","本桌已开局，请使用原浏览器回座");
         // Resolve generated names only. This and seat creation are synchronous,
         // so even concurrent joins cannot claim the same display name.
@@ -293,17 +321,20 @@ export function server(deal, direction, clock = Date.now, site = false, release,
           avatar: body.avatar ?? g.players.length,
           profileVersion: 0,
           token,
+          entryKey,
           i: g.players.length,
           points: 0,
           hand: [],
           river: [],
           meld: [],
         });
+        if (entryKey) entries.set(entryKey, {code, token, spec:entrySpec});
         if (op === "create") g.version++;
       }
       check(typeof token === "string" && /^[a-f0-9]{64}$/.test(token), "座位凭据无效");
       const p = g.players.find((q) => q.token === token);
       check(p, "座位凭据无效");
+      if (expireConsents(g,clock())) changed(g);
       if (op === "profile") {
         check(!("seat" in body || "me" in body || "i" in body), "只能修改自己的资料");
         check(body.profileVersion === p.profileVersion, "资料已更新，请重新打开");
@@ -319,6 +350,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         if(g.phase==="swap")g.version++;
       } else if(op === "leave") {
         check(g.phase==="wait" && version===g.version,"开局后保留座位");
+        retire(p);
         g.players.splice(p.i,1);g.players.forEach((q,i)=>q.i=i);
         if(!g.players.length)rooms.delete(code);
         g.version++;g.active=clock();changed(g);
@@ -332,14 +364,16 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       const now=clock();
       const back=now-p.seen >= 10000;
       g.active = p.seen = now;
-      if (op !== "state" || back) changed(g);
-      if (op === "state" && Number.isSafeInteger(body.waitFor) && body.waitFor === g.sequence) {
+      if ((op !== "state" && !replay) || back) changed(g);
+      // Without a sequence header extra tabs use the client's slower polling path.
+      const saturated = op === "state" && p.watching >= 3;
+      if (!saturated && op === "state" && Number.isSafeInteger(body.waitFor) && body.waitFor === g.sequence) {
         await waitForTable(g,p,res,waitMs);
         if (res.destroyed) return;
         check(rooms.get(code)===g && !expired(g), "房间不存在或已过期");
         check(g.players[p.i] === p && p.token === token, "座位凭据无效");
       }
-      res.setHeader("X-Table-Seq",String(g.sequence || 0));
+      if (!saturated) res.setHeader("X-Table-Seq",String(g.sequence || 0));
       res.end(
         // Only this seat needs to know whether its nickname was generated.
         JSON.stringify({ ...project(g, p, clock()), autoNick: p.autoNick, token: fresh ? token : undefined }),

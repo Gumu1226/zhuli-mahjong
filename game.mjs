@@ -362,7 +362,34 @@ export function act(g, p, a, deal = deck, direction = () => randomInt(1,4)) {
   }
 }
 
+const presenceMs = 10000;
+
+function pendingConsent(g) {
+  if (g.phase === "wait") return "ready";
+  if (g.phase === "end" && (g.round || 1) < settings(g).rounds) return "again";
+}
+
+function expiredConsent(q, field, now) {
+  return field && q[field] && Number.isFinite(q.seen) && now - q.seen >= presenceMs;
+}
+
+export function expireConsents(g, now) {
+  const field = pendingConsent(g);
+  if (!field) return false;
+  let changed = false;
+  for (const q of g.players) {
+    if (expiredConsent(q, field, now)) {
+      q[field] = false;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function project(g, p, now=Date.now()) {
+  // A long poll can cross the deadline after the last request was processed.
+  const field = pendingConsent(g);
+  const visible = q => expiredConsent(q, field, now) ? { ...q, [field]: false } : q;
   return {
     code: g.code,
     phase: g.phase,
@@ -384,18 +411,18 @@ export function project(g, p, now=Date.now()) {
     last: g.last,
     me: p.i,
     hand: p.hand,
-    actions: actions(g, p),
+    actions: actions(g, visible(p)),
     ...(g.phase==="swap" ? {offer:p.offer||[]} : {}),
     ...(g.phase==="choose" ? {direction:g.direction} : {}),
     players: g.players.map((q) => ({
       name: q.name,
       avatar: q.avatar ?? q.i,
-      ready: q.ready,
-      online: now - q.seen < 10000,
+      ready: visible(q).ready,
+      online: now - q.seen < presenceMs,
       points: q.points,
       ...(settings(g).cumulative ? {total:(q.bank || 0)+q.points} : {}),
       ...(q.finish ? {finish:q.finish} : {}),
-      ...(g.phase==="end" ? {again:!!q.again} : {}),
+      ...(g.phase==="end" ? {again:!!visible(q).again} : {}),
       won: q.won,
       river: q.river,
       n: q.hand.length,

@@ -59,12 +59,55 @@ def local_frame(p,name):
     dst.mkdir(parents=True,exist_ok=True)
     p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
 
+def lost_entry(browser,origin):
+    """Drop only the first response, after the real server has seated the player."""
+    pages=[]
+    try:
+        for op in ('create','join'):
+            p=browser.new_page(viewport=dict(width=844,height=283),is_mobile=True,has_touch=True)
+            pages.append(p)
+            p.goto(origin if op=='create' else pages[0].url)
+            accepted=[]
+            def lose(route):
+                assert route.request.post_data_json['op']==op
+                response=route.fetch()
+                assert response.ok
+                data=response.json()
+                accepted.append((data['code'],data['me'],data['token']))
+                route.abort()
+            p.route(origin+'/api',lose,times=1)
+            if op=='create':
+                click(p,'创建房间')
+                p.locator('[data-ui=cfg-rounds-2]').tap()
+                click(p,'确认建房')
+            else:
+                click(p,'加入')
+            expect(p.locator('.toast')).to_contain_text('未收到入座确认')
+            p.reload()
+            if op=='create':
+                click(p,'创建房间')
+                expect(p.locator('[data-ui=cfg-rounds-2]')).to_have_attribute('aria-pressed','true')
+                click(p,'确认建房')
+            else:
+                click(p,'加入')
+            expect(p.locator('.guest:not(.empty)')).to_have_count(len(pages))
+            current=state(p)
+            code,seat,credential=accepted[0]
+            assert current['code']==code and current['me']==seat and current['rules']['rounds']==8
+            assert p.url==origin+'/#'+code
+            assert p.evaluate("c=>localStorage.getItem('bamboo-'+location.hash.slice(1))===c",credential)
+        expect(pages[0].locator('.guest:not(.empty)')).to_have_count(2)
+        print('PASS lost create and join responses, retry after refresh, original seats',flush=True)
+    finally:
+        for p in pages:p.context.close()
+
 def game(browser,fixture):
     errors=[]
     with subprocess.Popen(['node','tests/fixture.mjs' if fixture else 'server.mjs'],env=dict(os.environ,HOST='127.0.0.1',PORT='18788'),stdout=subprocess.PIPE,text=True) as proc:
         try:
             url=proc.stdout.readline().strip()
             if fixture: url='http://127.0.0.1:'+url
+            if not fixture:lost_entry(browser,url)
             pages=[browser.new_page(viewport={'width':w,'height':h},has_touch=True,is_mobile=True) for w,h in [(568,320),(852,274),(844,390),(1180,820)]]
             a,b,c,d=pages
             if fixture:
@@ -382,6 +425,10 @@ def rob_match(browser):
             local_frame(c,'rob')
             click(c,'抢杠胡')
             expect(c.locator('.stat')).to_contain_text('已回应')
+            c.locator('[data-ui=waiting]').tap()
+            expect(c.locator('.waitingBox .waitTile')).to_have_count(2)
+            expect(c.locator('.waitingBox [aria-label="1万"]')).to_have_count(0)
+            click(c,'返回')
             d.reload()
             click(d,'抢杠胡')
             expect(b.locator('.seat').nth(2)).to_contain_text('抢杠胡')

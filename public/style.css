@@ -285,12 +285,12 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 
 #jade[data-short] .summary .bamboo{padding:1.05cqw 2.2cqw;width:61%;max-height:98%;overflow:auto}
 #jade[data-short] .summary .cap{padding-bottom:.38cqw}
-#jade[data-short] .summary .cap h2{font-size:clamp(15px,2.4cqw,36px);line-height:1.15}
+#jade[data-short] .summary .cap h2{font-size:clamp(15px,min(2.4cqw,var(--safe-h)*.095),36px);line-height:1.15}
 #jade[data-short] .summary .soundspot{max-width:29cqw;gap:1cqw}
-#jade[data-short] .summary .guest{height:clamp(29px,calc((var(--safe-h) - 13cqw)/4),6.4cqw)}
+#jade[data-short] .summary .guest{height:clamp(28px,calc((var(--safe-h) - 13cqw)/4),6.4cqw)}
 #jade[data-short] .summary .guest .portrait{width:clamp(26px,calc((var(--safe-h) - 16cqw)/4),4.85cqw);height:auto;aspect-ratio:1}
 #jade[data-short] .summary .navrow{margin-top:.65cqw;min-height:0}
-#jade[data-short] .bamboo .navrow button{min-height:max(31px,4.7cqw)}
+#jade[data-short] .bamboo .navrow button{min-height:max(36px,min(4.7cqw,var(--safe-h)*.18))}
 #jade[data-short] .menu{padding-block:1cqw}
 #jade[data-short] .menu .navrow{margin-top:.6cqw}
 #jade[data-short] .menu h3{font-size:max(15px,2.4cqw);margin-bottom:.7cqw}
@@ -320,6 +320,9 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-sending] .move button,#jade[data-sending] .bamboo button[data-a],#jade[data-sending] :is(#create,#join){cursor:wait}
 #jade[data-sending] #desk:after{content:"正在同步";position:absolute;left:50%;top:1.1cqw;transform:translateX(-50%);padding:.55cqw 1.4cqw;border-radius:1.1cqw;background:#071c29ee;color:#ffe9ae;font-size:max(11px,1.72cqw);opacity:0;pointer-events:none;animation:reveal-sync .12s .32s both}
 @keyframes reveal-sync{to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #jade[data-sending] #desk:after{animation-duration:0s}
+}
 @media (prefers-reduced-motion:no-preference){
  #jade .newFace{animation:present-tile .18s cubic-bezier(.26,.8,.35,1.1)}
  @keyframes present-tile{from{opacity:.35;transform:translate(0,-10px)}}
@@ -489,7 +492,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .salon .bamboo .guest .good{color:var(--pop)}
 #jade .salon .guest strong.neg{color:#ffae99}
 #jade .menu #profileName{background:var(--well);border-color:var(--edge);color:var(--paper)}
-#jade .salon.summary button.venue{position:absolute;bottom:3.4%;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));display:flex;align-items:center;gap:.42em;padding:.4cqw 1.5cqw;border-radius:var(--curve);color:var(--paper);border-color:var(--edge);background:#03131fc9;font-size:clamp(12px,1.76cqw,27px);min-height:clamp(32px,4.8cqw,70px)}
+#jade .salon.summary button.venue{position:absolute;bottom:calc(3.4% + var(--guard-b));left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));display:flex;align-items:center;gap:.42em;padding:.4cqw 1.5cqw;border-radius:var(--curve);color:var(--paper);border-color:var(--edge);background:#03131fc9;font-size:clamp(12px,1.76cqw,27px);min-height:clamp(36px,4.8cqw,70px)}
 #jade .salon .venue .tiny{color:var(--tint);margin:0}
 #jade .bamboo .guest.empty{position:relative;color:var(--muted)}
 #jade .salon .bamboo .guest.empty .openSeat{display:flex;align-items:center;gap:.9cqw;width:100%;height:100%;min-height:0;background:none;border:0;box-shadow:none;color:var(--muted);font-size:max(11px,2cqw);padding:0}
@@ -562,7 +565,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .menu .waitTile.hot{border-radius:min(var(--curve),1.2cqw)}
 #jade .menu .waitTile b{color:inherit}
 #jade[data-short] .controls button{min-height:clamp(33px,4.28cqw,63px)}
-#jade[data-short] .salon .bamboo{padding-block:.82cqw}
+#jade[data-short] .salon .bamboo{padding-block:min(.82cqw,calc(var(--safe-h)*.024))}
 #jade[data-short] .controls{top:.59cqw}
 #jade[data-short] .controls button .tiny{display:none}
 #jade[data-short] .controls button{padding-inline:1.25cqw;min-width:5.9cqw}
@@ -643,12 +646,17 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .roomCard div{margin-top:.35em}
 #jade .scoreList .guest{gap:.78cqw}
 #jade .scoreList .guest small{max-width:34%;white-space:nowrap;text-overflow:ellipsis}
-#jade .scoreList .guest strong{font:700 clamp(13px,2.14cqw,32px)/1.1 system-ui;min-width:5.1cqw;font-variant-numeric:tabular-nums}
+#jade .scoreList .guest strong{font:700 clamp(13px,2.14cqw,32px)/1.1 system-ui;flex:none;min-width:2.6em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#jade .scoreList .guest strong+strong{min-width:3.2em}
 #jade .scoreList strong i{display:block;color:var(--muted);font:500 clamp(10px,1.24cqw,19px)/1.2 system-ui}
 #jade .scoreList .place{color:var(--muted);font:italic 700 2.3cqw Georgia}
 #jade .scoreList .guest:first-child .place{color:var(--tint)}
-#jade .panel .menu:is(.ledgerBox,.historyBox){width:min(84%,79cqw)}
-#jade .panel .menu.ledgerBox .read{max-height:calc(var(--safe-h)*.94 - 15cqw)}
+/* Let the receipts use the available height between the header and total. */
+#jade .panel .menu:is(.ledgerBox,.historyBox){width:min(84%,79cqw);display:flex;flex-direction:column;max-height:calc(var(--safe-h)*.94)}
+#jade .panel :is(.ledgerBox,.historyBox) .read{max-height:none;min-height:0;touch-action:pan-y pinch-zoom}
+#jade :is(.ledgerBox,.historyBox) :is(.menuCap,.line){flex:none}
+#jade :is(.ledgerBox,.historyBox) .menuCap button{min-height:max(40px,4.7cqw)}
+#jade .menu .bill span,#jade .ledgerBox .line b{font-variant-numeric:tabular-nums;white-space:nowrap}
 #jade .menu .bill span,#jade .menu .scoreGrid b{color:var(--tint)}
 #jade .historyBox .read>.scoreGrid:first-child{position:sticky;top:0;z-index:1;background:var(--window)}
 #jade .historyBox .read{scroll-padding-top:calc(1.6em + 1.5cqw)}
@@ -656,18 +664,136 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .scoreGrid{display:grid;grid-template-columns:6em repeat(4,minmax(0,1fr));gap:.5cqw;font-variant-numeric:tabular-nums;text-align:center;padding:.7cqw 0;border-bottom:1px solid var(--edge)}
 #jade .scoreGrid span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #jade .overall{background:var(--well)}
-#jade .historyBox summary{cursor:pointer;list-style:none;min-height:36px;align-items:center}
+#jade .historyBox summary{cursor:pointer;list-style:none;min-height:44px;align-items:center;touch-action:manipulation}
+#jade .historyBox summary:active{background:var(--surf)}
+#jade .historyBox summary:focus-visible{outline:2px solid var(--tint);outline-offset:-2px}
 #jade .historyBox summary::-webkit-details-marker{display:none}
 #jade .historyBox summary b:first-child:before{content:"› ";color:var(--muted)}
 #jade .historyBox details[open] summary b:first-child:before{content:"⌄ "}
 #jade .historyBox .bill{padding-inline:1cqw;background:var(--well)}
 #jade .historyBox .read>small{display:block;text-align:center;margin-top:1cqw}
-#jade[data-tight] .scoreList .guest small{max-width:28%}
-#jade[data-tight] .scoreList .guest strong{font-size:clamp(12px,1.95cqw,26px)}
+#jade[data-tight] .scoreList .guest:has(strong+strong) small{max-width:28%}
+#jade[data-tight] .scoreList .guest strong{font-size:clamp(12px,min(1.95cqw,var(--safe-h)*.071),26px);line-height:1}
+#jade[data-tight] .scoreList strong i{line-height:1}
 @container(max-width:700px){
  #jade .panel .menu.setupBox{width:97%;height:96%;padding-inline:1.4cqw}
  #jade .panel .setupBody button{font-size:clamp(11px,1.94cqw,14px);padding-inline:.3em}
  #jade .setupBody .optionRow{grid-template-columns:10% 1fr}
  #jade .flag small{font-size:clamp(9px,1.58cqw,11px)}
  #jade .flag i{min-width:19px}
+}
+
+/* Lobby only. The theme picker precedes the wordmark and room actions. */
+#jade .salon:has(> .foyer){
+ background:radial-gradient(ellipse 33% 55% at 76% 26%,#02081245,transparent),
+ linear-gradient(95deg,transparent 34%,#0109170a 55%,#01061748),
+ linear-gradient(0deg,#01061065,transparent 30%);
+}
+#jade .foyer + .brand h1{
+ filter:drop-shadow(0 1px 1px #0009) drop-shadow(.18cqw .35cqw .62cqw #01061580);
+}
+#jade .foyer + .brand .smallline{text-shadow:0 1px 2px #000,0 .2cqw .65cqw #0009}
+#jade .looks.foyer{
+ box-shadow:inset 0 1px #fff1,0 .35cqw .95cqw #01051250;
+}
+#jade:not([data-invited]) .foyer + .brand :is(#create,.mainChoice),
+#jade[data-invited] .foyer + .brand .joincode #join,
+#jade .looks.foyer button[aria-pressed=true]{
+ background:radial-gradient(ellipse 68% 105% at 18% 0%,#ffffff80,transparent 85%),
+ linear-gradient(174deg,var(--light),var(--gold) 90%);
+ border-color:var(--light);
+ text-shadow:0 1px #ffffff70;
+ box-shadow:inset 1px 1px 1px #ffffffe0,inset -1px -1px 2px #361b1140,
+ inset 0 -.44cqw .74cqw #50201014,0 .2cqw .2cqw #02081159,var(--sh);
+}
+#jade:not([data-invited]) .foyer + .brand :is(#create,.mainChoice)::before{
+ content:"";position:absolute;inset:.31cqw;pointer-events:none;
+ border-radius:calc(var(--curve) - .31cqw);border:1px solid #ffffff82;
+ border-top-color:#ffffffc4;box-shadow:0 1px 1px #421f0c21;
+}
+#jade .foyer + .brand .navrow:not(.joincode) button,
+#jade:not([data-invited]) .foyer + .brand .joincode #join{
+ background:linear-gradient(155deg,#ffffff14,transparent 64%),var(--well);
+ box-shadow:inset 0 1px #ffffff29,0 .18cqw .36cqw #01081638;
+}
+#jade .looks.foyer button:enabled:active,
+#jade .foyer + .brand button:enabled:active{filter:brightness(.94)}
+
+/* Raised lacquer keys. The specular edge moves inwards on a press. */
+#jade .controls,#jade .tips{
+ background:linear-gradient(156deg,#ffffff16,transparent 64%),var(--well);
+ box-shadow:inset 0 1px #ffffff26,0 .24cqw .45cqw #02081448;
+}
+#jade .move button:enabled{
+ background:radial-gradient(ellipse 82% 62% at 27% 0,#e3fcff31,transparent),linear-gradient(157deg,var(--ink),var(--bg));
+ box-shadow:inset 0 1px #fffffc69,inset 0 -.2cqw .4cqw #08081030,0 .26cqw #0208179e,0 .53cqw .78cqw #01061769;
+ text-shadow:0 .12cqw .2cqw #0006;
+}
+#jade .move button.hot:enabled{
+ background:radial-gradient(ellipse 70% 56% at 28% 0,#fff9,transparent),
+  linear-gradient(164deg,var(--light),var(--gold) 82%,var(--light) 130%);
+ color:var(--text);text-shadow:0 1px #ffffff70;
+}
+#jade .move button.win:enabled{
+ color:#fff9de;text-shadow:0 .12cqw .16cqw #6a160aa3;
+ background:radial-gradient(ellipse 68% 62% at 30% 4%,#ffcf8c96,transparent),
+  linear-gradient(155deg,#ff924e,#cd241b 64%,#861222);
+ box-shadow:inset 0 1px #fff7c1d4,inset 0 -.2cqw .35cqw #ffb76e4f,0 .26cqw #621615,0 .48cqw .62cqw #11020677,0 0 1.18cqw #ff7d265e;
+}
+#jade .move button:enabled:active{
+ filter:brightness(.98);box-shadow:inset 0 .18cqw .42cqw #28161066,0 1px #f9f2da6e;
+}
+#jade button[data-ui=view3d]{
+ display:inline-flex;align-items:center;gap:.55em;white-space:nowrap;font-weight:600
+}
+#jade button[data-ui=view3d]::after{
+ content:"";width:1.68em;height:1em;border-radius:1em;border:1px solid #fff6;
+ background:radial-gradient(circle at .5em 50%,var(--paper) .33em,transparent .38em),#03132388
+}
+#jade button[data-ui=view3d][aria-pressed=true]::after{
+ background:radial-gradient(circle at calc(100% - .5em) 50%,var(--text) .33em,transparent .38em),linear-gradient(var(--light),var(--gold));
+ border-color:var(--light)
+}
+/* Preserve the accessible SVG/HTML controls until a complete GL frame exists. */
+#jade .table3d{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden}
+#jade[data-gl] .table3d[data-ready="true"]{visibility:visible}
+#jade[data-gl] .table3d.partial{width:2px;height:2px}
+#jade .tableSurface{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#jade[data-gl] :is(.matArt,.handLayer,.tileLayer){opacity:0}
+#jade[data-gl] :is(.newFace,.discarding,.handLayer *){animation:none}
+#jade[data-gl] .floor:has(.table3d){background-image:none;box-shadow:none}
+#jade[data-gl] .floor:has(.table3d):before{display:none}
+#jade[data-gl] .table3d:is([data-motion=draw],[data-motion=cast])~.moveLayer .stat:not(.dragHint){opacity:0}
+#jade[data-gl] .stat:not(.dragHint){transition:opacity .09s}
+#jade .replayDraw{display:none}
+#jade[data-gl] .replayDraw{
+ display:block;position:absolute;left:calc(var(--safe-l) + 18cqw);top:1.1cqw;pointer-events:auto;
+ background:linear-gradient(#123c39ea,#06272cf2);color:#ffe9b8;border:1px solid #d7b87499;
+ padding:.54cqw 1cqw;font-size:1.52cqw;font-weight:600;line-height:1.25;border-radius:2cqw;min-height:max(30px,3.45cqw)
+}
+@media(prefers-reduced-motion:reduce){#jade[data-gl] [data-ui=replayDraw]{display:none}}
+/* Show the interactive practice table in a narrow desktop preview pane.
+   Touch devices retain their full-size landscape controls. */
+@media(orientation:portrait) and (hover:hover) and (min-width:420px){
+ #jade:has(.scenes):has(.table3d){
+  display:flex;flex-direction:column;justify-content:center;min-height:var(--visible-h);
+  background:linear-gradient(#07191d70,#041c1ff0 62%,#031316e8),var(--lobby) center/cover
+ }
+ #jade:has(.scenes):has(.table3d):before{
+  content:"竹里川麻";color:#ffefc6;text-align:center;letter-spacing:.23em;text-indent:.23em;
+  font:700 clamp(30px,8vw,48px)/1.3 KaiTi,"STKaiti",serif;margin-bottom:min(6vw,5vh);
+  text-shadow:0 1px 0 #8f622d,0 4px 15px #000
+ }
+ #jade:has(.scenes):has(.table3d):after{
+  content:"3D 练习桌　·　拉宽窗口可全屏试玩";color:#ffedc5eb;
+  margin-top:min(6vw,5vh);font-size:clamp(13px,2.6vw,18px);text-align:center;letter-spacing:.06em
+ }
+ #jade:has(.scenes):has(.table3d) .rotate{display:none!important}
+ #jade:has(.scenes):has(.table3d) .floor{
+  display:block!important;height:70vw;box-shadow:0 0 0 1px #d6ac6e9c,0 12px 42px #0008
+ }
+ #jade:has(.table3d) .scenes:not([hidden]){display:flex!important;overflow-x:auto}
+ #jade:has(.scenes):has(.table3d) .controls button{min-width:5.7cqw;min-height:5.5cqw;font-size:2cqw}
+ #jade:has(.scenes):has(.table3d) .controls .tiny{display:none}
+ #jade:has(.scenes):has(.table3d) .replayDraw{font-size:1.8cqw;min-height:5cqw}
 }
