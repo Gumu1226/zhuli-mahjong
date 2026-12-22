@@ -19,18 +19,20 @@ function effects(g){
  justDiscarded=!!(!quiet&&prev&&discard&&prev.discard!==discard)
  lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard,scene}
  if(g.phase==='wait'||quiet)return
+ const call=publicCall(g,prev,tableEvent,justDiscarded)
+ if(call)announceCall(call)
  // Never cover a response tile with an earlier call, even during fast play.
  if(g.rob||justDiscarded){
   clearTimeout(fxTimeout)
   $('.fx').textContent=''
  }
  if(g.rob)return
- if(tableEvent?.type==='deal'){motion='deal';clickTile(5);return}
- if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
+ if(tableEvent?.type==='deal'){motion='deal';filmSounds('deal');return}
+ if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';filmSounds('exchange');return}
  if(g.phase==='play'&&prev?.phase==='choose')shout('开局')
  if(g.phase==='play'&&g.turn===g.me&&prev&&g.hand.length>prev.n&&!g.afterPung){
   motion='draw'
-  if(!table3D?.hasMotion())clickTile(1,.55)
+  if(!table3D?.hasMotion())contactSound(true)
  }
  if(justDiscarded&&g.last.i===g.me)pointOfRelease(g)
  if(!prev||prev.stamp===stamp)return
@@ -38,11 +40,12 @@ function effects(g){
  const event=winners?(winners.length>1?'一炮'+['','','双','三'][winners.length]+'响':winners[0].self?'自摸':'胡'):
   tableEvent?.type==='meld'?tableEvent.kind:null
  if(event){
-  shout(event);clickTile(2)
+  shout(event);filmSounds(tableEvent.type)
+  if(tableEvent.d===0||winners?.some(w=>w.d===0))buzz(winners?32:14)
   const notes=event==='碰'?[440,660]:event.includes('杠')?[392,494,784]:[587,740,880,1174]
   if(sound)notes.forEach((f,i)=>pluck(f,.48,.12,i*.086))
  }else if(justDiscarded){
   if(!motion)motion='discard'
-  if(!table3D?.hasMotion())clickTile()
+  if(!table3D?.hasMotion())contactSound(false,(g.last.i+4-g.me)%4)
  }
 }

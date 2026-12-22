@@ -19,6 +19,7 @@ function looks(place){
 function setLook(key,redraw=true){
  if(!Object.hasOwn(themes,key))return
  skin=key
+ if(audioCtx)audioScene()
  root.setAttribute?.('data-skin',skin)
  document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
  for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))

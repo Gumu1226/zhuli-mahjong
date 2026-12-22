@@ -2,6 +2,7 @@
 import { existsSync,readFileSync,writeFileSync } from 'node:fs'
 import { Script } from 'node:vm'
 import { renderArt } from './art.mjs'
+import { packVoices } from './voices.mjs'
 
 export const root=new URL('../',import.meta.url)
 export const source=path=>readFileSync(new URL(path,root),'utf8').replace(/^\uFEFF/,'').replaceAll('\r\n','\n')
@@ -31,13 +32,14 @@ function shader(name,path){
   return 'const '+name+'=`'+text+'`'
 }
 
-function client(){
+function client(audio){
   const code=[
     '// '+banner,
     group('table',['faces','material','layout','cloth','racks','river','hand']),
     scoring(source('game.mjs')),
     read('client/storage.js'),
-    read('audio/mixer.js'),
+    'const voiceAtlas='+JSON.stringify(audio.index),
+    group('audio',['acoustics','score','voices','mixer']),
     group('client',['events','cues']),
     group('ui',['profile','themes','rules','lobby','roster','ledger','swap','components','panels']),
     group('client',['render','gestures','commands']),
@@ -54,24 +56,26 @@ function client(){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  return renderArt('/* '+banner+' */\n'+css+'\n')
+  const studio=group('styles',['audio'],'css')
+  return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 
 // Keep the larger media on disk, out of the downloaded demo and online client.
 // The service separates this JSON at startup. The offline preview inlines it once.
-function practice(){
+function practice(audio){
   const scenery=Object.fromEntries(['moon-cloth','silk-cloth'].map(id=>[
     '{{art:url:'+id+'}}','{{art:base64:'+id+'}}'
   ]))
-  return '// '+banner+'\n'+read('practice.js')+'\n\nconst bundledMedia='+renderArt(JSON.stringify({scenery}))+'\n'
+  return '// '+banner+'\n'+read('practice.js')+'\n\nconst bundledMedia='+renderArt(JSON.stringify({scenery,voices:audio.first}))+'\n'
 }
 
 export function compile(){
+  const audio=existsSync(new URL('assets/audio/cues.json',root))?packVoices():{index:{},first:'{}',last:''}
   const output={
-    'public/app.js':client(),
+    'public/app.js':client(audio),
     'public/style.css':styles(),
-    'demo.js':practice(),
-    'server.mjs':'// '+banner+'\n'+renderArt(group('server',['files','service','rooms','start','art'],'mjs'))+'\n'
+    'demo.js':practice(audio),
+    'server.mjs':'// '+banner+'\n'+renderArt(group('server',['files','service','rooms','start','art'],'mjs')).replace('{{audio:tail}}',()=>audio.last)+'\n'
   }
   for(const path of runtime){
     const body=output[path]??source(path)

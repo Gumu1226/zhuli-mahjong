@@ -11,6 +11,7 @@ const mediaMarker="\nconst bundledMedia=";
 const offset=demoFile.lastIndexOf(mediaMarker);
 if(offset<0)throw Error("缺少演示资源清单");
 const media=JSON.parse(demoFile.slice(offset+mediaMarker.length));
+export const voiceTracks=JSON.parse(media.voices+'');
 export const practiceCode=demoFile.slice(0,offset);
 const files = new Map(
   ["index.html", "app.js", "style.css", "rules.txt"].map((name, i) => [
@@ -43,7 +44,14 @@ export function inlineArtwork(css) {
     return 'url("data:image/webp;base64,'+asset[1].toString("base64")+'")';
   });
 }
-files.set("/room.css",["text/css; charset=utf-8",Buffer.from(roomCSS)]);
+const [mainStyle,studioStyle]=roomCSS.split('/* studio styles */');
+files.set("/room.css",["text/css; charset=utf-8",Buffer.from(mainStyle)]);
+files.set("/studio.css",["text/css; charset=utf-8",Buffer.from(studioStyle||'')]);
+for(const [path,encoded] of Object.entries(voiceTracks)){
+ const data=Buffer.from(encoded,'base64')
+ if(path!=='/voice/'+createHash('sha256').update(data).digest('hex').slice(0,24)+'.mp3')throw Error('语音文件不匹配')
+ files.set(path,["audio/mpeg",data])
+}
 const script=String(files.get("/app.js")[1]);
 const boundary=script.indexOf("const demo=false");
 if(boundary<0)throw Error("未找到演示入口");
@@ -93,7 +101,7 @@ function applyProfile(g,p,name,avatar){
 // Only the systemd drop-in sets this path. The updater owns the marker.
 // Pre-compress fixed public resources once. Never combine user data or
 // per-seat responses with compressed content, and always re-fetch after deploy.
-const packed = new Map(["/room.css","/style.css","/app.js","/practice.js"].map(path=>{
+const packed = new Map(["/room.css","/studio.css","/style.css","/app.js","/practice.js"].map(path=>{
   const data = files.get(path)[1];
   return [path, {
     br: brotliCompressSync(data,{params:{[zlib.BROTLI_PARAM_QUALITY]:5}}),
@@ -208,7 +216,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
     if (files.has(resource)) {
       const [mime, buf] = files.get(resource);
       res.setHeader("Content-Type", mime);
-      if(mime==="image/webp")res.setHeader("Cache-Control","public, max-age=31536000, immutable");
+      if(mime==="image/webp"||mime==="audio/mpeg")res.setHeader("Cache-Control","public, max-age=31536000, immutable");
       const variants=packed.get(resource);
       if (variants) {
         res.setHeader("Vary","Accept-Encoding");

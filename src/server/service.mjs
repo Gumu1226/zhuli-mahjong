@@ -1,7 +1,7 @@
 // Only the systemd drop-in sets this path. The updater owns the marker.
 // Pre-compress fixed public resources once. Never combine user data or
 // per-seat responses with compressed content, and always re-fetch after deploy.
-const packed = new Map(["/room.css","/style.css","/app.js","/practice.js"].map(path=>{
+const packed = new Map(["/room.css","/studio.css","/style.css","/app.js","/practice.js"].map(path=>{
   const data = files.get(path)[1];
   return [path, {
     br: brotliCompressSync(data,{params:{[zlib.BROTLI_PARAM_QUALITY]:5}}),

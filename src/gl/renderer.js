@@ -55,13 +55,8 @@ function createTable3D(){
   const late=now-item.start-(draw?.81:.76)*item.duration
   if(late<0)return
   item.struck=true
-  if(late>110||reduced.matches||!sound||!audioCtx||document.hidden)return
-  const amp=draw?.65:1,pitch=draw?1.14:1
-  pluck(1030*pitch,.048,.19*amp,0,master,'triangle')
-  pluck(2021*pitch,.032,.074*amp,.004)
-  pluck(354*pitch,.094,.27*amp,.005)
-  pluck(159*pitch,.122,.165*amp,.009)
-  pluck(790*pitch,.041,.074*amp,.043,master,'triangle')
+  if(late>110||reduced.matches||document.hidden)return
+  contactSound(draw,item.side)
  }
  function fallback(e){
   if(disabled)return
@@ -127,6 +122,10 @@ function createTable3D(){
     parts.push(drag?.id===id?handDrag(value):value)
    }
    if(film)active=film.frame(parts,now-film.start)
+   if(film&&active!==canvas.dataset.motion){
+    if(active==='build')filmSounds('build')
+    if(active==='deal')clickTile(4,.49)
+   }
    if(active&&lastFrame&&!document.hidden&&!drag)governor.observe(now-lastFrame)
    if(!active&&!drag&&governor.settle()){
     resize()
@@ -198,7 +197,7 @@ function createTable3D(){
     let from=who?prev.origins[who]:source&&nowPose(source,now)
     if(!who&&from&&drag?.id==='h'+releasedIndex)from=handDrag(from)
     if(!from)continue
-    Object.assign(item,{from,start:now,duration:420,kind:'cast'})
+    Object.assign(item,{from,start:now,duration:420,kind:'cast',side:who})
    }else if(old){
     if(to.slice(0,7).every((v,k)=>Math.abs(old.to[k]-v)<.01)){
      Object.assign(item,old)

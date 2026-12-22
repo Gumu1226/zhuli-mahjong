@@ -1,0 +1,24 @@
+#jade .panel .menu.audioBox {
+ width:min(93cqw,620px);max-height:calc(100% - 2cqh);padding:clamp(9px,1.28cqw,19px);
+ display:grid;gap:clamp(6px,.74cqw,11px);overflow:auto;overscroll-behavior:contain
+}
+#jade .menu.audioBox .menuCap{margin:0}
+#jade .audioBox :is(.soundMix,.accents,.volumeRow){display:grid;gap:clamp(5px,.78cqw,12px);align-items:center;min-width:0}
+#jade .audioBox .soundMix{grid-template-columns:1fr 1fr}
+#jade .audioBox .accents{grid-template-columns:.66fr 1.28fr 1.28fr}
+#jade .audioBox .volumeRow{grid-template-columns:auto 1fr auto auto}
+#jade .audioBox .volumeRow meter{width:100%;min-width:10px;accent-color:var(--gold);height:1.15em}
+#jade .audioBox button{min-height:clamp(33px,4.3cqw,48px);padding:.35em .68em;font-size:clamp(13px,1.8cqw,19px)}
+#jade .audioBox .soundToggle,#jade .audioBox .voiceRow{display:flex;justify-content:space-between;align-items:center;gap:.65em}
+#jade .audioBox .soundToggle b{opacity:.78;font-size:.87em;font-weight:500}
+#jade .audioBox .voiceRow{border-top:1px solid #eed8af25;padding-top:.45em}
+#jade .audioBox .voiceRow small{font-size:.8em;color:var(--paper);opacity:.73}
+#jade .audioBox .soundToggle[aria-pressed=true],#jade .audioBox .accents [aria-pressed=true]{
+ background:linear-gradient(170deg,var(--paper),var(--gold));border-color:var(--paper);color:#2d1b07;text-shadow:none
+}
+@media(max-height:390px) and (orientation:landscape){
+ #jade .panel .menu.audioBox{gap:4px;padding:7px 12px}
+ #jade .audioBox .voiceRow{padding-top:3px}
+ #jade .audioBox .soundMix:first-of-type{gap:4px}
+ #jade .audioBox button{min-height:30px;font-size:14px;padding:.2em .62em}
+}

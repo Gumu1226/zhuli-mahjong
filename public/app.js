@@ -852,11 +852,443 @@ function score(p, extra, rules = defaultRoom, event = {}) {
   return {name: parts.join("·"), fan, paidFan, points: 2 ** paidFan};
 }
 
-let audioCtx,master,musicBus,pulse,phr=0,motion='',justDiscarded=false,lastView,fxTimeout,broken=false
+let audioCtx,master,musicBus,motion='',justDiscarded=false,lastView,fxTimeout,broken=false
 let sound=false,music=false,volume=65
 const stored=key=>{try{return globalThis.localStorage?.getItem(key)}catch{return null}}
 const persist=(key,value)=>{try{globalThis.localStorage?.setItem(key,value)}catch{}}
 
+const voiceAtlas={}
+
+// Damped modes of a hard two-piece tile. Direct resin contact is short and
+// bright. A slightly later, lower resonance travels into the felt and frame.
+const strikes={
+ pick:[.082,1.21,.32,.4],draw:[.123,1.11,.44,.61],cast:[.186,.94,.6,1],
+ stack:[.127,1,.55,.88],brush:[.176,.79,.25,.45],push:[.23,.82,.62,1.15]
+}
+function acousticSeed(seed){
+ let word=seed>>>0
+ return ()=>{word=(Math.imul(word,1664525)+1013904223)>>>0;return word/2147483648-1}
+}
+function tileImpulse(ctx,name,variant=0){
+ const [duration,pitch,level,body]=strikes[name]
+ const rate=24000,n=Math.ceil(rate*duration)
+ const buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
+ const rand=acousticSeed(923+variant*829+name.charCodeAt(0)*57)
+ const rub=name==='brush',push=name==='push',cast=name==='cast'
+ let last=0,rough=0,peak=0
+ const modes=[[143,.43*body,39],[249,.32*body,62],[367,.395*body,52],[602,.24,78],
+   [1151,.32,79],[1741,.25,157],[2771,.48,193],[4712,.33,244],[8729,.18,349]]
+ for(const [freq,amp,decay] of modes){
+  const omega=freq*pitch*(1+.021*rand())*2*Math.PI/rate
+  const fall=Math.exp(-decay/rate)
+  let x1=0,x2=-Math.sin(omega)*amp*(rub?.075:1)
+  const scale=2*Math.cos(omega)*fall
+  for(let i=0;i<n;i++){
+   const v=x1*scale-x2*fall*fall
+   out[i]+=v;x2=x1;x1=v
+  }
+ }
+ for(let i=0;i<n;i++){
+  const t=i/rate,noise=rand(),lo=last+(noise-last)*.36
+  rough+=.052*(lo-rough)
+  const tail=1-t/duration
+  const grain=(lo-rough)*Math.sin(Math.PI*t/duration)*tail*(1.34+.52*Math.sin(162*t))
+  let v=out[i]+(noise-last)*Math.exp(-397*t)*.94+grain*(rub?.57:push?.33:.071)
+  if(!rub){
+   const table=cast||push
+   v+=body*(table?.51:.21)*Math.sin(2*Math.PI*(116*t+23*t*t))*Math.exp(-35*t)
+   // The second corner makes contact just after the first. Tiny changes
+   // in delay and pitch avoid a tuned double beep on repeated discards.
+   const dt=t-(table?.009:.0037)-variant*.00069
+   if(dt>0)v+=(Math.sin(7609*dt)+noise*.88)*Math.exp(-265*dt)*(table?.34:.18)
+  }
+  out[i]=v*Math.min(1,t*8200)*Math.min(1,tail*6)+(i>251?.065*out[i-251]:0)
+  peak=Math.max(peak,Math.abs(out[i]))
+  last=lo
+ }
+ for(let i=0;i<n;i++)out[i]*=level/Math.max(.001,peak)
+ return buffer
+}
+function makeFoley(ctx,bus){
+ const cache=new Map(),playing=new Set()
+ let count=0
+ function hit(name,weight=1,delay=0,pan=0){
+  if(!strikes[name]||playing.size>=16)return
+  const v=count++%3,key=name+v
+  if(!cache.has(key))cache.set(key,tileImpulse(ctx,name,v))
+  const src=ctx.createBufferSource(),level=ctx.createGain()
+  src.buffer=cache.get(key);src.playbackRate.value=1+(Math.random()-.5)*.074
+  level.gain.value=weight
+  const space=pan&&ctx.createStereoPanner?.()
+  src.connect(level)
+  if(space){space.pan.value=pan;level.connect(space);space.connect(bus)}
+  else level.connect(bus)
+  playing.add(src)
+  src.onended=()=>{playing.delete(src);src.disconnect();level.disconnect();if(space)space.disconnect()}
+  src.start(ctx.currentTime+delay)
+ }
+ function stop(){
+  for(const src of playing){try{src.stop()}catch{}}
+  playing.clear()
+ }
+ return {hit,stop}
+}
+
+// Air through bamboo, a dark moving pond and the rustle of a lantern street.
+// Render only on request. The ends meet at silence to avoid a loop click.
+function* buildAir(ctx,theme){
+ const rate=16000,duration=19,n=rate*duration
+ const buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
+ const rand=acousticSeed(126+theme.charCodeAt(1)),moon=theme==='moon',silk=theme==='silk'
+ let lo=0,mid=0,high=0,breath=0,breeze=.7
+ for(let i=0;i<n;i++){
+  const t=i/rate,noise=rand()
+  lo+=.009*(noise-lo)
+  mid+=.072*(noise-mid)
+  high+=.36*(noise-high)
+  if(i%38===0)breath=breath*.992+rand()*.008
+  const fade=Math.min(1,t*2,(duration-t)*2)
+  if(!(i%64))breeze=.62+.21*Math.sin(t*1.53)+.12*Math.cos(t*.79)+breath
+  out[i]=fade*((moon?.26:.23)*lo+(moon?.069:.033)*(mid-lo)+
+   (high-mid)*(silk?.008:moon?.019:.03)*breeze)*breeze
+  if(i%16384===16383)yield
+ }
+ const count=moon?26:silk?3:5
+ for(let j=0;j<count;j++){
+  const when=moon||silk?.85+(duration-2.6)*(j+.34*rand()+.42)/count:[2.2,2.56,9.83,15.23,15.62][j]
+  const at=Math.floor(rate*when)
+  const frequency=(moon?638:silk?612:2190)*(1+rand()*.38)
+  const length=moon?.21:silk?1.08:.16+.055*rand()
+  const level=moon?.022:silk?.012:.013
+  const decay=moon?32:silk?4.7:14
+  for(let i=0;i<rate*length;i++){
+   const t=i/rate,env=Math.min(1,100*t,(length-t)*40)*Math.exp(-decay*t)
+   const slide=moon?.38*t:silk?.0004*t:.9*t-.24*Math.sin(31*t)*t
+   const q=2*Math.PI*frequency*t*(1+slide)
+   out[at+i]+=env*level*(Math.sin(q)+.29*Math.sin(q*2.014))
+  }
+ }
+ return buffer
+}
+function roomAir(ctx,theme){
+ const recipe=buildAir(ctx,theme)
+ let part
+ do{part=recipe.next()}while(!part.done)
+ return part.value
+}
+
+// Three chamber pieces. Each digit is a pentatonic step (5 = middle tonic),
+// a dot lets the string ring or continues the breath, and a space ends a bar.
+function createSalonScore(ctx,bus){
+ const samples=new Map(),groups=new Set()
+ let playing=null,timer=null,closed=false
+ const instruments={
+  // reference pitch, length, stereo position, partial strengths, decay time
+  qin:[139,4,-.21,[.57,.23,.14,.07,.02,.05],1.05],
+  zheng:[392,3,.18,[.55,.21,.12,.045,.015,.04,.025],.8],
+  pipa:[349,2,.23,[.5,.27,.08,.14,.06,.03,.04],.39],
+  chime:[554,3,-.28,[.46,.1,.08,.02],.94],
+  xiao:[330,5,.07,[.49,.1,.062,.019],1],
+  wood:[552,.3,-.12,[.5,.24,.075],.042]
+ }
+ // Render one stereo sample per instrument on first use. Upper modes of
+ // plucked strings sharpen slightly and die away before the soundboard.
+ function sample(id){
+  if(samples.has(id))return samples.get(id)
+  const [hz,seconds,pan,modes,decay]=instruments[id],rate=24000,n=seconds*rate
+  const buffer=ctx.createBuffer(2,n,rate),l=buffer.getChannelData(0),r=buffer.getChannelData(1)
+  const flute=id==='xiao',wood=id==='wood',dt=1/rate,tau=2*Math.PI
+  const phase=new Float64Array(modes.length)
+  const steps=modes.map((_,i)=>tau*dt*hz*(wood?[1,1.69,2.57][i]:(i+1)*(1+.00028*i*i)))
+  const loss=modes.map((_,i)=>flute?1:Math.exp(-dt*(1+i*.76)/decay))
+  const levels=modes.slice()
+  let rng=33,air=0,body=0,flex=1
+  for(let j=0;j<n;j++){
+   const t=j*dt
+   rng=(Math.imul(rng,1664525)+1013904223)>>>0
+   air+=.55*(rng/2147483648-1-air)
+   body+=.16*(air-body)
+   const vibrato=flute?Math.sin(t*27+Math.sin(t*3))*(1-flex):0
+   const press=id==='zheng'&&t>.16&&t<.96?.012*Math.sin((t-.16)*Math.PI/.8)**2:0
+   const bend=flute?1-.023*flex+.003*vibrato+.001*body:1+.005*flex+press
+   let y=0
+   for(let i=0;i<steps.length;i++){
+    phase[i]+=steps[i]*bend
+    y+=Math.sin(phase[i]+i*.23)*levels[i]
+    levels[i]*=loss[i]
+   }
+   if(flute)y=y*(1+.052*vibrato+.05*body)+(.046+.13*flex)*(air-body)
+   else{
+    y+=flex*(air-body)*(wood?.32:.084)
+    if(!wood)y+=levels[0]*.115*Math.sin(phase[0]*.9965)
+   }
+   flex*=flute?.99945:wood?.983:.996
+   y*=Math.min(1,t/(flute?.115:wood?.001:.003), (seconds-t)/.07)
+   // Short asymmetric reflections and a diffuse, quiet tail inside the sample.
+   l[j]=y*(1-pan)+(j>781?.12*l[j-781]:0)+(j>2053?.19*r[j-2053]:0)
+   r[j]=y*(1+pan)+(j>611?.11*r[j-611]:0)+(j>2447?.17*l[j-2447]:0)
+  }
+  samples.set(id,buffer)
+  return buffer
+ }
+ function arrange(name){
+  const moon=name==='moon',silk=name==='silk'
+  const bpm=moon?52:silk?90:68,beats=moon?3:4,beat=60/bpm
+  const tonic=moon?57:silk?55:62,mode=moon?[0,3,5,7,10]:[0,2,4,7,9]
+  const scale=d=>tonic+12*(Math.floor(d/5)-1)+mode[d%5]
+  const roots=moon?[45,40,43,38,41,36]:silk?[43,50,40,47,48,45]:[50,45,47,42,43,40]
+  const bass=moon?'02534010 23450123 02534010':silk?'04102510 23104310 45023121 04102510':'01234010 45230121 01234510'
+  // 竹影茶庭 · D 宫. The last eight bars answer the opening higher up.
+  const jade=[
+   '5..67.8. 6...3..4 5.47..6. 3....... 4..58.7. 6...5..3 4.36..4. 5.......',
+   '8..9a... ..98.76. 7..45.7. 8....... a.98..57 6..54... 7..98.7. 6.......',
+   '7..68.9. 8...6..3 4.57..4. 3....... 5..47.8. 9.86..5. 6..34... 5.......'
+  ]
+  // 月下锦鲤 · A 羽. Long breaths in triple time, answered by harmonics.
+  const lake=[
+   '8..... 74.... ...... 5..... 6..7.. 8...a. 9..8.7 5.....',
+   '9...8. 7..... 6..57. 8..... ..a.9. 8..7.. 4.67.. 5.....',
+   '8..a.. 9..87. 6..... ...... 6..4.. 5.6.8. 7...4. 5.....'
+  ]
+  // 锦城灯火 · G 宫. Pipa pickups, paired strokes and syncopated wood.
+  const lights=[
+   '5.7..87. .5.45... 6..3.46. 5.....34 7.79..8. 6.5..4.. 3..46.4. 5.......',
+   '9..7.89. 8.7..3.. 6.68..6. 7....578 9..a.97. 8.7..5.. 4..63.4. 5.......',
+   'a..9.8.. 6.9..8.. 7..5.35. 4...6..8 9.7..45. 7.8..7.. 9..a9.7. 8.....34',
+   '5.78..7. .5.47... 8..6.43. 5.....78 9.79..8. 6.54..5. 4..36.4. 5.......'
+  ]
+  const line=(moon?lake:silk?lights:jade).join(' ').split(' ')
+  const chords=bass.replaceAll(' ',''),notes=[]
+  for(let i=0;i<line.length;i++){
+   const root=roots[chords[i]],cadence=i%8===7,bar=line[i]
+   const add=(at,id,pitch,level,length=4)=>{
+    const time=(i*beats+at)*beat
+    notes.push({time,id,rate:440*2**((pitch-69)/12)/instruments[id][0],level,length:length*beat})
+   }
+   add(0,'qin',root,[.37,.28,.32,.265][i%4])
+   if(moon){
+    if(bar==='......'){
+     const reply=i===2?[6,8,7,6]:[7,9,8,5]
+     reply.forEach((d,j)=>add([.25,.74,1,1.97][j],'zheng',scale(d),.3-.027*j))
+    }else{
+     if(!cadence)add(i%3===1?.78:.29,'qin',root+7,.19)
+     if(i%2===0||cadence)add(1.6,'chime',scale([8,7,6,5][(i>>1)%4])+12,.18)
+     if(i%4===1||cadence)add(2.1,'zheng',root+12,.2)
+    }
+   }else if(silk){
+    if(!cadence)add(i%4===2?1.05:.56,'qin',root+7,.21,1.7)
+    if(!cadence){
+     add(2,'qin',root+12,.24,1.7)
+     add(i%3===1?2.54:1.52,'wood',73,.135)
+     if(i%4===2)add(3.51,'wood',70,.085)
+    }
+    if(i%4===3&&i!==31)add(1.45,'xiao',scale(i%8===3?7:8),.235,2.7)
+   }else{
+    if(!cadence)add(i%4===1?.86:.38,'qin',root+7,.22)
+    if(!cadence)add(i%2?1.55:2.52,'zheng',root+12,.205)
+    if(i%4===3)add(1.26,'chime',scale(i%8===3?8:5)+12,.18)
+    if(i%8===2||i%8===5)add(1.75,'xiao',scale(i%8===2?4:6),.21,3.4)
+   }
+   for(let k=0;k<bar.length;k++){
+    if(bar[k]==='.')continue
+    const degree=parseInt(bar[k],16)+(silk?5:0),pitch=scale(degree)
+    const at=k/2+(k%2&&silk?.058:.025)+.012*Math.sin(i*3+k)
+    const accent=k===0?1:k%2?.77:.93
+    if(moon){
+     const next=bar.slice(k+1).search(/[^.]/)
+     add(at,'xiao',pitch,.31*accent,(next<0?bar.length-k:next+1)*.5+.05)
+    }else{
+     if((i+k)%7===4&&!cadence)add(at-.14,silk?'pipa':'zheng',scale(degree-1),.17,.49)
+     add(at,silk?'pipa':'zheng',pitch,(silk?.4:.38)*accent)
+     if(silk&&k===0&&i%4===2)add(.19,'pipa',pitch,.21)
+    }
+   }
+  }
+  return {notes:notes.sort((a,b)=>a.time-b.time),duration:line.length*beats*beat}
+ }
+ function release(g){
+  if(groups.delete(g))g.out.disconnect()
+ }
+ function voice(g,n,t){
+  const src=ctx.createBufferSource(),env=ctx.createGain()
+  src.buffer=sample(n.id)
+  src.playbackRate.value=n.rate
+  const len=Math.min(n.length,src.buffer.duration/n.rate)
+  env.gain.setValueAtTime(n.level,t)
+  env.gain.setValueAtTime(n.level,t+len-Math.min(n.id==='xiao'?.31:.14,len*.48))
+  env.gain.linearRampToValueAtTime(0,t+len)
+  src.connect(env);env.connect(g.out)
+  g.active.set(src,env)
+  src.onended=()=>{
+   src.disconnect();env.disconnect();g.active.delete(src)
+   if(!g.active.size&&g!==playing)release(g)
+  }
+  src.start(t);src.stop(t+len)
+ }
+ function start(name,seconds){
+  const {notes,duration}=arrange(name)
+  // Take the audio clock after building the first samples, even on a slow phone.
+  for(const n of notes){
+   if(n.time>=Math.min(.72,seconds))break
+   sample(n.id)
+  }
+  const g={name,out:ctx.createGain(),active:new Map(),begin:ctx.currentTime}
+  const gain=g.out.gain
+  groups.add(g);g.out.connect(bus)
+  gain.setValueAtTime(.28,g.begin)
+  gain.linearRampToValueAtTime(1,g.begin+Math.min(.72,seconds*.5))
+  let base=g.begin+.035,index=0
+  function schedule(until){
+   const now=ctx.currentTime
+   base+=Math.max(0,Math.floor((now-base)/duration))*duration
+   while(base+notes[index].time<until){
+    const n=notes[index++],time=base+n.time
+    if(time>=now-.02)voice(g,n,time)
+    if(index===notes.length){index=0;base+=duration}
+   }
+  }
+  if(Number.isFinite(seconds)){
+   const end=g.begin+seconds
+   gain.setValueAtTime(1,end-Math.min(.8,seconds*.45))
+   gain.linearRampToValueAtTime(0,end)
+   schedule(end)
+   if(!g.active.size)release(g)
+  }else{
+   playing=g
+   const tick=()=>{if(playing===g)schedule(ctx.currentTime+.72)}
+   tick();timer=setInterval(tick,210)
+  }
+ }
+ function stop(fade=.055){
+  if(timer!==null)clearInterval(timer)
+  timer=null;playing=null
+  const now=ctx.currentTime
+  for(const g of groups){
+   if(g.cut<=now+fade)continue
+   const gain=g.out.gain
+   const level=gain.value
+   gain.cancelScheduledValues(now)
+   gain.setValueAtTime(level,now)
+   gain.linearRampToValueAtTime(0,now+fade)
+   g.cut=now+fade
+   for(const src of g.active.keys())src.stop(g.cut)
+   if(!g.active.size)release(g)
+  }
+ }
+ function dispose(){
+  stop(0);closed=true
+  for(const g of groups){
+   for(const [src,env] of g.active){
+    src.onended=null;src.disconnect();env.disconnect()
+   }
+   g.active.clear();release(g)
+  }
+  samples.clear()
+ }
+ return {
+  play(name='jade'){
+   if(closed||playing?.name===name||ctx.state==='closed')return
+   stop(.64);start(name,Infinity)
+  },
+  stop:()=>stop(),dispose,
+  render(name,seconds){
+   if(!closed&&Number.isFinite(seconds)&&seconds>0)start(name,seconds)
+  }
+ }
+}
+
+// Both accents are shipped with the game. There is no microphone access,
+// device speech synthesis, remote voice service, or per-turn network call.
+let voice='off',nameTiles=false,voiceSerial=0,spoken=null
+const decodedVoices=new Map()
+function voiceFile(path){
+ if(typeof offlineTracks!=='undefined'){
+  const binary=atob(offlineTracks[path])
+  return Promise.resolve(Uint8Array.from(binary,c=>c.charCodeAt(0)).buffer)
+ }
+ return new Promise((resolve,reject)=>{
+  const request=new XMLHttpRequest()
+  request.open('GET',path)
+  request.responseType='arraybuffer'
+  request.timeout=12000
+  request.onload=()=>request.status===200&&request.response?resolve(request.response):reject(Error('找不到语音'))
+  request.onabort=request.ontimeout=request.onerror=()=>reject(Error('语音未加载完成'))
+  request.send()
+ })
+}
+function voiceBuffer(name){
+ if(!decodedVoices.has(name)){
+  const file=voiceAtlas[name]
+  const pending=voiceFile(file.path).then(bytes=>audioCtx.decodeAudioData(bytes)).catch(e=>{
+   decodedVoices.delete(name)
+   throw e
+  })
+  decodedVoices.set(name,pending)
+ }
+ return decodedVoices.get(name)
+}
+function stopCall(){
+ voiceSerial++
+ if(!spoken)return
+ const {node,gain}=spoken,t=audioCtx.currentTime
+ spoken=null
+ gain.gain.cancelScheduledValues(t)
+ gain.gain.setTargetAtTime(0,t,.008)
+ try{node.stop(t+.032)}catch{}
+}
+async function announceCall(id,preview=false){
+ const entry=voiceAtlas[voice]
+ if(!audioCtx||!entry?.clips[id]||document.hidden||!volume)return
+ stopCall()
+ const serial=voiceSerial,tapped=Date.now(),name=voice
+ try{
+  const sample=await voiceBuffer(name)
+  if(voice!==name||serial!==voiceSerial||document.hidden||!volume||(!preview&&Date.now()-tapped>1100))return
+  const [offset,length]=entry.clips[id]
+  const node=audioCtx.createBufferSource(),gain=audioCtx.createGain(),t=audioCtx.currentTime
+  node.buffer=sample
+  node.connect(gain);gain.connect(master)
+  gain.gain.setValueAtTime(0,t)
+  gain.gain.linearRampToValueAtTime(.91,t+.006)
+  gain.gain.setValueAtTime(.91,t+length-.022)
+  gain.gain.linearRampToValueAtTime(0,t+length)
+  if(music&&musicBus){
+   const bg=musicBus.gain
+   bg.cancelScheduledValues(t)
+   bg.setTargetAtTime(.085,t,.03)
+   bg.setTargetAtTime(.23,t+length,.13)
+  }
+  spoken={node,gain}
+  node.onended=()=>{
+   if(spoken?.node===node)spoken=null
+   node.disconnect();gain.disconnect()
+  }
+  node.start(t,offset,length)
+ }catch{
+  if(serial!==voiceSerial)return
+  voice='off'
+  toast('语音未能载入，可重新选择声线试听')
+  if(layer==='audio')pop(layer,true)
+ }
+}
+function publicCall(g,previous,cue,discard){
+ if(cue?.type==='win'){
+  const wins=cue.winners
+  return wins.length>2?'three':wins.length===2?'two':wins[0].self?'self':'hu'
+ }
+ if(cue?.type==='meld')return ({碰:'peng',杠:'gang',暗杠:'hidden',补杠:'added'})[cue.kind]
+ if(cue?.type==='deal')return 'swap'
+ if(!previous)return
+ if(cue?.type==='exchange')return 'choose'
+ if(previous.phase==='choose'&&g.phase==='play')return 'start'
+ if(previous.phase!=='end'&&g.phase==='end'&&!g.left)return 'draw'
+ if(discard&&!g.rob&&nameTiles&&g.last&&g.players[g.last.i]?.river.at(-1)===g.last.t)return 'tile'+g.last.t
+}
+
+let foley,scorePlayer,airSource,airLevel,airTheme,airTimer
+let ambience=false,haptic=false
+const vibrationAvailable=()=>typeof globalThis.navigator?.vibrate==='function'
+const mediaOn=()=>sound||music||ambience||voice!=='off'
 function audioReady(){
  try{
   const Device=globalThis.AudioContext||globalThis.webkitAudioContext
@@ -864,7 +1296,9 @@ function audioReady(){
   if(!audioCtx){
    audioCtx=new Device()
    master=audioCtx.createGain();master.gain.value=.64*volume/100;master.connect(audioCtx.destination)
-   musicBus=audioCtx.createGain();musicBus.gain.value=.28;musicBus.connect(master)
+   musicBus=audioCtx.createGain();musicBus.gain.value=.23;musicBus.connect(master)
+   foley=makeFoley(audioCtx,master)
+   scorePlayer=createSalonScore(audioCtx,musicBus)
   }
   if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{})
   return true
@@ -878,47 +1312,125 @@ function pluck(f,duration,amp,delay=0,bus=master,tone='sine'){
  env.gain.exponentialRampToValueAtTime(amp,start+.004)
  env.gain.exponentialRampToValueAtTime(.0001,start+duration)
  osc.connect(env);env.connect(bus);osc.start(start);osc.stop(start+duration+.01)
+ osc.onended=()=>{osc.disconnect();env.disconnect()}
+}
+function buzz(ms){
+ if(!haptic||!vibrationAvailable()||document.hidden)return
+ try{navigator.vibrate(ms)}catch{}
+}
+function hitTile(kind,amp=1,delay=0,pan=0){
+ if(sound&&foley&&!document.hidden&&volume)foley.hit(kind,amp,delay,pan)
 }
 function clickTile(n=1,weight=1){
- if(!sound||!audioCtx||document.hidden)return
- for(let i=0;i<n;i++){
-  const jitter=Math.random()*70,delay=i*.079
-  pluck(715+jitter,.085,.34*weight,delay,master,'triangle')
-  pluck(1830+jitter,.066,.12*weight,delay+.008)
-  pluck(325+jitter,.115,.24*weight,delay+.017)
-  pluck(1250+jitter,.041,.14*weight,delay+.022)
- }
+ for(let i=0;i<n;i++)hitTile(n===1?'pick':'stack',weight,i*.069)
 }
-function melody(){
- if(!music||!audioCtx||document.hidden)return
- const notes=[0,7,12,14,16,14,12,7,9,12,7,-1,4,7,9,-1,0,4,7,9,12,16,14,12,9,7,4,2,0,-1,-1,-1,12,9,7,4,2,7,4,-1,2,4,7,12,9,7,4,-1,9,12,14,19,16,12,7,4,7,4,2,-1,0,-1,-1,-1]
- const k=phr++%notes.length
- if(k%8===0){
-  const bass=[147,110,123.47,98,110,147,123.47,147][k/8]
-  pluck(bass,4.2,.35,0,musicBus);pluck(bass*1.5,3.1,.13,.34,musicBus)
+function contactSound(draw,side=0){
+ const pan=[0,.55,0,-.55][side]||0
+ hitTile(draw?'draw':'cast',draw?.86:1,0,pan)
+ hitTile('stack',draw?.23:.31,.044,pan)
+ if(!side)buzz(draw?7:13)
+}
+function filmSounds(kind){
+ if(kind==='deal'){
+  hitTile('brush',.77)
+  for(let i=0;i<5;i++)hitTile('stack',.55,i*.084,(i%2?.47:-.47))
+ }else if(kind==='build')clickTile(4,.74)
+ else if(kind==='exchange'){hitTile('brush',.86);clickTile(3,.58)}
+ else if(kind==='win'){hitTile('push');clickTile(2,.54)}
+ else clickTile(2,.77)
+}
+function stopAir(){
+ clearTimeout(airTimer)
+ if(!airSource){airTheme=null;return}
+ const now=audioCtx.currentTime,src=airSource,gain=airLevel
+ gain.gain.cancelScheduledValues(now)
+ gain.gain.setValueAtTime(gain.gain.value,now)
+ gain.gain.linearRampToValueAtTime(0,now+.2)
+ src.stop(now+.21)
+ src.onended=()=>{src.disconnect();gain.disconnect()}
+ airSource=airLevel=airTheme=null
+}
+function audioScene(){
+ if(!audioCtx||document.hidden)return
+ if(music)scorePlayer.play(skin)
+ else scorePlayer.stop()
+ if(airTheme!==skin||!ambience)stopAir()
+ if(!ambience||airTheme)return
+ airTheme=skin
+ const builder=buildAir(audioCtx,skin)
+ function generate(){
+  if(!ambience||document.hidden||airTheme!==skin)return
+  const part=builder.next()
+  if(!part.done){airTimer=setTimeout(generate,8);return}
+  beginAir(part.value)
  }
- if(notes[k]<0)return
- const f=293.665*2**(notes[k]/12)
- pluck(f,1.9,.26,0,musicBus);pluck(f*2.003,.81,.079,0,musicBus)
- pluck(f,1.6,.07,.265,musicBus)
+ generate()
+}
+function beginAir(buffer){
+ airSource=audioCtx.createBufferSource()
+ airLevel=audioCtx.createGain()
+ airSource.buffer=buffer
+ airSource.loop=true
+ airSource.connect(airLevel);airLevel.connect(master)
+ const t=audioCtx.currentTime
+ airLevel.gain.setValueAtTime(0,t)
+ airLevel.gain.linearRampToValueAtTime(.78,t+.75)
+ airSource.start(t)
 }
 function toggle(id){
- if(!audioReady())return toast('当前浏览器未提供音频')
- if(id==='sound'){sound=!sound;clickTile(2)}
- else if(id==='music'){
-  music=!music;clearInterval(pulse);musicBus.gain.value=music ? .28 : 0
-  if(music){melody();pulse=setInterval(melody,560)}
+ if(id==='haptic'){
+  if(!vibrationAvailable())return
+  haptic=!haptic;buzz(12)
  }else{
-  volume=Math.min(100,Math.max(0,volume+(id==='louder'?5:-5)))
-  master.gain.value=.64*volume/100
-  if(volume>0)pluck(587,.22,.22)
+  if(!audioReady())return toast('当前浏览器未提供音频')
+  if(id==='sound'){
+   sound=!sound
+   if(sound)contactSound(false)
+   else foley.stop()
+  }else if(id==='music'||id==='ambient'){
+   if(id==='music')music=!music
+   else ambience=!ambience
+   audioScene()
+  }else if(id.startsWith('voice-')){
+   const next=id.slice(6)
+   if(next!=='off'&&!Object.hasOwn(voiceAtlas,next))return toast('所选声线暂不可用')
+   stopCall()
+   voice=next
+   if(next!=='off')announceCall('self',true)
+  }else if(id==='sayTiles'){
+   nameTiles=!nameTiles
+   if(nameTiles)announceCall('tile4',true)
+   else stopCall()
+  }else if(id==='voiceTry')announceCall(nameTiles?'tile17':'hu',true)
+  else{
+   volume=clamp(volume+(id==='louder'?5:-5),0,100)
+   master.gain.value=.64*volume/100
+   if(volume>0)pluck(587,.22,.22)
+   else stopCall()
+   if(!demo)persist('bamboo-volume',String(volume))
+  }
  }
- if(!demo)persist('bamboo-volume',String(volume))
- if(layer)pop(layer)
+ if(layer)pop(layer,true)
+}
+function soundPanel(){
+ const control=(id,name,on,available=true)=>'<button type="button" class="soundToggle" data-ui="'+id+
+   '" aria-pressed="'+on+'" '+(available?'':'disabled')+'><span>'+name+'</span><b>'+(available?on?'开':'关':'不支持')+'</b></button>'
+ const settings=control('sound','牌桌音效',sound)+control('music','背景音乐',music)+
+  control('ambient','环境声',ambience)+control('haptic','轻振动',haptic,vibrationAvailable())
+ const accents=Object.entries({off:'关闭',sichuan:'四川话 · 男',mandarin:'普通话 · 女'}).map(([k,name])=>
+  '<button data-ui="voice-'+k+'" aria-pressed="'+(voice===k)+'">'+name+'</button>').join('')
+ return '<div class="soundMix">'+settings+'</div><div class="voiceRow"><b>动作语音</b><small>AI 合成 · 本地播放</small></div>'+
+  '<div role="group" aria-label="语音声线" class="accents">'+accents+'</div>'+
+  (voice==='off'?'':'<div class="soundMix">'+control('sayTiles','出牌报牌',nameTiles)+'<button data-ui="voiceTry">试听</button></div>')+
+  '<div class="volumeRow">'+btn('softer','音量 −')+'<meter min="0" max="100" value="'+volume+'" aria-label="主音量"></meter>'+
+  '<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
 }
 document.addEventListener?.('visibilitychange',()=>{
- if(document.hidden){if(audioCtx)audioCtx.suspend().catch(()=>{})}
- else if(audioCtx&&(sound||music))audioReady()
+ if(!audioCtx)return
+ if(document.hidden){
+  stopCall();foley.stop();scorePlayer.stop();stopAir()
+  audioCtx.suspend().catch(()=>{})
+ }else if(mediaOn()&&audioReady())audioScene()
 })
 
 // Remember small public deltas, never a live player object. Practice and the
@@ -1003,18 +1515,20 @@ function effects(g){
  justDiscarded=!!(!quiet&&prev&&discard&&prev.discard!==discard)
  lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard,scene}
  if(g.phase==='wait'||quiet)return
+ const call=publicCall(g,prev,tableEvent,justDiscarded)
+ if(call)announceCall(call)
  // Never cover a response tile with an earlier call, even during fast play.
  if(g.rob||justDiscarded){
   clearTimeout(fxTimeout)
   $('.fx').textContent=''
  }
  if(g.rob)return
- if(tableEvent?.type==='deal'){motion='deal';clickTile(5);return}
- if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
+ if(tableEvent?.type==='deal'){motion='deal';filmSounds('deal');return}
+ if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';filmSounds('exchange');return}
  if(g.phase==='play'&&prev?.phase==='choose')shout('开局')
  if(g.phase==='play'&&g.turn===g.me&&prev&&g.hand.length>prev.n&&!g.afterPung){
   motion='draw'
-  if(!table3D?.hasMotion())clickTile(1,.55)
+  if(!table3D?.hasMotion())contactSound(true)
  }
  if(justDiscarded&&g.last.i===g.me)pointOfRelease(g)
  if(!prev||prev.stamp===stamp)return
@@ -1022,12 +1536,13 @@ function effects(g){
  const event=winners?(winners.length>1?'一炮'+['','','双','三'][winners.length]+'响':winners[0].self?'自摸':'胡'):
   tableEvent?.type==='meld'?tableEvent.kind:null
  if(event){
-  shout(event);clickTile(2)
+  shout(event);filmSounds(tableEvent.type)
+  if(tableEvent.d===0||winners?.some(w=>w.d===0))buzz(winners?32:14)
   const notes=event==='碰'?[440,660]:event.includes('杠')?[392,494,784]:[587,740,880,1174]
   if(sound)notes.forEach((f,i)=>pluck(f,.48,.12,i*.086))
  }else if(justDiscarded){
   if(!motion)motion='discard'
-  if(!table3D?.hasMotion())clickTile()
+  if(!table3D?.hasMotion())contactSound(false,(g.last.i+4-g.me)%4)
  }
 }
 
@@ -1143,6 +1658,7 @@ function looks(place){
 function setLook(key,redraw=true){
  if(!Object.hasOwn(themes,key))return
  skin=key
+ if(audioCtx)audioScene()
  root.setAttribute?.('data-skin',skin)
  document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
  for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))
@@ -1506,9 +2022,7 @@ function pop(k,keep=false,listening){
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
- if(k==='audio'){
-  body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
- }
+ if(k==='audio')body=soundPanel()
  if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
  if(k==='river')body=riverPanel(state,readerSeat)
  if(k==='chooseKong')body='<div class="waitChoices">'+state.actions.filter(isSelfKong).map(a=>{
@@ -1838,11 +2352,12 @@ root.addEventListener('click',e=>{
   return
  }
  if(b.disabled)return
- if(['sound','music','softer','louder'].includes(b.dataset.ui))return toggle(b.dataset.ui)
- if(audioCtx&&audioCtx.state!=='running'&&(sound||music))audioReady()
+ if(['sound','music','ambient','haptic','softer','louder','sayTiles','voiceTry'].includes(b.dataset.ui)||
+    b.dataset.ui?.startsWith('voice-'))return toggle(b.dataset.ui)
+ if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
  if(!demo&&(queued||busy&&busy!=='state')&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave','undo'].includes(b.dataset.ui)))return
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
- if(b.dataset.pick!=null)clickTile()
+ if(b.dataset.pick!=null){clickTile();buzz(6)}
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
  if(b.dataset.a){
   if(layer==='chooseKong')pop('')
@@ -3353,13 +3868,8 @@ function createTable3D(){
   const late=now-item.start-(draw?.81:.76)*item.duration
   if(late<0)return
   item.struck=true
-  if(late>110||reduced.matches||!sound||!audioCtx||document.hidden)return
-  const amp=draw?.65:1,pitch=draw?1.14:1
-  pluck(1030*pitch,.048,.19*amp,0,master,'triangle')
-  pluck(2021*pitch,.032,.074*amp,.004)
-  pluck(354*pitch,.094,.27*amp,.005)
-  pluck(159*pitch,.122,.165*amp,.009)
-  pluck(790*pitch,.041,.074*amp,.043,master,'triangle')
+  if(late>110||reduced.matches||document.hidden)return
+  contactSound(draw,item.side)
  }
  function fallback(e){
   if(disabled)return
@@ -3425,6 +3935,10 @@ function createTable3D(){
     parts.push(drag?.id===id?handDrag(value):value)
    }
    if(film)active=film.frame(parts,now-film.start)
+   if(film&&active!==canvas.dataset.motion){
+    if(active==='build')filmSounds('build')
+    if(active==='deal')clickTile(4,.49)
+   }
    if(active&&lastFrame&&!document.hidden&&!drag)governor.observe(now-lastFrame)
    if(!active&&!drag&&governor.settle()){
     resize()
@@ -3496,7 +4010,7 @@ function createTable3D(){
     let from=who?prev.origins[who]:source&&nowPose(source,now)
     if(!who&&from&&drag?.id==='h'+releasedIndex)from=handDrag(from)
     if(!from)continue
-    Object.assign(item,{from,start:now,duration:420,kind:'cast'})
+    Object.assign(item,{from,start:now,duration:420,kind:'cast',side:who})
    }else if(old){
     if(to.slice(0,7).every((v,k)=>Math.abs(old.to[k]-v)<.01)){
      Object.assign(item,old)

@@ -7,11 +7,12 @@ root.addEventListener('click',e=>{
   return
  }
  if(b.disabled)return
- if(['sound','music','softer','louder'].includes(b.dataset.ui))return toggle(b.dataset.ui)
- if(audioCtx&&audioCtx.state!=='running'&&(sound||music))audioReady()
+ if(['sound','music','ambient','haptic','softer','louder','sayTiles','voiceTry'].includes(b.dataset.ui)||
+    b.dataset.ui?.startsWith('voice-'))return toggle(b.dataset.ui)
+ if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
  if(!demo&&(queued||busy&&busy!=='state')&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave','undo'].includes(b.dataset.ui)))return
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
- if(b.dataset.pick!=null)clickTile()
+ if(b.dataset.pick!=null){clickTile();buzz(6)}
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
  if(b.dataset.a){
   if(layer==='chooseKong')pop('')

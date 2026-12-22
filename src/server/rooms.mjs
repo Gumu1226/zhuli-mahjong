@@ -58,7 +58,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
     if (files.has(resource)) {
       const [mime, buf] = files.get(resource);
       res.setHeader("Content-Type", mime);
-      if(mime==="image/webp")res.setHeader("Cache-Control","public, max-age=31536000, immutable");
+      if(mime==="image/webp"||mime==="audio/mpeg")res.setHeader("Cache-Control","public, max-age=31536000, immutable");
       const variants=packed.get(resource);
       if (variants) {
         res.setHeader("Vary","Accept-Encoding");

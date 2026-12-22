@@ -289,14 +289,16 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
  }finally{app.closeAllConnections();app.close()}
 })
 
-test('声音设置只保留牌桌音效、背景音乐和音量，动作仍有画面反馈',()=>{
+test('静音启动、独立音效音乐环境和本地声线，无系统朗读，关闭声音仍有视觉反馈',()=>{
  const js=readDemo()
  const live=readFileSync(new URL('../public/app.js',import.meta.url),'utf8')
- for(const code of [js,live])assert.doesNotMatch(code,/speechSynthesis|SpeechSynthesisUtterance|callSamples|sampleSound|createBufferSource|报牌语音|川音试制|本机中文/i)
+ for(const code of [js,live])assert.doesNotMatch(code,/speechSynthesis|SpeechSynthesisUtterance|callSamples|sampleSound|川音试制|本机中文/i)
  let starts=0,pulse=null
  class Audio {
-  constructor(){this.state='running';this.currentTime=0;this.destination={}}
-  createGain(){return {gain:{value:1,setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+  constructor(){this.state='running';this.currentTime=0;this.sampleRate=24000;this.destination={}}
+  createGain(){return {gain:{value:1,setValueAtTime(){},setTargetAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}}}
+  createBuffer(ch,n,r){const d=Array.from({length:ch},()=>new Float32Array(n));return {duration:n/r,getChannelData:i=>d[i]}}
+  createBufferSource(){return {playbackRate:{value:1},connect(){},disconnect(){},start(){starts++},stop(){}}}
   createOscillator(){return {frequency:{value:0},connect(){},start(){starts++},stop(){}}}
  }
  const {tap,node,flush}=demoHarness(js,{
@@ -305,7 +307,9 @@ test('声音设置只保留牌桌音效、背景音乐和音量，动作仍有�
  const go=ui=>tap({ui})
  go('audio')
  const menu=()=>node('#overlay').innerHTML
- assert.deepEqual([...menu().matchAll(/data-ui="([^"]+)"/g)].map(m=>m[1]),['close','sound','music','softer','louder'])
+ assert.deepEqual([...menu().matchAll(/data-ui="([^"]+)"/g)].map(m=>m[1]),['close','sound','music','ambient','haptic','voice-off','voice-sichuan','voice-mandarin','softer','louder'])
+ assert.match(menu(),/voice-off" aria-pressed="true"/)
+ assert.match(menu(),/haptic" aria-pressed="false" disabled/)
  assert.equal(starts,0)
  go('sound');assert(starts>0)
  const count=starts

@@ -10,6 +10,7 @@ const mediaMarker="\nconst bundledMedia=";
 const offset=demoFile.lastIndexOf(mediaMarker);
 if(offset<0)throw Error("缺少演示资源清单");
 const media=JSON.parse(demoFile.slice(offset+mediaMarker.length));
+export const voiceTracks=JSON.parse(media.voices+'{{audio:tail}}');
 export const practiceCode=demoFile.slice(0,offset);
 const files = new Map(
   ["index.html", "app.js", "style.css", "rules.txt"].map((name, i) => [
@@ -42,7 +43,14 @@ export function inlineArtwork(css) {
     return 'url("data:image/webp;base64,'+asset[1].toString("base64")+'")';
   });
 }
-files.set("/room.css",["text/css; charset=utf-8",Buffer.from(roomCSS)]);
+const [mainStyle,studioStyle]=roomCSS.split('/* studio styles */');
+files.set("/room.css",["text/css; charset=utf-8",Buffer.from(mainStyle)]);
+files.set("/studio.css",["text/css; charset=utf-8",Buffer.from(studioStyle||'')]);
+for(const [path,encoded] of Object.entries(voiceTracks)){
+ const data=Buffer.from(encoded,'base64')
+ if(path!=='/voice/'+createHash('sha256').update(data).digest('hex').slice(0,24)+'.mp3')throw Error('语音文件不匹配')
+ files.set(path,["audio/mpeg",data])
+}
 const script=String(files.get("/app.js")[1]);
 const boundary=script.indexOf("const demo=false");
 if(boundary<0)throw Error("未找到演示入口");
