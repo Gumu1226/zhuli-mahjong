@@ -375,8 +375,10 @@ def main():
         except argparse.ArgumentTypeError as exc:
             parser.error(str(exc))
     local = ROOT / '.mahjong-local'
-    os.environ['PLAYWRIGHT_BROWSERS_PATH'] = str(local / 'browsers')
-    os.environ['PATH'] = str(local / 'node-v24.24.0-win-x64') + os.pathsep + os.environ['PATH']
+    if (local / 'browsers').is_dir():
+        os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(local / 'browsers'))
+    if (local / 'node-v24.24.0-win-x64').is_dir():
+        os.environ['PATH'] = str(local / 'node-v24.24.0-win-x64') + os.pathsep + os.environ['PATH']
     tracks = None
     if args.no_voices:
         print('SKIP 语音素材与请求失败测试')

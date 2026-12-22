@@ -70,7 +70,7 @@ function practice(audio){
 }
 
 export function compile(){
-  const audio=existsSync(new URL('assets/audio/cues.json',root))?packVoices():{index:{},first:'{}',last:''}
+  const audio=packVoices()
   const output={
     'public/app.js':client(audio),
     'public/style.css':styles(),
