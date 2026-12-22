@@ -326,6 +326,12 @@ def game(browser,fixture):
                 local_frame(b,'finalScore')
                 b.locator('summary.scoreGrid').first.tap()
                 expect(b.locator('details[open] .bill')).to_have_count(3)
+                expect(b.locator('details[open] .bill').first).to_contain_text('白露 点炮付 1 分')
+                a.locator('.soundspot [data-ui=profile]').tap()
+                a.locator('#profileName').fill('青露')
+                click(a,'保存')
+                expect(b.locator('details[open] .bill').first).to_contain_text('青露 点炮付 1 分')
+                expect(b.locator('.overall')).to_contain_text('-44')
                 assert 'error' in state(b,op='vote',yes=True,version=state(b)['version'])
                 print('PASS match of four hands, reconnect, ranking, ledger and hard stop',flush=True)
             for p in pages:
@@ -375,6 +381,9 @@ def rob_match(browser):
             expect(c.locator('[data-a="胡"]')).to_have_text('抢杠胡')
             expect(c.locator('.turnIndicator')).to_contain_text('抢杠')
             assert state(c)['actions']==['胡','过'] and state(c)['rob']
+            assert not c.locator('.fx').text_content()
+            assert c.locator('.discardTile').count()==4
+            assert c.locator('.discardTile .echo').count()==4
             local_frame(c,'rob')
             click(c,'抢杠胡')
             expect(c.locator('.stat')).to_contain_text('已回应')

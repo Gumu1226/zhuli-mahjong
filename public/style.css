@@ -650,7 +650,9 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .panel .menu:is(.ledgerBox,.historyBox){width:min(84%,79cqw)}
 #jade .panel .menu.ledgerBox .read{max-height:calc(var(--safe-h)*.94 - 15cqw)}
 #jade .menu .bill span,#jade .menu .scoreGrid b{color:var(--tint)}
-#jade .menu .scoreGrid b.neg{color:#ffad98}
+#jade .historyBox .read>.scoreGrid:first-child{position:sticky;top:0;z-index:1;background:var(--window)}
+#jade .historyBox .read{scroll-padding-top:calc(1.6em + 1.5cqw)}
+#jade .menu .bill span.neg,#jade .menu .scoreGrid b.neg{color:#ffad98}
 #jade .scoreGrid{display:grid;grid-template-columns:6em repeat(4,minmax(0,1fr));gap:.5cqw;font-variant-numeric:tabular-nums;text-align:center;padding:.7cqw 0;border-bottom:1px solid var(--edge)}
 #jade .scoreGrid span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #jade .overall{background:var(--well)}

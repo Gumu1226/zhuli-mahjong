@@ -381,12 +381,12 @@ function racks(p,d,g){
 
 function mostRecent(g){
  const last=g.last
- if(g.rob)return last
+ if(g.rob)return null // A pending supplemental kong is not a discard.
  if(!last||g.players[last.i]?.river.at(-1)!==last.t)return null
  return g.log.at(-1)?.includes(' 打出 ')?last:null
 }
 function compass(g,d,left,ask=false){
- const {mid,hubH:h,hubW:w}=arena(),last=mostRecent(g),c=tint(),half=w/2
+ const {mid,hubH:h,hubW:w}=arena(),last=g.rob?g.last:mostRecent(g),c=tint(),half=w/2
  const moon=skin==='moon',silk=skin==='silk'
  const a=h/2,cut=clamp(h*.15,12,26)
  const outline='M'+(-half+cut)+' '+(-a)+'H'+(half-cut)+'l'+cut+' '+cut+'V'+(a-cut)+'l-'+cut+' '+cut+'H'+(cut-half)+'l-'+cut+' -'+cut+'V'+(cut-a)+'Z'
@@ -733,10 +733,16 @@ function effects(g){
  const prev=lastView
  const tail=g.log.at(-1)||''
  const stamp=[g.round,g.left,g.log.length,tail.split(' ')[1]].join('|')
- const discard=(g.last&&tail.includes(' 打出 '))?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
+ const discard=mostRecent(g)?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
  justDiscarded=!!(prev&&discard&&prev.discard!==discard)
  lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard}
  if(g.phase==='wait')return
+ // Never cover a response tile with an earlier call, even during fast play.
+ if(g.rob||justDiscarded){
+  clearTimeout(fxTimeout)
+  $('.fx').textContent=''
+ }
+ if(g.rob)return
  if(g.phase==='swap'&&prev?.phase!=='swap'){motion='deal';clickTile(5);return}
  if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
  if(g.phase==='play'&&prev?.phase==='choose')shout('开局')
@@ -1076,10 +1082,10 @@ function bills(g,entries){
  return entries.map((e,i)=>{
   const delta=e.winner===me?e.payers.length*e.amount:e.payers.includes(me)?-e.amount:0
   const win=!e.kind||e.kind==='胡牌'
-  const item=win?(e.self?'自摸':'点炮')+' · '+safe(e.name):e.kind+(e.source?' · '+e.source:'')
+  const item=win?(e.self?'自摸':'胡牌')+' · '+safe(e.name):safe(e.kind)+(e.source?' · '+safe(e.source):'')
   const fans=e.fan==null?'':e.fan+' 番'+(e.fan!==e.paidFan?'（封顶 '+e.paidFan+' 番）':'')+' · '
   const math=win?fans+'牌型 '+e.base+' 分'+((e.add??Number(e.self))?' + 自摸 1 分':''):e.transferred?'已转给胡家':''
-  return '<div class="bill"><b>'+ (i+1)+'　'+who(e.winner)+' · '+item+'</b><span>我 '+signed(delta)+'</span><small>'+e.payers.map(who).join('、')+(e.payers.length>1?' 各':'')+'付 '+e.amount+' 分'+(math?'　'+math:'')+'</small></div>'
+  return '<div class="bill"><b>'+ (i+1)+'　'+who(e.winner)+' · '+item+'</b><span class="'+(delta<0?'neg':'')+'">我 '+signed(delta)+'</span><small>'+e.payers.map(who).join('、')+(win&&!e.self?' 点炮':e.payers.length>1?' 各':'')+'付 '+e.amount+' 分'+(math?'　'+math:'')+'</small></div>'
  }).join('')||'本局没有分数变动。'
 }
 function ledgerView(g){
@@ -1220,10 +1226,9 @@ function pop(k,keep=false){
  if(k==='rules')body='<div class="read">'+(state?.rules?roomCard(state.rules):'')+safe(rules)+'</div>'
  if(k==='device'&&demo)body=deviceView()
  if(k==='ledger')body=ledgerView(state)
- if(k==='history'){
-  if(keep&&prior===k&&panel.querySelector?.('details[open]'))return
-  body=historyView(state)
- }
+ const expanded=k==='history'&&keep&&prior===k?
+  Array.from(panel.querySelectorAll?.('details')||[],el=>el.open):[]
+ if(k==='history')body=historyView(state)
  if(k==='leaveConfirm')body='<div class="read">离开后会释放座位，重新加入需要有空位。</div><div class="navrow">'+btn('leave','确认离开','win')+'</div>'
  if(k==='invite'&&!demo)body=inviteView()
  if(k==='waiting'){
@@ -1239,6 +1244,7 @@ function pop(k,keep=false){
  const more=k==='ledger'&&state.rules?btn('history','各局战绩'):k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
  const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+more+btn('close','返回','hot')+'</div>'
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
+ if(expanded.length)panel.querySelectorAll('details').forEach((el,i)=>{el.open=expanded[i]})
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
 }
 
