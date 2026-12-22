@@ -1735,19 +1735,27 @@ function roomSummary(r){
 }
 function roomCard(r){
  const list=roomExtras.flat()
- return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div>换三张 · 定缺 · 一炮多响</div>'+
+ return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div><em>固定</em>换三张 · 定缺 · 一炮多响</div>'+
   [true,false].map(on=>{
     const names=list.filter(([k])=>r[k]===on).map(([,n])=>n)
-    return names.length?'<div><em>'+(on?'开启':'关闭')+'</em>'+names.join('、')+'</div>':''
+    return names.length?'<div><em>'+(on?'开启':'关闭')+'</em><span>'+names.join('、')+'</span></div>':''
   }).join('')+'</div>'
+}
+// Each section in rules.txt starts with its heading, then one paragraph per line.
+function roomGuide(text){
+ return text.split(/\r?\n\r?\n/).map(section=>{
+  const [title,...lines]=section.split(/\r?\n/)
+  return '<h4>'+safe(title)+'</h4>'+lines.map(line=>'<p>'+safe(line)+'</p>').join('')
+ }).join('')
 }
 function roomEditor(panel){
  const r=chosenRules(draftRoom)
  const choice=(key,label,on,disabled=false,cls='')=>'<button type="button" class="'+cls+'" data-ui="cfg-'+key+'" aria-pressed="'+on+'"'+(disabled?' disabled':'')+'>'+label+'</button>'
- const nav=['基本设置','杠与流局','番种加成'].map((name,i)=>choice('page-'+i,name,i===roomTab)).join('')
+ const tabs=['基本设置','杠与流局','番种加成']
+ const nav=tabs.map((name,i)=>choice('page-'+i,name,i===roomTab)).join('')
  let body
  if(roomTab===0){
-  body=roomOptions.map(([key,label,options])=>'<div class="optionRow"><b>'+label+'</b><div>'+
+  body=roomOptions.map(([key,label,options])=>'<div class="optionRow" role="group" aria-label="'+label+'"><b>'+label+'</b><div>'+
    options.map(([v,t],i)=>choice(key+'-'+i,t,r[key]===v,blockedRule(r,key))).join('')+'</div></div>').join('')
  }else{
   body=roomExtras[roomTab-1].map(([key,label,note])=>{
@@ -1757,10 +1765,10 @@ function roomEditor(panel){
   if(roomTab===2)body+='<div class="fixedFans">平胡 0 番 · 碰碰胡 1 番<br>七对 2 番 · 清一色加 2 番</div>'
  }
  panel.innerHTML='<div class="menu setupBox" role="dialog" aria-modal="true" aria-label="创建好友房">'+
-  '<div class="setupTop"><div><h3>创建好友房</h3><small>'+roomSummary(r)+'</small></div>'+
+  '<div class="setupTop"><div><h3>创建好友房</h3><small role="status">'+roomSummary(r)+'</small></div>'+
   btn('close','取消')+btn('confirmRoom','确认建房','hot')+'</div>'+
-  '<div class="setupBody"><div class="categories">'+nav+btn('cfg-default','恢复默认')+'</div>'+
-  '<div class="options '+(roomTab?'checks':'')+'">'+body+'</div></div></div>'
+  '<div class="setupBody"><div class="categories" role="group" aria-label="房规分类">'+nav+btn('cfg-default','恢复默认')+'</div>'+
+  '<div class="options '+(roomTab?'checks':'')+'" role="group" aria-label="'+tabs[roomTab]+'">'+body+'</div></div></div>'
 }
 function setRoomOption(id){
  const [,key,index]=id.split('-')
@@ -1771,20 +1779,31 @@ function setRoomOption(id){
   if(group)draftRoom[key]=group[2][+index][0]
   else if(roomExtras.flat().some(([k])=>k===key))draftRoom[key]=!draftRoom[key]
  }
+ // Restore keyboard focus after replacing the controls without outlining taps.
+ const selector='[data-ui="'+id+'"]'
+ const restore=$(selector)?.matches?.(':focus-visible')
  roomEditor($('#overlay'))
- const el=$('[data-ui="'+id+'"]')
- if(el&&!el.disabled)el.focus?.({preventScroll:true})
+ if(restore)$(selector)?.focus?.({preventScroll:true})
 }
 
+const lobbyIcons={
+ create:'M9 19H5Q3 19 3 17V5Q3 3 5 3H13Q15 3 15 5V7M11 10H19Q21 10 21 12V19Q21 21 19 21H11Q9 21 9 19V12Q9 10 11 10ZM12 15.5H18M15 12.5V18.5M6.5 6H11',
+ practice:'M8 4Q8 2 10 3L21 11Q22 12 21 13L10 21Q8 22 8 20ZM3 6V18',
+ code:'M3 9H21M3 15H21M10 4L7 20M17 4L14 20',
+ copy:'M8 8H20V21H8ZM4 16H3V3H15V4'
+}
+function salonLight(){
+ return '<div class="courtyard" aria-hidden="true">'+range(5,()=>'<i></i>')+'</div>'
+}
 function lobby(){
  if(finale){cancelFinale();root.removeAttribute('data-finishing')}
  table3D?.reset()
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
-  btn('wait','入座试一局','hot mainChoice')+
+  btn('wait',symbol(lobbyIcons.practice)+'入座试一局','hot mainChoice')+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
-  `<button class="hot" id="create">创建房间</button><div class="navrow joincode"><input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow">${btn('rules','玩法','smallBtn')}${btn('practice','试一局','smallBtn')}<div id="resume"></div></div>`
- $('#desk').innerHTML=svg(defs())+`<div class="salon"><div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">四人好友房　·　血战到底</div>${entry}</div></div>`
+  `<button class="hot" id="create">${symbol(lobbyIcons.create)}创建房间</button><div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}<div id="resume"></div></div>`
+ $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}　·　血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')
   input.value=code
@@ -1830,6 +1849,13 @@ const signed = n=>n>0?'+'+n:String(n)
 function netCell(n,label){
  return '<strong class="'+(n<0?'neg':'')+'"><i>'+label+'</i>'+signed(n)+'</strong>'
 }
+function roomNumber(g){
+ const room=safe(g.code)
+ const digits='<strong>'+room.slice(0,4)+'<wbr>'+room.slice(4)+'</strong>'
+ return '<div class="roomNumber" role="group" aria-label="'+(demo?'演示房间':'好友房')+' · '+room+'"><span>'+(demo?'演示房间':'房间码')+'</span>'+
+  (demo?digits:btn('roomCopy',digits+symbol(lobbyIcons.copy)))+
+  '<small>'+(demo?'准备后开始示例对局':'轻触复制　·　邀好友入座')+'</small></div>'
+}
 function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
  const cumulative=!!g.rules?.cumulative
@@ -1845,7 +1871,7 @@ function roster(g,waiting,title,seats){
   const rank=ranked?'<b class="place">'+(1+order.filter(j=>result(j)>result(i)).length)+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
   const scores=waiting?'':netCell(q.points,'本局')+(cumulative?netCell(q.total,'累计'):'')
-  return '<div class="guest">'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span><small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
+  return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span><small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
  }).join('')
  const me=g.players[g.me]
  const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
@@ -1858,9 +1884,10 @@ function roster(g,waiting,title,seats){
  const stamp=[g.code,g.phase,g.me,g.round||1,skin].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
+ const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+'</small>'+
+   (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':''}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div>${waiting?roomNumber(g):''}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.
@@ -1900,7 +1927,9 @@ function historyView(g){
 function portraits(g){
  return '<div class="boardFaces">'+range(4,i=>{
   const d=(i-g.me+4)%4,p=g.players[i]
-  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':''))
+  const turn=i===g.turn&&['play','ask'].includes(g.phase)
+  const status=!p.online?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
+  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+status)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
 
@@ -1995,6 +2024,11 @@ function riverPanel(g,only=-1){
 const isSelfKong=a=>/^(暗杠|补杠)\d+$/.test(a)
 function actionRow(g){
  const more=g.actions.filter(a=>!a.startsWith('打'))
+ if(g.phase==='choose')return more.map(a=>{
+  const count=g.hand.reduce((n,t)=>n+(suit(t)===+a[1]?1:0),0)
+  const text=caption(a)
+  return '<button class="hot suitChoice" data-a="'+a+'" aria-label="'+text+'" data-count="'+count+' 张">'+text+'</button>'
+ }).join('')
  const kongs=more.filter(isSelfKong)
  const visible=kongs.length>1?more.filter(a=>!isSelfKong(a)):more
  return visible.map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')+
@@ -2029,7 +2063,7 @@ function pop(k,keep=false,listening){
   const t=Number(a.slice(2))
   return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')
  }).join('')+'</div>'
- if(k==='rules')body='<div class="read">'+(state?.rules?roomCard(state.rules):'')+safe(rules)+'</div>'
+ if(k==='rules')body='<div class="read">'+(state?.rules?roomCard(state.rules):'')+roomGuide(rules)+'</div>'
  if(k==='device'&&demo)body=deviceView()
  if(k==='ledger')body=ledgerView(state)
  const expanded=k==='history'&&keep&&prior===k?
@@ -2186,7 +2220,7 @@ function render(){
  const dragHint=can?'<div class="stat dragHint" hidden></div>':''
  const replay=use3D&&demo&&['play','ask'].includes(phase)?
   (ordered(g).at(-1)?.drawn?btn('replayDraw','↻ 重演摸牌','replayDraw'):btn('play','↻ 重新试打','replayDraw')):''
- const tools=replay+shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
+ const tools=replay+shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat" data-signal="'+(can?(missing?'missing':'act'):p.won?'won':who?'away':'wait')+'">'+info+'</div>')
  mountTable(g,layout,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true,listen)
@@ -2366,6 +2400,7 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(id==='roomCopy'&&!demo&&state?.phase==='wait')return change('copyCode')
  if(id==='view3d')return setView(!use3D)
  if(id==='quality'&&use3D){bookOrigin='menu';return pop('quality')}
  if(layer==='quality'&&id.startsWith('quality-'))return chooseQuality(id.slice(8))

@@ -21,6 +21,7 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(id==='roomCopy'&&!demo&&state?.phase==='wait')return change('copyCode')
  if(id==='view3d')return setView(!use3D)
  if(id==='quality'&&use3D){bookOrigin='menu';return pop('quality')}
  if(layer==='quality'&&id.startsWith('quality-'))return chooseQuality(id.slice(8))

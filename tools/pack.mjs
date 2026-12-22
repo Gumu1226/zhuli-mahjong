@@ -56,7 +56,7 @@ function client(audio){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio'],'css')
+  const studio=group('styles',['audio','atrium','gather','setup','hud'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 

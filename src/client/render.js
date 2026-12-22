@@ -130,7 +130,7 @@ function render(){
  const dragHint=can?'<div class="stat dragHint" hidden></div>':''
  const replay=use3D&&demo&&['play','ask'].includes(phase)?
   (ordered(g).at(-1)?.drawn?btn('replayDraw','↻ 重演摸牌','replayDraw'):btn('play','↻ 重新试打','replayDraw')):''
- const tools=replay+shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat">'+info+'</div>')
+ const tools=replay+shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat" data-signal="'+(can?(missing?'missing':'act'):p.won?'won':who?'away':'wait')+'">'+info+'</div>')
  mountTable(g,layout,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true,listen)

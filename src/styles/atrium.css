@@ -1,0 +1,98 @@
+/* A quiet left edge for the landscape, a single weighted action on the right. */
+#jade .entrance.salon{
+ background:linear-gradient(93deg,#0310161f,transparent 27%,#01091c06 46%,#01091d42),
+ radial-gradient(ellipse 44% 80% at 80% 57%,var(--well),transparent 90%),linear-gradient(transparent 68%,#01071469)
+}
+#jade .entrance .soundspot{
+ padding:.18cqw .64cqw .18cqw .24cqw;gap:.12cqw;
+ background:linear-gradient(120deg,#010b15d4,var(--well));border:1px solid var(--edge);
+ box-shadow:inset 0 1px #fff2,0 .4cqw 1cqw #01091635;border-radius:5cqw
+}
+#jade .salon.entrance .soundspot :is(button,a){
+ border:none;background:none;box-shadow:none;text-shadow:0 1px 3px #020912aa;
+ position:relative;font-weight:540
+}
+#jade .salon.entrance .soundspot button+button:before,#jade .entrance .soundspot a:before{
+ content:"";position:absolute;left:0;top:26%;bottom:26%;width:1px;
+ background:linear-gradient(transparent,var(--edge) 21% 79%,transparent)
+}
+#jade .entrance .profileTag span{display:flex;flex-direction:column-reverse;gap:.08em}
+#jade .entrance .profileTag span b{font-size:.69em;font-weight:500;color:var(--muted);letter-spacing:.09em}
+#jade .entrance .profileTag span small{font-size:clamp(11px,1.6cqw,25px);font-weight:670;color:var(--paper);max-width:10.75em}
+#jade .entrance .profileTag {padding:.25cqw 1.55cqw .25cqw .28cqw;gap:.8cqw}
+#jade .entrance .profileTag .portrait{box-shadow:0 0 0 .14cqw var(--light),0 0 0 .28cqw var(--edge)}
+#jade .entrance .looks.foyer{
+ background:linear-gradient(130deg,#020b15db,var(--well));border:1px solid var(--edge);
+ padding:.4cqw;gap:0;border-radius:calc(var(--curve) + .5cqw)
+}
+#jade .entrance .foyer button {position:relative;gap:.26em;padding-inline:1.22cqw;text-shadow:0 1px 4px #0006}
+#jade .entrance .foyer button[aria-pressed=true]{text-shadow:0 1px #fffa}
+#jade .entrance .foyer button[aria-pressed=false]+button[aria-pressed=false]:before{
+ content:"";position:absolute;left:0;top:29%;height:42%;border-left:1px solid var(--edge)
+}
+#jade .entrance .brand {isolation:isolate}
+#jade .entrance .brand :is(h1,.smallline){pointer-events:none}
+#jade:not([data-short]) .entrance .brand h1{width:89%;color:var(--light)}
+#jade .entrance .brand .smallline{font-size:clamp(12px,1.54cqw,25px);font-weight:500;letter-spacing:.19em;color:var(--paper)}
+#jade .entrance .brand .smallline:before,#jade .entrance .brand .smallline:after{width:5cqw;margin-inline:.72em}
+#jade .entrance .brand :is(.mainChoice,#create) {
+ font:700 clamp(19px,2.69cqw,44px)/1.15 "Songti SC","STSong",STKaiti,KaiTi,serif;
+ letter-spacing:.21em;gap:.46em
+}
+#jade .brand :is(#create,.mainChoice) .tiny{position:absolute;left:1.36em;width:1.16em;height:1.16em;opacity:.8;stroke-width:1.55}
+#jade .entrance .brand .navrow.joincode{
+ background:linear-gradient(100deg,#020a1580,var(--well));border:1px solid var(--edge);
+ padding:.35cqw .38cqw .35cqw 1.6cqw;gap:.35cqw;border-radius:var(--curve);
+ box-shadow:inset .06cqw .18cqw .3cqw #0004,0 1px #fff1
+}
+#jade .entrance .brand .joincode:focus-within{border-color:var(--tint);box-shadow:0 0 0 .16cqw var(--edge)}
+#jade .entrance .joincode>.tiny{margin:0;color:var(--muted);font-size:clamp(11px,1.59cqw,23px)}
+#jade .entrance .brand .joincode #code{
+ background:none;box-shadow:none;min-width:0;padding-inline:.17em;outline:0;border:0;
+ font-variant-numeric:tabular-nums;letter-spacing:.11em;font-weight:670
+}
+#jade .entrance .brand .joincode #code::placeholder{letter-spacing:.07em;font-weight:400;font-size:.9em}
+#jade .entrance .brand .joincode :is(#code,#join){height:clamp(34px,4.9cqw,75px)}
+#jade:not([data-invited]) .entrance .brand #join{
+ color:var(--light);border:1px solid var(--edge);background:linear-gradient(162deg,#ffffff1c,#ffffff06),var(--ink)
+}
+#jade .entrance .brand .joincode #join{border-radius:max(4px,calc(var(--curve) - .28cqw))}
+#jade .entrance .brand .quickLinks{gap:.76cqw;align-items:center}
+#jade .entrance .brand .quickLinks button{
+ display:inline-flex;align-items:center;justify-content:center;
+ background:linear-gradient(135deg,#ffffff10,transparent 72%),var(--well);
+ padding:.47em .96em;border:1px solid #fff3d338;font-size:clamp(13px,1.67cqw,27px);
+ font-weight:550;box-shadow:inset 0 1px #fff1,0 .24cqw .6cqw #0002
+}
+#jade .quickLinks .tiny{width:1.16em;height:1.16em;color:var(--tint)}
+#jade .entrance .quickLinks #resume:empty{display:none}
+#jade[data-tight] .entrance .brand .smallline{font-size:max(11px,1.52cqw)}
+#jade[data-tight] .entrance .brand .smallline:after,#jade[data-tight] .entrance .brand .smallline:before{width:2.6cqw}
+#jade[data-tight] .entrance .brand :is(#create,.mainChoice) .tiny{display:none}
+#jade .courtyard{position:absolute;inset:0 48% 0 0;pointer-events:none;overflow:hidden}
+#jade .courtyard i{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #jade .courtyard i{
+  position:absolute;top:72%;left:35%;width:.27cqw;height:.27cqw;
+  border-radius:50%;background:var(--light);box-shadow:0 0 .66cqw .12cqw var(--tint);
+  animation:lanternMote 13s ease-in-out infinite
+ }
+ #jade .courtyard i:nth-child(2){left:62%;top:82%;animation-delay:-4s;animation-duration:12s}
+ #jade .courtyard i:nth-child(3){left:22%;top:56%;animation-delay:-7s;animation-duration:14s}
+ #jade .courtyard i:nth-child(4){left:77%;top:63%;animation-delay:-10s;animation-duration:16s}
+ #jade .courtyard i:nth-child(5){left:48%;animation-delay:-8s;animation-duration:11s}
+ @keyframes lanternMote{
+  0%{transform:translate(-.9cqw,2cqw) scale(.4)}
+  28%{opacity:.68}
+  63%{transform:translate(1cqw,-6cqw) scale(1.12);opacity:.34}
+  100%{transform:translate(.6cqw,-12cqw) scale(.52)}
+ }
+}
+@media(max-width:735px){
+ #jade .entrance .brand .tiny{display:none}
+ #jade .entrance .brand .navrow.joincode{padding-inline:.45cqw}
+ #jade .entrance .brand .quickLinks button{padding-inline:.68em}
+ #jade .entrance .brand .smallline:before,#jade .entrance .brand .smallline:after{width:2cqw;margin-inline:.22em}
+ #jade .entrance .profileTag span small{font-size:11px}
+}
+#jade :is(button,a,input):focus-visible{outline:2px solid var(--light);outline-offset:.16cqw}

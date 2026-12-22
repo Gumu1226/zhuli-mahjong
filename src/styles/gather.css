@@ -1,0 +1,77 @@
+#jade .salon.gathering{
+ background:linear-gradient(95deg,#01071120,transparent 34%,#01081929),linear-gradient(transparent 47%,#0209146e)
+}
+#jade .gathering .roomNumber{
+ position:absolute;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));width:29cqw;
+ top:50%;transform:translateY(-50%);display:grid;justify-items:center;
+ padding:1.35cqw .65cqw;gap:.41cqw;box-shadow:var(--sh);border-radius:min(var(--curve),1.9cqw);
+ color:var(--paper);border:1px solid var(--edge);text-shadow:0 1px 5px #0009;
+ background:radial-gradient(ellipse at 20% -14%,#ffffff23,transparent 73%),linear-gradient(124deg,var(--well),var(--window))
+}
+#jade .roomNumber>span{font-size:clamp(12px,1.58cqw,26px);letter-spacing:.29em;text-indent:.29em;color:var(--light)}
+#jade .roomNumber>span:before,#jade .roomNumber>span:after{
+ content:"";display:inline-block;vertical-align:middle;width:3em;height:1px;margin-inline:.52em;
+ background:linear-gradient(90deg,transparent,var(--edge))
+}
+#jade .roomNumber>span:after{transform:rotate(180deg)}
+#jade .roomNumber button{
+ padding:.06em .3em;display:flex;align-items:center;gap:.46em;
+ border:0;background:none;box-shadow:none;color:var(--paper)
+}
+#jade .roomNumber .tiny{width:1em;height:1em;color:var(--tint);margin:0}
+#jade .roomNumber strong{font:680 4.25cqw/1.15 Georgia,serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#jade .roomNumber small{font-size:clamp(11px,1.46cqw,24px);color:var(--muted);letter-spacing:.055em}
+#jade .gathering.salon .bamboo{
+ position:relative;
+ background:radial-gradient(ellipse 94% 48% at 0 0,#ffffff0c,transparent),linear-gradient(140deg,var(--ink),var(--window));
+ border-radius:min(var(--curve),1.72cqw);
+ box-shadow:0 1.5cqw 3.5cqw #0005,inset 0 0 0 .31cqw var(--window),inset 0 0 0 calc(.31cqw + 1px) #fff2cc28
+}
+#jade .gathering .bamboo .cap{position:relative;align-items:center;justify-content:space-between;
+ padding-bottom:.74cqw;border:none}
+#jade .gathering .cap h2{font:690 clamp(16px,2.45cqw,40px)/1.38 "Songti SC",STKaiti,KaiTi,serif}
+#jade .gathering .cap small{font-size:clamp(12px,1.6cqw,26px)}
+#jade .readyTrack{display:flex;gap:.54cqw;position:absolute;bottom:0;inset-inline:0}
+#jade .readyTrack i{flex:1;height:max(2px,.2cqw);background:#fff5cd29;border-radius:3px}
+#jade .readyTrack .filled{background:linear-gradient(90deg,var(--gold),var(--light));box-shadow:0 0 .78cqw var(--edge)}
+#jade .gathering .guestList{padding-top:.52cqw}
+#jade .gathering .guest{padding-inline:.46cqw}
+#jade .gathering .guest.empty{padding:0}
+#jade .gathering .guest.empty .openSeat{padding-inline:.46cqw}
+#jade .gathering .guest:not(.empty)>small{
+ border:1px solid var(--edge);background:var(--well);border-radius:2em;padding:.22em .92em;line-height:1.46
+}
+#jade .gathering .bamboo .guest[data-readiness=ready]>small{
+ color:var(--text);border-color:var(--light);font-weight:670;background:linear-gradient(155deg,var(--light),var(--gold))
+}
+#jade .gathering .guest[data-readiness=ready]>small:before{
+ width:.64em;height:.35em;transform:translateY(-.1em) rotate(-45deg);background:none;box-shadow:none;
+ border-radius:0;border:solid currentColor;border-width:0 0 .15em .15em
+}
+#jade .gathering .bamboo .guest[data-readiness=away]>small{color:#ffb59b;border-color:#e5997c77}
+#jade .gathering .guest[data-readiness=away]>small:before{display:none}
+#jade .gathering .guest[data-readiness=away] .portrait{filter:grayscale(85%)}
+#jade .gathering .guest>span{font-weight:580}
+#jade .gathering .guest .vacant{border-style:dashed}
+#jade .gathering .rosterActions{gap:.8cqw}
+#jade .gathering .rosterActions button{flex:1;padding-inline:.4em;font-size:clamp(13px,1.85cqw,29px)}
+#jade .gathering .rosterActions button[data-a] {flex:1.2}
+#jade[data-short] .gathering .cap h2{font-size:max(14px,2.1cqw)}
+#jade[data-tight] .gathering .roomNumber{top:54%;gap:0;padding-block:.51cqw}
+#jade[data-tight] .roomNumber small{display:none}
+#jade[data-tight] .gathering .roomNumber strong{font-size:3.46cqw}
+#jade[data-tight] .roomNumber button{min-height:3.88cqw}
+#jade[data-tight] .gathering .guestList{padding-top:0}
+#jade[data-tight] .gathering .guest:not(.empty)>small{padding-block:.07em}
+#jade .panel .menu:not(.setupBox,.profileBox){
+ border-radius:min(var(--curve),1.52cqw);
+ box-shadow:0 1.5cqw 5cqw #0007,inset 0 1px #fff3,inset 0 0 0 .33cqw #01071742
+}
+#jade .menu .menuCap{border-bottom:1px solid var(--edge);padding-bottom:.65cqw}
+#jade .menuCap h3{padding-left:.23em;letter-spacing:.12em}
+#jade .menuCap h3:before{
+ content:"";width:.28em;height:.28em;display:inline-block;vertical-align:middle;
+ margin:0 .55em .19em 0;transform:rotate(45deg);background:var(--tint);box-shadow:0 0 0 .1em var(--edge)
+}
+#jade .menu .menuCap button.hot{font-weight:600}
+#jade[data-short] .menu .menuCap{padding-bottom:.39cqw}

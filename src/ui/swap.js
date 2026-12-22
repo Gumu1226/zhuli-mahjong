@@ -1,7 +1,9 @@
 function portraits(g){
  return '<div class="boardFaces">'+range(4,i=>{
   const d=(i-g.me+4)%4,p=g.players[i]
-  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+(i===g.turn&&['play','ask'].includes(g.phase)?' lit':''))
+  const turn=i===g.turn&&['play','ask'].includes(g.phase)
+  const status=!p.online?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
+  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+status)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
 

@@ -43,19 +43,27 @@ function roomSummary(r){
 }
 function roomCard(r){
  const list=roomExtras.flat()
- return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div>换三张 · 定缺 · 一炮多响</div>'+
+ return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div><em>固定</em>换三张 · 定缺 · 一炮多响</div>'+
   [true,false].map(on=>{
     const names=list.filter(([k])=>r[k]===on).map(([,n])=>n)
-    return names.length?'<div><em>'+(on?'开启':'关闭')+'</em>'+names.join('、')+'</div>':''
+    return names.length?'<div><em>'+(on?'开启':'关闭')+'</em><span>'+names.join('、')+'</span></div>':''
   }).join('')+'</div>'
+}
+// Each section in rules.txt starts with its heading, then one paragraph per line.
+function roomGuide(text){
+ return text.split(/\r?\n\r?\n/).map(section=>{
+  const [title,...lines]=section.split(/\r?\n/)
+  return '<h4>'+safe(title)+'</h4>'+lines.map(line=>'<p>'+safe(line)+'</p>').join('')
+ }).join('')
 }
 function roomEditor(panel){
  const r=chosenRules(draftRoom)
  const choice=(key,label,on,disabled=false,cls='')=>'<button type="button" class="'+cls+'" data-ui="cfg-'+key+'" aria-pressed="'+on+'"'+(disabled?' disabled':'')+'>'+label+'</button>'
- const nav=['基本设置','杠与流局','番种加成'].map((name,i)=>choice('page-'+i,name,i===roomTab)).join('')
+ const tabs=['基本设置','杠与流局','番种加成']
+ const nav=tabs.map((name,i)=>choice('page-'+i,name,i===roomTab)).join('')
  let body
  if(roomTab===0){
-  body=roomOptions.map(([key,label,options])=>'<div class="optionRow"><b>'+label+'</b><div>'+
+  body=roomOptions.map(([key,label,options])=>'<div class="optionRow" role="group" aria-label="'+label+'"><b>'+label+'</b><div>'+
    options.map(([v,t],i)=>choice(key+'-'+i,t,r[key]===v,blockedRule(r,key))).join('')+'</div></div>').join('')
  }else{
   body=roomExtras[roomTab-1].map(([key,label,note])=>{
@@ -65,10 +73,10 @@ function roomEditor(panel){
   if(roomTab===2)body+='<div class="fixedFans">平胡 0 番 · 碰碰胡 1 番<br>七对 2 番 · 清一色加 2 番</div>'
  }
  panel.innerHTML='<div class="menu setupBox" role="dialog" aria-modal="true" aria-label="创建好友房">'+
-  '<div class="setupTop"><div><h3>创建好友房</h3><small>'+roomSummary(r)+'</small></div>'+
+  '<div class="setupTop"><div><h3>创建好友房</h3><small role="status">'+roomSummary(r)+'</small></div>'+
   btn('close','取消')+btn('confirmRoom','确认建房','hot')+'</div>'+
-  '<div class="setupBody"><div class="categories">'+nav+btn('cfg-default','恢复默认')+'</div>'+
-  '<div class="options '+(roomTab?'checks':'')+'">'+body+'</div></div></div>'
+  '<div class="setupBody"><div class="categories" role="group" aria-label="房规分类">'+nav+btn('cfg-default','恢复默认')+'</div>'+
+  '<div class="options '+(roomTab?'checks':'')+'" role="group" aria-label="'+tabs[roomTab]+'">'+body+'</div></div></div>'
 }
 function setRoomOption(id){
  const [,key,index]=id.split('-')
@@ -79,7 +87,9 @@ function setRoomOption(id){
   if(group)draftRoom[key]=group[2][+index][0]
   else if(roomExtras.flat().some(([k])=>k===key))draftRoom[key]=!draftRoom[key]
  }
+ // Restore keyboard focus after replacing the controls without outlining taps.
+ const selector='[data-ui="'+id+'"]'
+ const restore=$(selector)?.matches?.(':focus-visible')
  roomEditor($('#overlay'))
- const el=$('[data-ui="'+id+'"]')
- if(el&&!el.disabled)el.focus?.({preventScroll:true})
+ if(restore)$(selector)?.focus?.({preventScroll:true})
 }

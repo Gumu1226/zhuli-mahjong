@@ -3,6 +3,13 @@ const signed = n=>n>0?'+'+n:String(n)
 function netCell(n,label){
  return '<strong class="'+(n<0?'neg':'')+'"><i>'+label+'</i>'+signed(n)+'</strong>'
 }
+function roomNumber(g){
+ const room=safe(g.code)
+ const digits='<strong>'+room.slice(0,4)+'<wbr>'+room.slice(4)+'</strong>'
+ return '<div class="roomNumber" role="group" aria-label="'+(demo?'演示房间':'好友房')+' · '+room+'"><span>'+(demo?'演示房间':'房间码')+'</span>'+
+  (demo?digits:btn('roomCopy',digits+symbol(lobbyIcons.copy)))+
+  '<small>'+(demo?'准备后开始示例对局':'轻触复制　·　邀好友入座')+'</small></div>'
+}
 function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
  const cumulative=!!g.rules?.cumulative
@@ -18,7 +25,7 @@ function roster(g,waiting,title,seats){
   const rank=ranked?'<b class="place">'+(1+order.filter(j=>result(j)>result(i)).length)+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
   const scores=waiting?'':netCell(q.points,'本局')+(cumulative?netCell(q.total,'累计'):'')
-  return '<div class="guest">'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span><small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
+  return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span><small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
  }).join('')
  const me=g.players[g.me]
  const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
@@ -31,9 +38,10 @@ function roster(g,waiting,title,seats){
  const stamp=[g.code,g.phase,g.me,g.round||1,skin].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
+ const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+'</small>'+
+   (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':''}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div>${waiting?roomNumber(g):''}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.

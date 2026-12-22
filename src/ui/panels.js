@@ -37,6 +37,11 @@ function riverPanel(g,only=-1){
 const isSelfKong=a=>/^(暗杠|补杠)\d+$/.test(a)
 function actionRow(g){
  const more=g.actions.filter(a=>!a.startsWith('打'))
+ if(g.phase==='choose')return more.map(a=>{
+  const count=g.hand.reduce((n,t)=>n+(suit(t)===+a[1]?1:0),0)
+  const text=caption(a)
+  return '<button class="hot suitChoice" data-a="'+a+'" aria-label="'+text+'" data-count="'+count+' 张">'+text+'</button>'
+ }).join('')
  const kongs=more.filter(isSelfKong)
  const visible=kongs.length>1?more.filter(a=>!isSelfKong(a)):more
  return visible.map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')+
@@ -71,7 +76,7 @@ function pop(k,keep=false,listening){
   const t=Number(a.slice(2))
   return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')
  }).join('')+'</div>'
- if(k==='rules')body='<div class="read">'+(state?.rules?roomCard(state.rules):'')+safe(rules)+'</div>'
+ if(k==='rules')body='<div class="read">'+(state?.rules?roomCard(state.rules):'')+roomGuide(rules)+'</div>'
  if(k==='device'&&demo)body=deviceView()
  if(k==='ledger')body=ledgerView(state)
  const expanded=k==='history'&&keep&&prior===k?
