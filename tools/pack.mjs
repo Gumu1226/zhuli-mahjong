@@ -51,14 +51,14 @@ function client(audio){
     shader('textileFragment','cloth.frag'),
     shader('tableFragment','table.frag'),
     group('gl',['quality','damage','gpu','scene','motion','director','view','renderer']),
-    group('online',['qr','seats','sync'])
+    group('online',['qr','seats','signal','management','sync'])
   ].join('\n\n')+'\n'
   return renderArt(code)
 }
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay'],'css')
+  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 
@@ -77,7 +77,7 @@ export function compile(){
     'public/app.js':client(audio),
     'public/style.css':styles(),
     'demo.js':practice(audio),
-    'server.mjs':'// '+banner+'\n'+reels()+'\n'+renderArt(group('server',['files','service','rooms','start','art'],'mjs')).replace('{{audio:tail}}',()=>audio.last)+'\n'
+    'server.mjs':'// '+banner+'\n'+reels()+'\n'+renderArt(group('server',['files','service','management','rooms','start','art'],'mjs')).replace('{{audio:tail}}',()=>audio.last)+'\n'
   }
   for(const path of runtime){
     const body=output[path]??source(path)

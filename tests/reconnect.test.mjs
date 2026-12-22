@@ -62,7 +62,7 @@ async function localTable(t){
    node('#code').oninput()
    node('#join').onclick()
   }
-  return {node,tap,join,location,deliver,pending,sync}
+  return {node,tap,join,location,deliver,pending,sync,escape:()=>events.keydown({key:'Escape'})}
  }
  return {open,request,storage}
 }
@@ -243,4 +243,91 @@ test('首个加入未送达，改名重试被受理后又丢回包，刷新后�
  assert.equal(updated.players.length,2)
  assert.equal(updated.players[updated.me].name,'后来改名')
  assert.equal(updated.players[updated.me].avatar,1)
+})
+
+test('被移除后另一页已补位，旧页迟到的凭据失效响应不清除新座位和最近房间',async t=>{
+ const {open,request,storage}=await localTable(t)
+ const {code,token}=await request({op:'create',name:'房主'})
+ const old=open(code)
+ old.join(code)
+ const first=await old.deliver('join')
+ const current=open(code)
+ const seat=await current.deliver('state')
+ assert.equal(seat.me,first.me)
+ old.sync()
+ assert(old.pending[0].body.token===first.token)
+ await request({op:'manage',code,token,version:seat.version,
+  order:{kind:'remove',target:seat.me,name:seat.players[seat.me].name}})
+ current.sync()
+ await current.deliver('state',false,'座位凭据无效')
+ assert.equal(current.location.hash,'')
+ assert(!storage.has('bamboo-'+code)&&!storage.has('recent'))
+ current.join(code)
+ const replacement=await current.deliver('join')
+ assert(replacement.token&&replacement.token!==first.token)
+ assert.equal(replacement.me,first.me)
+ await old.deliver('state',false,'座位凭据无效')
+ assert(storage.get('bamboo-'+code)===replacement.token)
+ assert.equal(storage.get('recent'),code)
+ current.sync()
+ assert(current.pending[0].body.token===replacement.token)
+ assert.equal((await current.deliver('state')).me,replacement.me)
+})
+
+for(const mode of ['点击取消','按 Escape','切到后台再返回'])test('前台同步期间确认移除后'+mode+'，同步完成不再移除',async t=>{
+ const {open,request,storage}=await localTable(t)
+ const {code,token}=await request({op:'create',name:'房主'})
+ await request({op:'join',code,name:'南'})
+ storage.set('bamboo-'+code,token)
+ const page=open(code)
+ const before=await page.deliver('state')
+ page.tap({ui:'manageRoom'})
+ page.tap({ui:'remove-1'})
+ page.sync(true)
+ page.sync()
+ page.tap({ui:'confirmManage'})
+ if(mode==='点击取消')page.tap({ui:'close'})
+ else if(mode==='按 Escape')page.escape()
+ else{page.sync(true);page.sync()}
+ const after=await page.deliver('state')
+ assert.equal(after.version,before.version)
+ assert.deepEqual(page.pending.map(p=>p.body.op),[])
+})
+
+test('保存未改动的资料排队时收到解散投票，保存回包后仍可表态',async t=>{
+ const {open,request,storage}=await localTable(t)
+ const host=await request({op:'create',name:'东'}),{code}=host
+ const players=[host]
+ for(const name of '南西北')players.push(await request({op:'join',code,name}))
+ for(const {token} of players){
+  const {version}=await request({op:'state',code,token})
+  await request({op:'act',code,token,version,action:'准备'})
+ }
+ storage.set('bamboo-'+code,players[1].token)
+ const page=open(code)
+ const before=await page.deliver('state')
+ page.tap({ui:'menu'})
+ page.tap({ui:'profile'})
+ page.sync()
+ page.tap({ui:'saveProfile'})
+ assert.equal(page.node('#profileName').disabled,true)
+ const {ballot}=await request({op:'proposal',code,token:host.token,version:before.version,order:{kind:'dissolve'}})
+ const voting=await page.deliver('state')
+ assert.equal(voting.ballot.id,ballot.id)
+ const checkBallot=()=>{
+  const panel=page.node('#overlay')
+  assert.equal(panel.hidden,false)
+  assert.match(panel.innerHTML,/data-ui="approveBallot"/)
+  assert.match(panel.innerHTML,/data-ui="rejectBallot"/)
+ }
+ checkBallot()
+ if(page.pending.length){
+  const saved=await page.deliver('profile')
+  assert.equal(saved.profileVersion,before.profileVersion)
+  assert.equal(saved.ballot.id,ballot.id)
+  checkBallot()
+ }
+ page.tap({ui:'rejectBallot'})
+ assert.deepEqual(page.pending[0].body.order,{id:ballot.id,yes:false})
+ assert.equal((await page.deliver('decision')).ballot,undefined)
 })

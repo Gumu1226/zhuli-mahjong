@@ -7,6 +7,7 @@ root.addEventListener('click',e=>{
   return
  }
  if(b.disabled)return
+ if(!demo&&b.dataset.ui==='retry')return adminAction('retry')
  if(playback)return playbackCommand(b.dataset.ui)
  if(['sound','music','ambient','haptic','softer','louder','sayTiles','voiceTry'].includes(b.dataset.ui)||
     b.dataset.ui?.startsWith('voice-'))return toggle(b.dataset.ui)
@@ -22,6 +23,7 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(!demo&&adminClick(id))return adminAction(id)
  if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||
     ['reviewRecord','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
  if(id==='postcard'&&state?.phase==='end')return pop('postcard')
@@ -47,7 +49,10 @@ root.addEventListener('click',e=>{
  }
  if(id==='saveProfile')return saveProfile()
  if(id==='resetSwap'){picks=[];return render()}
- if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
+ if(id==='close'){
+  if(!demo&&!adminDismiss())return
+  const back=bookOrigin;bookOrigin='';return pop(back)
+ }
  if(id==='history'&&layer==='ledger')bookOrigin='ledger'
  if(id==='river'&&layer==='book')bookOrigin='book'
  if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
@@ -76,6 +81,7 @@ root.addEventListener('click',e=>{
 })
 
 root.addEventListener('keydown',e=>{
+ if(layer==='ballot')return
  if(playback){
   if(e.key==='Escape')leavePlayback()
   else if(e.target?.tagName!=='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.key)){
@@ -84,7 +90,10 @@ root.addEventListener('keydown',e=>{
   return
  }
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
- if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';return pop('')}
+ if(e.key==='Escape'&&layer&&!savingProfile){
+  if(!demo&&!adminDismiss())return
+  bookOrigin='';return pop('')
+ }
  if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}
  if(e.key==='Enter'&&!layer&&!demo&&e.target?.id==='code'&&!e.isComposing&&e.keyCode!==229){
   e.preventDefault();$('#join').click()

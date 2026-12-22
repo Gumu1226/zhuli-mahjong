@@ -6,6 +6,14 @@ export function server(deal, direction, clock = Date.now, site = false, release,
   // Request IDs authorize seat recovery. Keep only digests, and retain a bounded
   // record of retired IDs so a delayed retry cannot create a replacement seat.
   const entries = new Map(), retired = new Map();
+  // A tab between two polls should see the same goodbye as a waiting one.
+  // A short-lived receipt is scoped to the exact retired room and seat only.
+  const exits = new Map();
+  const receipt=(code,token)=>createHash("sha256").update(code+":"+token).digest("hex");
+  function markExit(g,p,why){
+    exits.set(receipt(g.code,p.token),{why,until:clock()+90000});
+    if(exits.size>4096)exits.delete(exits.keys().next().value);
+  }
   function retire(p) {
     if (!p.entryKey) return;
     entries.delete(p.entryKey);
@@ -13,11 +21,15 @@ export function server(deal, direction, clock = Date.now, site = false, release,
     if (retired.size > 8192) retired.delete(retired.keys().next().value);
   }
   function dropRoom(g) {
-    for (const p of g.players) retire(p);
+    for (const p of g.players) {
+      if(g.closed)markExit(g,p,"dissolved");
+      retire(p);
+    }
     rooms.delete(g.code);
   }
   const cleanup = setInterval(() => {
     limits.clear();
+    for(const [id,item] of exits)if(clock()>=item.until)exits.delete(id);
     for (const g of rooms.values()) if (expired(g)) dropRoom(g);
     for (const [key, time] of retired)
       if (clock() - time >= 3600000) retired.delete(key);
@@ -145,7 +157,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
             code = String(randomInt(10000000, 100000000));
           } while (rooms.has(code));
           rooms.set(code, {
-            code, rules,
+            code, rules, host:0,
             players: [],
             version: 0,
             phase: "wait",
@@ -158,6 +170,11 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       check(typeof code === "string" && /^[1-9]\d{7}$/.test(code), "请输入 8 位房间码");
       if(rooms.has(code) && expired(rooms.get(code)))dropRoom(rooms.get(code));
       const g = rooms.get(code);
+      if(op==="state"&&exits.size&&typeof token==="string"&&/^[a-f0-9]{64}$/.test(token)&&
+        (!g||!g.players.some(q=>q.token===token))){
+        const exit=exits.get(receipt(code,token));
+        if(exit&&clock()<exit.until)res.setHeader("X-Table-Exit",exit.why);
+      }
       check(g, "房间不存在或已过期");
       if (fresh && !replay) {
         check(g.phase === "wait","本桌已开局，请使用原浏览器回座");
@@ -194,7 +211,8 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       check(typeof token === "string" && /^[a-f0-9]{64}$/.test(token), "座位凭据无效");
       const p = g.players.find((q) => q.token === token);
       check(p, "座位凭据无效");
-      if (expireConsents(g,clock())) changed(g);
+      inspectRoom(g,clock());
+      if(g.ballot)check(op!=="act"&&op!=="vote","请先完成桌上投票");
       if (op === "profile") {
         check(!("seat" in body || "me" in body || "i" in body), "只能修改自己的资料");
         check(body.profileVersion === p.profileVersion, "资料已更新，请重新打开");
@@ -204,16 +222,32 @@ export function server(deal, direction, clock = Date.now, site = false, release,
           applyProfile(g,p,name,body.avatar);
           p.profileVersion++;
         }
+      } else if(["manage","proposal","decision"].includes(op)){
+        check(version===g.version,"牌桌有变化，请重新确认");
+        if(op==="manage")manageSeat(g,p,body.order,clock(),q=>{
+          markExit(g,q,"removed");retire(q);
+        });
+        else if(op==="proposal")propose(g,p,body.order,clock());
+        else{
+          const result=decide(g,p,body.order);
+          if(result==="dissolve"){
+            g.closed=true;
+            dropRoom(g);
+            changed(g);
+            res.end(JSON.stringify({leftRoom:true,dissolved:true}));
+            return;
+          }
+          if(result==="restart")restartTable(g,deal||deck,reelId);
+        }
       } else if (op === "vote") {
         check(version === g.version, "牌局已更新，请重新确认");
         vote(g,p,body.yes,deal);
         if(g.phase==="swap"){g.version++;recordTurn(g,reelId)}
       } else if(op === "leave") {
         check(g.phase==="wait" && version===g.version,"开局后保留座位");
-        retire(p);
-        g.players.splice(p.i,1);g.players.forEach((q,i)=>q.i=i);
+        removeSeat(g,p,clock(),retire);
         if(!g.players.length)rooms.delete(code);
-        g.version++;g.active=clock();changed(g);
+        g.active=clock();changed(g);
         res.end(JSON.stringify({leftRoom:true}));return;
       } else if (op === "act") {
         check(version === g.version, "牌局已更新，请重新操作");
@@ -225,19 +259,29 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       const now=clock();
       const back=now-p.seen >= 10000;
       g.active = p.seen = now;
+      if((back||fresh)&&g.phase==="wait")inspectRoom(g,now);
       if ((op !== "state" && !replay) || back) changed(g);
       // Without a sequence header extra tabs use the client's slower polling path.
       const saturated = op === "state" && p.watching >= 3;
+      let held=0;
       if (!saturated && op === "state" && Number.isSafeInteger(body.waitFor) && body.waitFor === g.sequence) {
-        await waitForTable(g,p,res,waitMs);
+        const started=performance.now();
+        const delay=g.ballot?Math.max(1,Math.min(waitMs,g.ballot.expiresAt-now)):waitMs;
+        await waitForTable(g,p,res,delay);
+        held=Math.round(performance.now()-started);
         if (res.destroyed) return;
+        if(g.closed){res.end(JSON.stringify({leftRoom:true,dissolved:true}));return}
         check(rooms.get(code)===g && !expired(g), "房间不存在或已过期");
-        check(g.players[p.i] === p && p.token === token, "座位凭据无效");
+        check(g.players[p.i] === p && p.token === token, p.removed?"座位凭据无效，房主已移除该座位":"座位凭据无效");
+        inspectRoom(g,clock());
       }
+      res.setHeader("X-Table-Held",String(held));
+      if(g.ballot)res.setHeader("X-Table-Now",String(clock()));
       if (!saturated) res.setHeader("X-Table-Seq",String(g.sequence || 0));
       res.end(
         // Only this seat needs to know whether its nickname was generated.
-        JSON.stringify({ ...project(g, p, clock()), replay:seatReel(g,p.i,body.seenReplay),
+        JSON.stringify({ ...project(g, p, clock()), host:g.phase==="wait"?g.host:undefined,ballot:g.ballot,roomNotice:g.roomNotice,
+          replay:seatReel(g,p.i,body.seenReplay),
           autoNick: p.autoNick, token: fresh ? token : undefined }),
       );
     } catch (e) {

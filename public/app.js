@@ -2629,7 +2629,8 @@ function roomNumber(g){
  const digits='<strong>'+room.slice(0,4)+'<wbr>'+room.slice(4)+'</strong>'
  return '<div class="roomNumber" role="group" aria-label="'+(demo?'演示房间':'好友房')+' · '+room+'"><span>'+(demo?'演示房间':'房间码')+'</span>'+
   (demo?digits:btn('roomCopy',digits+symbol(lobbyIcons.copy)))+
-  '<small>'+(demo?'准备后开始示例对局':'轻触复制　·　邀好友入座')+'</small></div>'
+  '<small>'+(demo?'准备后开始示例对局':'轻触复制　·　邀好友入座')+'</small>'+
+  (!demo&&g.me===g.host?btn('manageRoom',symbol(signs.menu)+'房间管理'):'')+'</div>'
 }
 function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
@@ -2644,23 +2645,23 @@ function roster(g,waiting,title,seats){
   const rank=ranked?'<b class="place">'+card.rows.find(row=>row.seat===i).rank+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
   const scores=waiting?'':netCell(q.points,'本局')+(cumulative?netCell(q.total,'累计'):'')
-  return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span><small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
+  return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-host="'+(i===g.host)+'" data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span>'+(waiting&&i===g.host?'<b class="hostTag">房主</b>':'')+'<small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
  }).join('')
  const me=g.players[g.me]
  const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
  const actions=waiting?
   (demo?btn('rules','玩法'):btn('rules','本桌房规')+btn('invite','邀请好友'))+(me.ready?action('取消准备','取消准备'):action('准备','准备','hot')):
-  btn('ledger','得分明细')+btn('book','牌局记录')+(g.final?btn('history','各局战绩','hot'):btn(me.again?'noVote':'vote',me.again?'取消续局':'再来一局',me.again?'':'hot'))
+  btn('ledger','得分明细')+btn('book','牌局记录')+(g.final?btn('history','各局战绩',demo?'hot':'')+(demo?'':btn('restart','原班重开','restartAction hot')):btn(me.again?'noVote':'vote',me.again?'取消续局':'再来一局',me.again?'':'hot'))
  const progress=g.rules?(g.round||1)+' / '+g.rules.rounds+' 局':'第 '+(g.round||1)+' 局'
  const stage=waiting?(g.rules?g.rules.rounds+' 局 · ':'')+countReady+'/4 已准备':(countReady?countReady+'/4 续局':progress)
  const sub=waiting?title:g.final?(ranked?'本场结算 · 排名':'本场结算 · 单局计分'):g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
- const stamp=[g.code,g.phase,g.me,g.round||1,skin,g.solo?'solo':''].join('/')
+ const stamp=[g.code,g.phase,g.me,g.round||1,skin,g.solo?'solo':'',waiting?g.host:''].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
  const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${waiting||demo?btn('audio','声音'):btn('menu','设置')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.
@@ -2812,12 +2813,14 @@ function pop(k,keep=false,listening){
  if(/^river[0-3]$/.test(k)){readerSeat=+k.at(-1);k='river'}
  else if(k==='river'&&!keep)readerSeat=-1
  const prior=layer
+ if(!demo&&prior==='ballot'&&k!=='ballot')clearTimeout(ballotTimer)
  if(prior==='postcard'&&k!=='postcard')dismissReport()
  layer=k
  const panel=$('#overlay');panel.hidden=!k
  $('#desk').inert=!!k
  if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(!demo&&adminLayers.includes(k))return adminDialog(panel,k)
  if(k==='archive')return archiveDialog(panel)
  if(k==='erase'){
   const all=pendingDelete==='*'
@@ -2837,7 +2840,8 @@ function pop(k,keep=false,listening){
  names.quality='画质设置'
  if(k==='quality')body=qualityPanel()
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
-  line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+
+  '<div class="tableAids">'+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'</div>'+
+  (demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
  if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
@@ -2914,7 +2918,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+(use3D?group('',bg,'class="matArt"'):bg)+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
   const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
-  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
+  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+(demo?'':signalBadge())+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -2965,7 +2969,7 @@ function render(){
  const listen=(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
 
  if(stroke&&!canThrow(stroke.i))cancelStroke()
- if(layer&&layer!=='profile'&&(
+ if(layer&&layer!=='profile'&&layer!=='ballot'&&(
     phase!=='wait'&&['invite','leaveConfirm'].includes(layer)||
     phase!=='end'&&['ledger','history','postcard'].includes(layer)||
     layer==='chooseKong'&&!g.actions.some(isSelfKong)||
@@ -3174,6 +3178,7 @@ root.addEventListener('click',e=>{
   return
  }
  if(b.disabled)return
+ if(!demo&&b.dataset.ui==='retry')return adminAction('retry')
  if(playback)return playbackCommand(b.dataset.ui)
  if(['sound','music','ambient','haptic','softer','louder','sayTiles','voiceTry'].includes(b.dataset.ui)||
     b.dataset.ui?.startsWith('voice-'))return toggle(b.dataset.ui)
@@ -3189,6 +3194,7 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(!demo&&adminClick(id))return adminAction(id)
  if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||
     ['reviewRecord','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
  if(id==='postcard'&&state?.phase==='end')return pop('postcard')
@@ -3214,7 +3220,10 @@ root.addEventListener('click',e=>{
  }
  if(id==='saveProfile')return saveProfile()
  if(id==='resetSwap'){picks=[];return render()}
- if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
+ if(id==='close'){
+  if(!demo&&!adminDismiss())return
+  const back=bookOrigin;bookOrigin='';return pop(back)
+ }
  if(id==='history'&&layer==='ledger')bookOrigin='ledger'
  if(id==='river'&&layer==='book')bookOrigin='book'
  if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
@@ -3243,6 +3252,7 @@ root.addEventListener('click',e=>{
 })
 
 root.addEventListener('keydown',e=>{
+ if(layer==='ballot')return
  if(playback){
   if(e.key==='Escape')leavePlayback()
   else if(e.target?.tagName!=='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.key)){
@@ -3251,7 +3261,10 @@ root.addEventListener('keydown',e=>{
   return
  }
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
- if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';return pop('')}
+ if(e.key==='Escape'&&layer&&!savingProfile){
+  if(!demo&&!adminDismiss())return
+  bookOrigin='';return pop('')
+ }
  if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}
  if(e.key==='Enter'&&!layer&&!demo&&e.target?.id==='code'&&!e.isComposing&&e.keyCode!==229){
   e.preventDefault();$('#join').click()
@@ -5625,8 +5638,7 @@ function connection(down){
  if(broken===down)return
  broken=down
  if(down){skipEffects=true;table3D?.sync()}
- const banner=$('.net')
- banner.textContent=down?'网络中断 · 正在重连':''
+ paintConnection(down)
  if(!down)toast('已重新连接')
 }
 const link=()=>location.origin+'/#'+state.code
@@ -5650,15 +5662,194 @@ function change(id){
 }
 function send(action){api('act',action)}
 function home(){bookOrigin='';pop('');state=null;picks=[];selected=undefined;lobby()}
-function forget(room=code){
+// A second tab can rejoin after removal while an old long poll is in flight.
+// Never use the new credential to act from an old view or delete its seat.
+let seatedToken=null
+function forget(room=code,expected=seatedToken){
  try{
-  localStorage.removeItem(key(room))
-  if(stored('recent')===room)localStorage.removeItem('recent')
+  if(token(room)===expected){
+   localStorage.removeItem(key(room))
+   if(stored('recent')===room)localStorage.removeItem('recent')
+  }
  }catch{}
+ seatedToken=null;notice=undefined
  history.replaceState(null,'',use3D?'/?view=3d':'/')
  code='';awaiting=false;connection(false);home()
 }
 let notice, watcher=null, retryTimer, faults=0
+
+let networkDelay,signalLost=false
+
+function recordSignal(elapsed,held=0){
+ const wait=Number(held)
+ if(!Number.isFinite(elapsed)||elapsed<0||!Number.isFinite(wait)||wait<0||wait>elapsed+1)return
+ // Server wait is rounded to milliseconds. Smooth only the remaining round trip.
+ const sample=Math.max(0,elapsed-wait)
+ networkDelay=networkDelay==null?sample:networkDelay+(sample-networkDelay)/4
+ if(!signalLost)paintSignal()
+}
+
+function signalReading(){
+ if(signalLost)return {level:'lost',value:'',detail:'正在重连'}
+ if(networkDelay==null)return {level:'pending',value:'',detail:'等待同步'}
+ const ms=Math.round(networkDelay),value=ms+' ms'
+ const [level,label]=ms<150?['good','流畅']:ms<450?['fair','稍慢']:['slow','延迟较高']
+ return {level,value,detail:label+' · '+value}
+}
+
+function signalPanel(){
+ const {level,detail}=signalReading()
+ return '<div class="line"><span>网络延迟</span><b class="signalRead" data-link="'+level+'">'+detail+'</b></div>'
+}
+function signalBadge(){
+ const {level,value,detail}=signalReading()
+ return '<span class="signalBadge" data-link="'+level+'" role="img" aria-label="网络延迟 '+detail+'">'+value+'</span>'
+}
+
+function paintSignal(){
+ if(typeof $!=='function')return
+ const {level,value,detail}=signalReading()
+ const badge=$('.signalBadge'),read=$('.signalRead')
+ if(badge){
+  if(badge.textContent!==value)badge.textContent=value
+  badge.setAttribute?.('data-link',level)
+  badge.setAttribute?.('aria-label','网络延迟 '+detail)
+ }
+ if(read){
+  if(read.textContent!==detail)read.textContent=detail
+  read.setAttribute?.('data-link',level)
+ }
+}
+function paintConnection(down){
+ signalLost=down
+ if(down)networkDelay=undefined
+ const banner=typeof $==='function'&&$('.net')
+ if(banner){
+  banner.textContent=down?'网络中断 · 正在重连':''
+  if(down)banner.insertAdjacentHTML?.('beforeend','<button type="button" data-ui="retry">立即重试</button>')
+ }
+ paintSignal()
+}
+
+let confirmation=null,ballotTimer=null,ballotEnds=0
+const adminOps=['manage','proposal','decision']
+const adminLayers=['manager','confirmManage','confirmProposal','ballot']
+const adminClick=id=>['manageRoom','confirmManage','dissolve','restart','confirmProposal','approveBallot','rejectBallot','retry'].includes(id)||/^(transfer|remove)-[0-3]$/.test(id)
+function markAdminBusy(lock){
+ for(const button of root.querySelectorAll?.('.adminBox [data-ui=close],.adminBox .navrow [data-ui]')||[])button.disabled=lock
+}
+function adminDismiss(){
+ if(adminOps.includes(busy))return false
+ if(adminOps.includes(queued?.op))queued.cancelled=true
+ return true
+}
+function adminAction(id){
+ if(id==='retry'){
+  if(!busy&&(state||awaiting)){faults=0;api('state')}
+  return
+ }
+ if(broken)return toast('正在重连，请稍候')
+ if(busy&&busy!=='state'||queued)return
+ const g=state
+ if(!g)return
+ if(id==='manageRoom'&&g.phase==='wait'&&g.host===g.me)return pop('manager')
+ if(layer==='manager'&&/^(transfer|remove)-[0-3]$/.test(id)){
+  const [kind,index]=id.split('-'),target=+index
+  confirmation={version:g.version,order:{kind,target,name:g.players[target].name}}
+  bookOrigin='manager'
+  return pop('confirmManage')
+ }
+ if(id==='dissolve'||id==='restart'){
+  confirmation={version:g.version,order:{kind:id}}
+  bookOrigin=layer==='menu'?'menu':''
+  return pop('confirmProposal')
+ }
+ if(id===layer&&confirmation){
+  if(g.version!==confirmation.version){
+   bookOrigin='';pop('')
+   return toast('牌桌已变化，请重新确认')
+  }
+  return api(id==='confirmManage'?'manage':'proposal',confirmation.order)
+ }
+ if(g.ballot&&layer==='ballot'&&['approveBallot','rejectBallot'].includes(id)){
+  return api('decision',{id:g.ballot.id,yes:id==='approveBallot'})
+ }
+}
+function adminDialog(panel,k){
+ const g=state
+ let title,body
+ const close=btn('close',k==='manager'?'返回':'取消','hot')
+ if(k==='manager'){
+  if(g?.phase!=='wait'||g.host!==g.me)return pop('')
+  title='房间管理'
+  const rows=g.players.map((q,i)=>{
+   const control=(action,text,disabled)=>'<button data-ui="'+action+'-'+i+'"'+(disabled?' disabled':'')+'>'+text+'</button>'
+   const status=!q.online?'离线':q.ready?'已准备':'未准备'
+   const buttons=i===g.me?'<b>房主</b>':control('transfer','转交',!q.online)+control('remove','移除',q.online&&q.ready)
+   return '<div class="managerSeat">'+portrait(q.avatar??i)+'<span>'+safe(q.name)+(i===g.me?'（我）':'')+'</span><small>'+status+'</small>'+buttons+'</div>'
+  }).join('')
+  body='<div class="seatTools">'+rows+'</div><small>开局前可移除未准备或离线的玩家。房主离线满 60 秒后，房主将转给最早入座的在线玩家。</small>'
+ }else if(k==='ballot'){
+  if(!g?.ballot)return pop('')
+  const b=g.ballot,open=b.kind==='restart',voted=b.votes[g.me]
+  title=open?'原班重开':'解散房间'
+  const count=b.votes.filter(Boolean).length
+  const rows=g.players.map((q,i)=>'<div class="voter">'+portrait(q.avatar??i)+
+    '<span>'+safe(q.name)+'</span><small class="'+(b.votes[i]?'voted':'')+'">'+
+    (b.votes[i]?i===b.caller?'已发起':'已同意':q.online?'待表态':'离线')+'</small></div>').join('')
+  body='<div class="ballotSummary">'+safe(g.players[b.caller].name)+' 发起　·　'+count+'/4 同意</div>'+
+   '<div class="votes">'+rows+'</div><small>'+(open?'沿用房规和座位，分数归零。':'解散后无法回桌，未完成的本局不计分。')+
+    '一人拒绝或超时将保留原桌。</small><div class="navrow">'+btn('rejectBallot',voted?'撤回并保留原桌':'不同意')+
+    (voted?'<button disabled>已同意</button>':btn('approveBallot',open?'同意重开':'同意解散','hot'))+'</div>'
+ }else{
+  if(!confirmation||!g||g.version!==confirmation.version)return pop('')
+  const {kind,target,name}=confirmation.order
+  if(k==='confirmManage'){
+   const q=g.players[target]
+   if(!q||q.name!==name||g.host!==g.me||g.phase!=='wait'||(kind==='remove'?q.ready&&q.online:!q.online)){
+    bookOrigin='';toast('座位状态已变化，请重新选择')
+    return pop('manager')
+   }
+  }
+  const copy={
+   remove:['移除玩家？','移除「'+safe(name)+'」后会腾出座位，此人仍可通过房间码重新加入。','确认移除'],
+   transfer:['转交房主？','「'+safe(name)+'」将接管房间。你的座位和准备状态会保留。','确认转交'],
+   dissolve:['发起解散投票？','投票期间暂停打牌。60 秒内四人同意才会解散，未完成的本局不计分。已保存的战绩会保留。','发起解散'],
+   restart:['原班重开一场？','四人同意后沿用房号、座位与房规。新一场从 0 分开始，原战绩保留在各自浏览器。','发起重开']
+  }[kind]
+  title=copy[0]
+  body='<div class="orderText">'+copy[1]+'</div><div class="navrow">'+btn(k,copy[2],kind==='remove'||kind==='dissolve'?'win':'hot')+'</div>'
+ }
+ panel.innerHTML='<div class="menu adminBox '+k+'Box" role="dialog" aria-modal="true" aria-label="'+title+'">'+
+  '<div class="menuCap"><h3>'+title+'</h3>'+(k==='ballot'?'<b class="voteClock"></b>':close)+'</div>'+body+'</div>'
+ if(adminOps.includes(busy))markAdminBusy(true)
+ if(k==='ballot')tickBallot()
+}
+function tickBallot(){
+ clearTimeout(ballotTimer)
+ const el=$('.voteClock')
+ if(layer!=='ballot'||!state?.ballot||!el)return
+ const left=Math.ceil((ballotEnds-Date.now())/1000)
+ el.textContent=left>0?left+' 秒':'正在同步'
+ if(left>0)ballotTimer=setTimeout(tickBallot,1000)
+}
+function adminSync(old,g,op,serverNow){
+ if(g.ballot){
+  ballotEnds=Date.now()+Math.max(0,Math.min(60000,g.ballot.expiresAt-(serverNow||Date.now())))
+  if(playback)stopPlayback()
+  bookOrigin=''
+  if(layer!=='ballot')pop('ballot')
+  return
+ }
+ if(layer==='ballot'||(adminOps.includes(op)&&adminLayers.includes(layer))){
+  bookOrigin='';pop('')
+ }
+ if(old?.code!==g.code)return
+ if(g.roomNotice&&old.roomNotice?.version!==g.roomNotice.version)toast(g.roomNotice.text)
+ else if(old.ballot?.kind==='restart'&&g.phase==='swap')toast('已原班重开 · 第 1 局')
+ else if(g.phase==='wait'&&g.host===g.me&&old.host!==old.me)toast('你已成为房主')
+ else if(op==='manage')toast(g.me===g.host?'座位已移除':'房主已转交')
+}
 
 function stopWatch(){
  clearTimeout(retryTimer)
@@ -5674,7 +5865,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
  if(watch&&(busy||watcher||document.hidden))return
  if(!watch)stopWatch()
  if(busy){
-  if(state&&['act','vote','leave','profile'].includes(op)&&busy==='state'&&!queued){
+  if(state&&['act','vote','leave','profile',...adminOps].includes(op)&&busy==='state'&&!queued){
     queued={op,action,version:state.version,code:state.code,round:state.round,me:state.me}
     root.toggleAttribute('data-sending',true)
     if(op==='profile')profileBusy(true)
@@ -5683,6 +5874,14 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
  }
  const fresh=op==='create'||op==='join'
  const edit=op==='profile'
+ const credential=fresh?undefined:seatedToken||token(room)
+ const replaced=()=>{
+  if(fresh||credential===token(room))return false
+  forget(room,credential)
+  toast('本浏览器的座位已变化，请重新回桌')
+  return true
+ }
+ if(replaced())return
  const autoNick=fresh&&!savedNick
  const name=fresh?profileName():edit?action.name:undefined
  const avatar=fresh?savedAvatar:edit?action.avatar:undefined
@@ -5701,16 +5900,18 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
  const controller=globalThis.AbortController?new AbortController():{}
  if(watch)watcher=controller
  else busy=op
+ if(adminOps.includes(op))markAdminBusy(true)
  const timer=controller.abort?setTimeout(()=>controller.abort(),watch?8200:6500):null
  if(op!=='state'||entering)root.toggleAttribute('data-sending',true)
  let done=false
  try{
+  const sent=Date.now(),longPoll=watch&&state&&!broken&&notice
   const post=profile=>fetch('/api',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({op,rules,requestId:attempt?.id,waitFor:watch&&state&&!broken?notice:undefined,
-    code:op==='create'?undefined:room,name:profile.name,avatar:profile.avatar,autoNick:profile.autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(room),
+    code:op==='create'?undefined:room,name:profile.name,avatar:profile.avatar,autoNick:profile.autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:credential,
     action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version,
-    seenReplay:state?.code===room?receivedReplay?.id:undefined}),
+    order:adminOps.includes(op)?action:undefined,seenReplay:state?.code===room?receivedReplay?.id:undefined}),
    signal:controller.signal||globalThis.AbortSignal?.timeout?.(6500)
   })
   let profile=attempt?.candidates.shift()||{name,avatar,autoNick}
@@ -5721,28 +5922,35 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    data=await r.json()
   }
   if(watch&&watcher!==controller)return
+  if(replaced())return
   notice=Number(r.headers?.get?.('X-Table-Seq'))||undefined
   connection(false);awaiting=false;faults=0
+  const held=r.headers?.get?.('X-Table-Held')
+  if(!longPoll||held!=null)recordSignal(Date.now()-sent,Number(held)||0)
   if(data.error){
-   if(op==='state'&&/过期|不存在|凭据无效/.test(data.error))forget(room)
+   const reason=r.headers?.get?.('X-Table-Exit')
+   if(op==='state'&&/过期|不存在|凭据无效|已解散/.test(data.error))forget(room,credential)
    if(attempt&&/入座请求已过期|房间不存在|昵称已占用|房间已满/.test(data.error))attempt.finish()
    if(edit)profileError(data.error)
    else if(op==='join'&&data.error.startsWith('昵称已占用')){
     pop('profile')
     profileError('同桌已有人用这个昵称，请改名后再点加入')
-   }else toast(data.error)
+   }else toast(reason==='dissolved'?'全员同意，房间已解散':reason==='removed'||
+    data.error.includes('房主已移除')?'房主已移除该座位，仍可重新加入':data.error)
    return
   }
-  if(data.leftRoom){forget(room);toast('已离开房间');return}
+  if(data.leftRoom){forget(room,credential);toast(data.dissolved?'全员同意，房间已解散':'已离开房间');return}
   if(op!=='create'&&data.code!==room)throw Error('房间号不一致')
   if(data.token){
    if(op==='create')persist('zhuli-room-rules',JSON.stringify(data.rules))
    localStorage.setItem(key(data.code),data.token);persist('recent',data.code)
+   seatedToken=data.token
    attempt?.finish()
    delete data.token
   }
   if(!state){
    code=data.code
+   seatedToken??=credential
    pop('')
    history.replaceState(null,'',(use3D?'/?view=3d#':'/#')+code)
   }
@@ -5755,12 +5963,14 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
     queued={op:'profile',code:data.code,me:data.me,action:{name:wantedName,avatar:wantedAvatar,profileVersion:0}}
    }else rememberProfile(me.name,me.avatar,data.autoNick)
   }
-  if(edit){pop('');toast('资料已保存')}
+  if(edit){if(layer==='profile')pop('');toast('资料已保存')}
   rememberReplay(data)
-  if(JSON.stringify(state)!==JSON.stringify(data)){
+  if((data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
    if(state?.version!==data.version)selected=undefined
    if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]
+   const old=state
    state=data
+   adminSync(old,data,op,Number(r.headers?.get?.('X-Table-Now')))
    render()
   }
   done=true
@@ -5778,6 +5988,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    return
   }
   busy=false
+  if(adminOps.includes(op))markAdminBusy(false)
   if(entering)lockLobby(false)
   if(op==='act'){
    clearPending()
@@ -5794,7 +6005,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   else if(n&&state){
    launched=null
    clearPending()
-   if(done)toast('牌局已更新，请重新选择')
+   if(done&&!n.cancelled)toast('牌局已更新，请重新选择')
   }
   watchAgain()
  }
@@ -5818,7 +6029,7 @@ function suspend(){
  skipEffects=true
  table3D?.sync()
  stopWatch()
- if(queued?.op==='act')queued.cancelled=true
+ if(queued?.op==='act'||adminOps.includes(queued?.op))queued.cancelled=true
 }
 window.addEventListener?.('pagehide',suspend)
 document.addEventListener('visibilitychange',sync)

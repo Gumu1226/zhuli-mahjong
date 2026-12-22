@@ -43,8 +43,7 @@ function connection(down){
  if(broken===down)return
  broken=down
  if(down){skipEffects=true;table3D?.sync()}
- const banner=$('.net')
- banner.textContent=down?'网络中断 · 正在重连':''
+ paintConnection(down)
  if(!down)toast('已重新连接')
 }
 const link=()=>location.origin+'/#'+state.code
@@ -68,11 +67,17 @@ function change(id){
 }
 function send(action){api('act',action)}
 function home(){bookOrigin='';pop('');state=null;picks=[];selected=undefined;lobby()}
-function forget(room=code){
+// A second tab can rejoin after removal while an old long poll is in flight.
+// Never use the new credential to act from an old view or delete its seat.
+let seatedToken=null
+function forget(room=code,expected=seatedToken){
  try{
-  localStorage.removeItem(key(room))
-  if(stored('recent')===room)localStorage.removeItem('recent')
+  if(token(room)===expected){
+   localStorage.removeItem(key(room))
+   if(stored('recent')===room)localStorage.removeItem('recent')
+  }
  }catch{}
+ seatedToken=null;notice=undefined
  history.replaceState(null,'',use3D?'/?view=3d':'/')
  code='';awaiting=false;connection(false);home()
 }

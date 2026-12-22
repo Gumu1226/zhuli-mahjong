@@ -1406,3 +1406,92 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-tight] .archiveBox button{min-height:max(30px,3.87cqw);padding-block:.16em}
 #jade[data-tight] .archiveBox .menuCap h3{margin:0}
 #jade[data-tight] .matchRow{padding-block:.68cqw}
+
+#jade .guest .hostTag{
+ padding:.1em .43em;font-size:clamp(10px,1.4cqw,22px);font-weight:600;letter-spacing:.09em;
+ color:var(--light);background:var(--well);border-radius:.4em;border:1px solid var(--edge)
+}
+#jade .gathering .roomNumber [data-ui=manageRoom]{
+ background:var(--well);border-radius:var(--curve);border:1px solid var(--edge);margin-top:.46cqw;
+ font-size:clamp(12px,1.72cqw,26px);padding:.36em 1.16em;min-height:clamp(34px,4.6cqw,69px)
+}
+#jade .awards .rosterActions:has(.restartAction){gap:.57cqw}
+#jade .awards .rosterActions:has(.restartAction) button{padding-inline:.33em;font-size:clamp(12px,1.76cqw,27px);white-space:nowrap}
+#jade .menu .networkRow{display:flex;gap:1.55cqw;align-items:center;border-bottom:1px solid #fff6ce24;padding-block:.4cqw}
+#jade .menu .networkRow .line{flex:1;border:0}
+#jade .networkRow button{min-height:clamp(32px,4.58cqw,70px);padding:.22em .85em}
+#jade .menu.adminBox{width:66cqw;max-width:95%}
+#jade .adminBox small{font-size:clamp(11px,1.53cqw,24px);line-height:1.54}
+#jade .seatTools{margin-bottom:.74cqw}
+#jade .managerSeat{
+ display:flex;align-items:center;gap:1.15cqw;padding-block:.47cqw;border-bottom:1px solid #fff6ce24
+}
+#jade .adminBox .portrait{width:clamp(27px,4.42cqw,72px);height:auto;aspect-ratio:1;flex:none}
+#jade .adminBox :is(.managerSeat,.voter)>span{
+ min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(12px,1.84cqw,28px)
+}
+#jade .managerSeat span{flex:1}
+#jade .managerSeat small{margin-right:1.6cqw}
+#jade .managerSeat button{
+ padding:.26em .83em;width:9.5cqw;min-height:clamp(34px,4.53cqw,68px);font-weight:650
+}
+#jade .adminBox button:disabled{opacity:.5}
+#jade .managerSeat b{width:20.15cqw;font-size:.92em;text-align:center;color:var(--light)}
+#jade .orderText{line-height:1.68;margin:2cqw auto;padding-inline:.58cqw}
+#jade .adminBox .navrow button{min-width:14cqw;min-height:clamp(35px,4.83cqw,69px)}
+#jade .voteClock{color:var(--light);font-variant-numeric:tabular-nums}
+#jade .ballotSummary{text-align:center;font-size:1.02em}
+#jade .votes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8cqw;margin-block:1cqw}
+#jade .voter{
+ display:grid;justify-items:center;gap:.45cqw;padding:.87cqw .5cqw;background:var(--well);
+ border:1px solid transparent;border-radius:min(var(--curve),1.17cqw)
+}
+#jade .voter:has(.voted){border-color:var(--edge)}
+#jade .voter span{max-width:100%}
+#jade .voter .voted{color:var(--light)}
+#jade[data-short] .menu.menuBox:has(.networkRow){width:72%;padding-block:.74cqw}
+#jade[data-short] .menu.menuBox:has(.networkRow) .line{margin:0;padding-block:.18cqw}
+#jade[data-short] .menu.menuBox:has(.networkRow) .looks{margin:0}
+#jade[data-short] .adminBox .managerSeat{padding-block:.28cqw}
+#jade[data-tight] .adminBox .managerSeat button{min-height:32px;padding-block:.1em}
+#jade[data-tight] .adminBox .portrait{width:3.36cqw}
+#jade[data-tight] .adminBox small{font-size:clamp(11px,1.44cqw,18px);line-height:1.36}
+#jade[data-tight] .menu.menuBox:has(.networkRow) button{min-height:clamp(28px,3.36cqw,40px);padding-block:.09em}
+#jade[data-tight] .menu .networkRow{padding-block:.12cqw}
+#jade[data-tight] .seatTools{margin-bottom:.33cqw}
+
+#jade .tableAids{display:grid;grid-template-columns:1fr 1fr;gap:2.25cqw}
+#jade .tableAids .line+.line{padding-left:2.2cqw;position:relative}
+#jade .tableAids .line+.line:before{content:"";position:absolute;left:0;top:20%;height:60%;border-left:1px solid #fff6ce24}
+#jade[data-tight] .menu.ballotBox .votes{margin-block:.47cqw}
+#jade[data-tight] .menu.ballotBox .voter{gap:.16cqw;padding-block:.45cqw}
+@container (max-width:740px){
+ #jade .menu.menuBox:has(.networkRow){width:74%;padding-block:.8cqw}
+ #jade .menu.menuBox:has(.networkRow) button:not(.avatarChoice){min-height:38px}
+ #jade .menu.menuBox:has(.networkRow) .looks{margin-block:.53cqw}
+}
+
+#jade .net:not(:empty){
+ display:flex;align-items:center;gap:1.3cqw;white-space:nowrap;
+ top:calc(var(--safe-t) + .65cqw);padding:.32cqw .47cqw .32cqw 1.18cqw
+}
+#jade .net button{
+ pointer-events:auto;font:inherit;font-weight:650;min-height:clamp(32px,3.7cqw,55px);
+ padding:.32cqw 1cqw;border:0;background:var(--light);color:var(--text);box-shadow:none
+}
+#jade .signalBadge{
+ position:absolute;right:11%;top:4%;pointer-events:none;display:flex;gap:.32cqw;
+ align-items:center;font:600 clamp(10px,.92cqw,15px)/1 system-ui;white-space:nowrap
+}
+#jade .signalBadge:before{
+ content:"";width:clamp(8px,1cqw,16px);height:clamp(6px,.74cqw,12px);
+ background:linear-gradient(90deg,currentColor var(--bars,100%),#fff4 0);
+ clip-path:polygon(0 100%,0 69%,24% 69%,24% 100%,38% 100%,38% 35%,62% 35%,62% 100%,76% 100%,76% 0,100% 0,100% 100%)
+}
+#jade .line .signalRead,#jade .signalBadge{font-variant-numeric:tabular-nums;color:var(--link-color,var(--muted))}
+#jade [data-link=good]{--link-color:#95f5c9}
+#jade [data-link=fair]{--link-color:#ffda86;--bars:70%}
+#jade [data-link=slow]{--link-color:#ffad98;--bars:30%}
+#jade .signalBadge[data-link=lost]:before{content:"×";clip-path:none;background:none;height:auto;color:#ffad98;font:700 clamp(9px,1cqw,14px)/1 system-ui}
+#jade[data-short] .signalBadge{font-size:0}
+@container(max-width:980px){#jade .signalBadge{font-size:0}}

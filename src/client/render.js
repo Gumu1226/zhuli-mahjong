@@ -41,7 +41,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+(use3D?group('',bg,'class="matArt"'):bg)+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
   const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
-  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
+  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+(demo?'':signalBadge())+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -92,7 +92,7 @@ function render(){
  const listen=(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
 
  if(stroke&&!canThrow(stroke.i))cancelStroke()
- if(layer&&layer!=='profile'&&(
+ if(layer&&layer!=='profile'&&layer!=='ballot'&&(
     phase!=='wait'&&['invite','leaveConfirm'].includes(layer)||
     phase!=='end'&&['ledger','history','postcard'].includes(layer)||
     layer==='chooseKong'&&!g.actions.some(isSelfKong)||
