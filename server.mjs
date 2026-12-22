@@ -4,7 +4,7 @@ import { brotliCompressSync, gzipSync, constants as zlib } from "node:zlib";
 import { randomBytes, randomInt, createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { act, project, vote } from "./game.mjs";
+import { act, project, vote, roomRules } from "./game.mjs";
 const files = new Map(
   ["index.html", "app.js", "style.css", "rules.txt"].map((name, i) => [
     i ? "/" + name : "/",
@@ -233,6 +233,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       check(body && typeof body === "object", "格式错误");
       let { op, code, token, name, version, action } = body;
       const fresh = op === "create" || op === "join";
+      check(op === "create" || !("rules" in body), "房规只能在建房时设置");
       if (fresh || op === "profile") {
         const a = body.avatar;
         check((fresh && a === undefined) || (Number.isInteger(a) && a >= 0 && a < 4), "请从四个头像中选择");
@@ -244,6 +245,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
           check(fresh && body.autoNick === true && /^竹友[0-9]{2}$/.test(name), "默认昵称无效");
         }
         if (op === "create") {
+          const rules = roomRules(body.rules);
           // Synchronous check after the request body is complete. No await until rooms.set.
           check(!site || !release?.paused(), "牌桌正在更新，请稍后再建房");
           if(site){
@@ -255,7 +257,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
             code = String(randomInt(10000000, 100000000));
           } while (rooms.has(code));
           rooms.set(code, {
-            code,
+            code, rules,
             players: [],
             version: 0,
             phase: "wait",

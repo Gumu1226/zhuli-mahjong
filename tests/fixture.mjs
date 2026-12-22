@@ -7,6 +7,20 @@ export function fixture() {
     8, 9, 10, 11, 12, 12, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 14, 7, 7, 8, 8, 9,
     9, 10, 10, 11, 11, 13, 13, 15, 14, 15,
   ];
+  return prepare(start)
+}
+// B pungs A's one of characters. C and D pass, then both rob B's
+// fourth copy on the next orbit. This deal is used only by tests.
+export function robFixture(){
+  return prepare([
+    0,18,19,20,21,22,23,24,25,26,18,19,20,21,
+    0,0,4,5,6,7,8,9,10,11,12,13,14,
+    1,2,3,4,5,6,7,8,9,10,11,12,12,
+    1,2,3,4,5,9,10,11,13,14,15,16,16,
+    26,25,15,0,
+  ])
+}
+function prepare(start){
   const rest = deck();
   for (const t of start) {
     const i = rest.indexOf(t);
@@ -19,7 +33,7 @@ export function fixture() {
   const packets=final.map((h,i)=>h.splice(i===0?1:0,3))
   return final.flatMap((h,i)=>packets[(i+1)%4].concat(h)).concat(start,rest);
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)server(fixture,()=>1).listen(0, "127.0.0.1", function () {
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)server(process.argv[2]==='rob'?robFixture:fixture,()=>1).listen(0, "127.0.0.1", function () {
   console.log(this.address().port);
 });
 

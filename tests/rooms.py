@@ -87,6 +87,55 @@ def compare(browser,view):
     report(name,data)
     page.close()
 
+def check_setup(p,skin):
+    def seen():
+        box=p.locator('.setupBox')
+        expect(box).to_be_visible()
+        errors=box.evaluate("""el=>{
+          const inner=el.getBoundingClientRect()
+          const problems=[]
+          if(el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)problems.push(['scroll',el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth])
+          for(const b of el.querySelectorAll('button')){
+            const r=b.getBoundingClientRect()
+            if(r.left<inner.left||r.right>inner.right+1||r.bottom>inner.bottom+1||r.height<28||b.scrollWidth>b.clientWidth+2||b.scrollHeight>b.clientHeight+2)problems.push([b.innerText,r.width,r.height,b.scrollHeight])
+            if(!b.disabled&&!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))problems.push(b.innerText+' covered')
+          }
+          return problems
+        }""")
+        assert not errors,errors
+    def choose(code):p.locator('[data-ui="cfg-'+code+'"]').tap()
+    p.locator('#create').tap()
+    seen()
+    if skin=='moon':snap(p,'setup')
+    choose('rounds-0')
+    expect(p.locator('[data-ui=cfg-cumulative-0]')).to_be_disabled()
+    choose('rounds-3')
+    choose('cap-2')
+    choose('self-1')
+    choose('page-1')
+    seen()
+    choose('kong')
+    expect(p.locator('[data-ui=cfg-transfer]')).to_be_disabled()
+    expect(p.locator('[data-ui=cfg-refund]')).to_have_attribute('aria-pressed','false')
+    if skin=='moon':snap(p,'extras')
+    choose('page-2')
+    seen()
+    choose('sea')
+    if skin=='moon':snap(p,'fans')
+    if skin=='moon':
+        for w,h,l,b in [(844,283,59,19),(568,320,0,0),(667,260,0,0),(1180,820,0,20)]:
+            frame(p,w,h,l,l,b)
+            for tab in (0,1,2):
+                choose('page-'+str(tab))
+                seen()
+                if (w,tab)==(844,0):snap(p,'tinyRules')
+        frame(p,852,371)
+    choose('default')
+    expect(p.locator('[data-ui=cfg-rounds-1]')).to_have_attribute('aria-pressed','true')
+    p.locator('.setupBox [data-ui=close]').tap()
+    expect(p.locator('[data-ui=confirmRoom]')).to_have_count(0)
+    print('PASS rules editor layout, dependencies, cancel and reset',skin,flush=True)
+
 def check_room(p,origin,skin):
     assets=[]
     def observe(req):
@@ -123,6 +172,7 @@ def check_room(p,origin,skin):
     frame(p,852,371)
     await_ready(p)
     snap(p,skin+'-home')
+    check_setup(p,skin)
     expect(p.locator('.profileTag small')).to_have_text(nickname)
     if skin=='moon':
         p.locator('.profileTag').tap()
@@ -134,10 +184,17 @@ def check_room(p,origin,skin):
         expect(p.locator('.profileTag small')).to_have_text(nickname)
         expect(p.locator('.profileTag .p0')).to_be_visible()
     p.locator('#create').tap()
+    p.locator('[data-ui=confirmRoom]').tap()
     expect(p.locator('[data-ui=invite]')).to_be_visible()
     expect(p.locator('.guest .vacant')).to_have_count(3)
     expect(p.locator('.guest').first).to_contain_text(nickname)
     snap(p,skin+'-friends')
+    if skin=='moon':
+        snap(p,'friends')
+        p.locator('[data-ui=rules]').tap()
+        expect(p.locator('.roomCard')).to_contain_text('4 局累计')
+        snap(p,'ruleSheet')
+        p.locator('.rulesBox [data-ui=close]').tap()
     p.locator('.guest.empty').first.tap(position={'x':15,'y':16})
     expect(p.locator('[data-ui=copyCode]')).to_contain_text(p.url.split('#')[1])
     # Capture clipboard writes inside the isolated test page only.
@@ -342,6 +399,7 @@ def check_guests(browser,origin):
                     expect(p.locator('#code')).to_have_value(code)
                     expect(p.locator('.profileTag .p2')).to_be_visible()
             p.locator('#join' if i else '#create').tap()
+            if not i:p.locator('[data-ui=confirmRoom]').tap()
             expect(p.locator('.guest').nth(i)).to_contain_text(nickname+'（我）')
             if not i:code=p.url.split('#')[1]
             assert p.evaluate("localStorage.getItem('bamboo-guest')")==nickname
@@ -365,6 +423,7 @@ def check_guests(browser,origin):
         p.locator('#profileName').press('Enter')
         expect(p.locator('.profileTag small')).to_have_text('竹友98')
         p.locator('#create').tap()
+        p.locator('[data-ui=confirmRoom]').tap()
         expect(p.locator('.guest').first).to_contain_text('竹友98（我）')
         a=pages[0]
         a.goto(p.url.replace('/#','/?from=second#'))
@@ -396,6 +455,7 @@ def check_guests(browser,origin):
                 p.reload()
                 expect(p.locator('.profileTag small')).to_have_text('晚风')
                 p.locator('#create').tap()
+                p.locator('[data-ui=confirmRoom]').tap()
                 expect(p.locator('.guest').first).to_contain_text('晚风')
                 code=p.url.split('#')[1]
         expect(p.locator('#code')).to_have_value(code)

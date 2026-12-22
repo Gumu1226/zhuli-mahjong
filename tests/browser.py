@@ -133,8 +133,25 @@ def game(browser,fixture):
                     expect(p.locator('#jade[data-invited]')).to_have_count(1)
                     expect(p.locator('#code')).to_have_value(a.url.split('#')[1])
                 click(p,'加入' if i else '创建房间')
+                if not i:
+                    expect(p.locator('.setupBox')).to_be_visible()
+                    if not fixture:
+                        p.locator('[data-ui=cfg-rounds-2]').tap()
+                        p.locator('[data-ui=cfg-cap-2]').tap()
+                        p.locator('[data-ui=cfg-self-1]').tap()
+                        p.locator('[data-ui=cfg-page-1]').tap()
+                        p.locator('[data-ui=cfg-rob]').tap()
+                    click(p,'确认建房')
                 expect(p.locator('h2')).to_be_visible()
                 assert state(p)['me']==i
+                rule=state(p)['rules']
+                assert rule['rounds']==(4 if fixture else 8)
+                assert rule['rob']==fixture and rule['cap']==(3 if fixture else 5)
+                if not fixture:
+                    click(p,'本桌房规')
+                    expect(p.locator('.roomCard')).to_contain_text('8 局累计 · 5 番封顶 · 自摸加番')
+                    expect(p.locator('.roomCard')).to_contain_text('关闭抢杠胡')
+                    click(p,'返回')
                 assert state(p)['players'][i]['avatar']==(i+2)%4
                 if i==0:
                     click(p,'邀请好友')
@@ -179,8 +196,8 @@ def game(browser,fixture):
                 expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 expect(p.locator('.handKey')).to_have_count(13+(i==0))
                 s=state(p)
-                assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round'.split())
-                assert all(set(q)<=set('name avatar ready online points won river n chosen missing meld'.split()) for q in s['players'])
+                assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round rules'.split())
+                assert all(set(q)<=set('name avatar ready online points total won river n chosen missing meld'.split()) for q in s['players'])
                 assert 'error' in state(p,token='0'*64)
                 assert 'error' in state(p,op='join',name='竹0')
                 assert 'error' in state(p,op='join',name='新客')
@@ -262,11 +279,56 @@ def game(browser,fixture):
                 for p in pages:
                     click(p,'得分明细')
                     expect(p.locator('.bill')).to_have_count(3)
+                    if p==d:
+                        local_frame(p,'ledger')
+                        click(p,'各局战绩')
+                        p.locator('summary.scoreGrid').first.tap()
+                        expect(p.locator('details[open] .bill')).to_have_count(3)
+                        local_frame(p,'standings')
+                        click(p,'返回')
                     click(p,'返回')
                     click(p,'再来一局')
                 for i,p in enumerate(pages):
                     expect(p.locator('.handKey')).to_have_count(14 if i==0 else 13)
                     assert state(p)['round']==2
+                    assert [q['total'] for q in state(p)['players']]==[-11,1,10,0]
+                # Three further real rounds with deterministic hands. Exercise all
+                # four seat tokens, the end-of-match stop and history after reload.
+                for rnd in (2,3,4):
+                    for p in pages:
+                        expect(p.locator('.handKey')).to_have_count(14 if p==a else 13)
+                        for k in (0,1,2):p.locator('[data-pick="'+str(k)+'"]').tap()
+                        click(p,'确认换牌')
+                    for p in pages:click(p,'缺筒' if p==a else '缺条')
+                    tile=a.locator('.handKey:enabled').first
+                    tile.tap()
+                    a.locator('[data-a="打0"]').tap()
+                    click(b,'胡')
+                    click(c,'自摸')
+                    click(d,'自摸')
+                    for p in pages:
+                        expect(p.locator('[data-ui=ledger]')).to_be_visible()
+                        assert [q['total'] for q in state(p)['players']]==[-11*rnd,rnd,10*rnd,0]
+                        if rnd<4:click(p,'再来一局')
+                b.reload()
+                expect(b.locator('.cap h2')).to_contain_text('本场结算')
+                expect(b.locator('[data-ui=vote]')).to_have_count(0)
+                expect(b.locator('.scoreList .guest').first).to_contain_text('竹2')
+                local_frame(b,'final')
+                click(b,'各局战绩')
+                expect(b.locator('details')).to_have_count(4)
+                expect(b.locator('.overall')).to_contain_text('-44')
+                local_frame(b,'finalScore')
+                b.locator('summary.scoreGrid').first.tap()
+                expect(b.locator('details[open] .bill')).to_have_count(3)
+                expect(b.locator('details[open] .bill').first).to_contain_text('白露 点炮付 1 分')
+                a.locator('.soundspot [data-ui=profile]').tap()
+                a.locator('#profileName').fill('青露')
+                click(a,'保存')
+                expect(b.locator('details[open] .bill').first).to_contain_text('青露 点炮付 1 分')
+                expect(b.locator('.overall')).to_contain_text('-44')
+                assert 'error' in state(b,op='vote',yes=True,version=state(b)['version'])
+                print('PASS match of four hands, reconnect, ranking, ledger and hard stop',flush=True)
             for p in pages:
                 assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 p.context.close()
@@ -275,8 +337,68 @@ def game(browser,fixture):
         finally:
             proc.terminate()
 
+def rob_match(browser):
+    env=dict(os.environ,HOST='127.0.0.1',PORT='18789')
+    with subprocess.Popen(['node','tests/fixture.mjs','rob'],env=env,stdout=subprocess.PIPE,text=True) as proc:
+        pages=[]
+        errors=[]
+        try:
+            origin='http://127.0.0.1:'+proc.stdout.readline().strip()
+            for i in range(4):
+                p=browser.new_page(viewport=dict(width=852,height=303),is_mobile=True,has_touch=True,reduced_motion='reduce')
+                pages.append(p)
+                p.on('pageerror',lambda e:errors.append(str(e)))
+                p.set_default_timeout(7500)
+                p.goto(pages[0].url if i else origin)
+                if not i:
+                    click(p,'创建房间')
+                    p.locator('[data-ui=cfg-rounds-0]').tap()
+                    click(p,'确认建房')
+                else:click(p,'加入')
+                click(p,'准备')
+            a,b,c,d=pages
+            for p in pages:
+                for i in range(3):p.locator('[data-pick="'+str(i)+'"]').tap()
+                click(p,'确认换牌')
+            for p in pages:click(p,'缺筒' if p==a else '缺条')
+            def play(p,face):
+                p.locator('.handKey:enabled[aria-label="'+face+'"]').first.tap()
+                click(p,'打出 '+face)
+            play(a,'1万')
+            click(b,'碰')
+            click(c,'过')
+            click(d,'过')
+            play(b,'6筒')
+            play(c,'9条')
+            play(d,'8条')
+            play(a,'7筒')
+            click(b,'补杠 1万')
+            expect(c.locator('[data-a="胡"]')).to_have_text('抢杠胡')
+            expect(c.locator('.turnIndicator')).to_contain_text('抢杠')
+            assert state(c)['actions']==['胡','过'] and state(c)['rob']
+            assert not c.locator('.fx').text_content()
+            assert c.locator('.discardTile').count()==4
+            assert c.locator('.discardTile .echo').count()==4
+            local_frame(c,'rob')
+            click(c,'抢杠胡')
+            expect(c.locator('.stat')).to_contain_text('已回应')
+            d.reload()
+            click(d,'抢杠胡')
+            expect(b.locator('.seat').nth(2)).to_contain_text('抢杠胡')
+            expect(c.locator('h2')).to_contain_text('观战')
+            q=state(c)
+            assert [p['points'] for p in q['players']]==[0,-4,2,2]
+            assert q['players'][1]['meld']==[dict(kind='碰',t=0)]
+            assert q['turn']==0 and q['actions']==[] and not q['rules']['cumulative']
+            assert not errors,errors
+            print('PASS rules robbing a kong, two wins, midway reconnect and intact pung',flush=True)
+        finally:
+            for p in pages:p.context.close()
+            proc.terminate()
+
 with sync_playwright() as pw:
     engine=os.getenv('BROWSER','chromium')
     browser=getattr(pw,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
     game(browser,True)
     game(browser,False)
+    rob_match(browser)

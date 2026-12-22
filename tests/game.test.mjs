@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { score, act, actions, project, vote, deck } from "../game.mjs";
+import { score, act, actions, project, vote, deck, roomRules } from "../game.mjs";
 function table() {
   return {
     phase: "wait",
@@ -64,9 +64,15 @@ test("缺门强制、暗杠投影、补摸、补杠", () => {
   assert.equal(a.hand.at(-1), 22);
   assert.equal(a.meld[1].kind, "补杠");
 });
-test("100 个随机整局 · 终止、零和、牌张不重不漏", () => {
+test("100 个随机整局 · 多种房规、逐笔核账、胡后锁分、终止、零和、牌张不重不漏", () => {
   for (let n = 0; n < 100; n++) {
     const g = table();
+    g.rules = roomRules({
+      cap:3+n%3, self:n%2 ? "fan" : "base", roots:n%5!==2, hook:n%7!==3,
+      kong:n%6!==1, rob:n%4!==2, transfer:n%3!==1, refund:n%5!==3,
+      ready:n%4!==1, pig:n%5!==4, sea:n%7!==2, bloom:n%6!==3, cannon:n%7!==1
+    });
+    const locked = new Map();
     for (const p of g.players) act(g, p, "准备");
     for (const p of g.players) {
       const opts=actions(g,p)
@@ -81,13 +87,26 @@ test("100 个随机整局 · 终止、零和、牌张不重不漏", () => {
       act(
         g,
         p,
-        moves.find((a) => !a.startsWith("打")) ||
+        moves.find(a=>a==="胡"||a==="自摸"||a.includes("杠")) ||
+          moves.find((a) => !a.startsWith("打")) ||
           moves[Math.floor(Math.random() * moves.length)],
       );
       assert.equal(
         g.players.reduce((s, q) => s + q.points, 0),
         0,
       );
+      const balance = [0,0,0,0];
+      for (const row of g.ledger || []) {
+        for (const i of row.payers) {
+          balance[i] -= row.amount;
+          balance[row.winner] += row.amount;
+        }
+      }
+      for (const q of g.players) {
+        assert.equal(q.points, balance[q.i]);
+        if (locked.has(q)) assert.equal(q.points, locked.get(q));
+        if (q.won) locked.set(q, q.points);
+      }
       const tiles = g.wall.concat(
         g.players.flatMap((q) => [
           ...q.hand,
@@ -200,5 +219,5 @@ test("牌墙耗尽时最后一张能胡，不能碰杠",()=>{
  assert.deepEqual(actions(g,c),[])
  assert.deepEqual(actions(g,b),['胡','过'])
  act(g,b,'胡');assert.equal(g.phase,'end')
- assert.equal(b.points,1);assert.equal(a.points,-1)
+ assert.equal(b.points,2);assert.equal(a.points,-2);assert.match(b.won,/海底炮/)
 })

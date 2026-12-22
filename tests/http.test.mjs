@@ -306,3 +306,48 @@ test("七份运行文件均符合首次安装与自动更新的尺寸要求",()=
    assert(size>0&&size<500000,file+' '+size+' bytes')
  }
 })
+
+test('房主建房锁定规则。拒绝非法设置、客人改规则和旧票，跨局重连可查累计',async()=>{
+ await serve(async(_,call)=>{
+  for(const rules of [4,[],null,{cap:1},{rounds:3},{self:'win'},{ready:'true'},{rate:999},{rob:0}]){
+   assert((await call({op:'create',name:'主',rules})).error)
+  }
+  const rules={rounds:4,cap:5,self:'fan',rob:false,kong:false}
+  const a=await call({op:'create',name:'主',rules})
+  const {code}=a
+  assert.equal(a.rules.rounds,4);assert.equal(a.rules.cap,5)
+  assert(!a.rules.kong&&!a.rules.refund&&!a.rules.transfer&&!a.rules.rob)
+  assert((await call({op:'join',name:'客人',code,rules})).error)
+  const seats=[a]
+  for(let i=1;i<4;i++)seats.push(await call({op:'join',name:'客'+i,code}))
+  const read=(i,x={})=>call({op:'state',code,token:seats[i].token,...x})
+  const play=async(i,action)=>{
+   const view=await read(i)
+   const next=await read(i,{op:'act',version:view.version,action})
+   assert(!next.error,next.error);return next
+  }
+  for(let i=0;i<4;i++){
+   assert.deepEqual((await read(i)).rules,a.rules)
+   assert((await read(i,{op:'act',rules:{cap:4},version:a.version,action:'准备'})).error)
+   await play(i,'准备')
+  }
+  for(let round=1;round<=4;round++){
+   for(let i=0;i<4;i++)await play(i,'换0,1,2')
+   for(let i=0;i<4;i++)await play(i,i?'缺2':'缺1')
+   await play(0,'打0');await play(1,'胡');await play(2,'自摸');await play(3,'自摸')
+   const end=await read(2)
+   assert.equal(end.final,round===4)
+   assert.equal(end.history.length,round-1)
+   assert.deepEqual(end.players.map(p=>p.points),[-17,1,16,0])
+   assert.deepEqual(end.players.map(p=>p.total),[-17*round,round,16*round,0])
+   for(const prev of end.history){
+    assert.deepEqual(Object.keys(prev).sort(),['ledger','round','scores'])
+    assert.deepEqual(prev.scores,[-17,1,16,0])
+    assert(!/"(hand|token|wall|meld|offer|river|reply|last|t)"\s*:/.test(JSON.stringify(prev)))
+   }
+   const next=()=>Promise.all(seats.map((_,i)=>read(i,{op:'vote',version:end.version,yes:true})))
+   if(round===4){assert((await next()).every(q=>q.error));assert.deepEqual((await read(2)),end)}
+   else{assert((await next()).every(q=>!q.error));assert((await next()).every(q=>q.error))}
+  }
+ })
+})

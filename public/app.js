@@ -381,11 +381,12 @@ function racks(p,d,g){
 
 function mostRecent(g){
  const last=g.last
+ if(g.rob)return null // A pending supplemental kong is not a discard.
  if(!last||g.players[last.i]?.river.at(-1)!==last.t)return null
  return g.log.at(-1)?.includes(' 打出 ')?last:null
 }
 function compass(g,d,left,ask=false){
- const {mid,hubH:h,hubW:w}=arena(),last=mostRecent(g),c=tint(),half=w/2
+ const {mid,hubH:h,hubW:w}=arena(),last=g.rob?g.last:mostRecent(g),c=tint(),half=w/2
  const moon=skin==='moon',silk=skin==='silk'
  const a=h/2,cut=clamp(h*.15,12,26)
  const outline='M'+(-half+cut)+' '+(-a)+'H'+(half-cut)+'l'+cut+' '+cut+'V'+(a-cut)+'l-'+cut+' '+cut+'H'+(cut-half)+'l-'+cut+' -'+cut+'V'+(cut-a)+'Z'
@@ -397,7 +398,7 @@ function compass(g,d,left,ask=false){
  const radius=clamp(h*.405,32,71+9*extraRoom())
  const tx=last?(moon?h*.46:radius*.92):0
  const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
- const title=last?source+' '+label(last.t):'血战到底'
+ const title=last?(g.rob?'抢杠 ':source+' ')+label(last.t):'血战到底'
  const slot=-half+(moon?a:radius+17)
  let body=group('translate(1 6)',plate('#000e17','#000e17',4),'opacity=".46"')+
    plate('url(#metal)','url(#gilt)',moon?1.65:3.2)
@@ -545,7 +546,7 @@ function board(g){
   path('M10 0L26 -13L42 0V15H14V0M23 14V3H32V14','none',edge(tint().trim,3))+
   txt(54,9,g.code,26,'#fffbea','sans-serif',650,'start')+
   path('M216 -13V13','none',edge('#ffffff55',1.4))+
-  txt(250,8,(g.round||1)+' 局',21,tint().light,'sans-serif',500))
+  txt(250,8,(g.round||1)+(g.rules?'/'+g.rules.rounds:'')+' 局',g.rules?18:21,tint().light,'sans-serif',500))
  content+=(swapping?swapBoard(g):compass(g,active,g.left,g.phase==='ask'))+badge
  drawnTable={view,art:content}
  return content
@@ -601,7 +602,13 @@ function groups(h) {
   take(seq, t + 2);
   return groups(seq);
 }
-function score(p, extra) {
+const defaultRoom = Object.freeze({
+  rounds: 4, cumulative: true, cap: 3, self: "base",
+  kong: true, transfer: true, refund: true, rob: true,
+  pig: true, ready: true, roots: true, hook: true,
+  bloom: true, cannon: true, sea: true
+});
+function score(p, extra, rules = defaultRoom, event = {}) {
   const h = [...p.hand, ...(extra === undefined ? [] : [extra])].sort(
     (a, b) => a - b,
   );
@@ -626,13 +633,26 @@ function score(p, extra) {
     })
   )
     return;
-  const pure = [...types, ...p.meld.map((m) => m.t)].every(
-    (t) => suit(t) === suit(h[0]),
-  );
-  return {
-    name: (pure ? "清一色·" : "") + (seven ? "七对" : pung ? "碰碰胡" : "平胡"),
-    points: 2 ** Math.min(3, (pure ? 2 : 0) + (seven ? 2 : pung ? 1 : 0)),
-  };
+  const all = h.concat(p.meld.flatMap(m => Array(m.kind === "碰" ? 3 : 4).fill(m.t)));
+  if (all.some(t => suit(t) === p.missing)) return;
+  const pure = all.every(t => suit(t) === suit(h[0]));
+  const roots = rules.roots ? [...new Set(all)].filter(t => count(all,t) === 4).length : 0;
+  const name = seven ? (roots ? "龙七对" : "七对") : pung ? "碰碰胡" : "平胡";
+  const parts = [name];
+  let fan = seven ? 2 : pung ? 1 : 0;
+  const plus = (s,n=1) => { parts.push(s); fan += n; };
+  if (pure) { parts.unshift("清一色"); fan += 2; }
+  if (roots) plus(roots+"根", roots);
+  if (rules.hook && p.meld.length === 4) plus("金钩钓");
+  if (event.rob) plus("抢杠胡");
+  if (event.kong && !event.rob) {
+    if (event.self && rules.bloom) plus("杠上花");
+    if (!event.self && rules.cannon) plus("杠上炮");
+  }
+  if (event.last && rules.sea) plus(event.self ? "海底捞月" : "海底炮");
+  if (event.self && rules.self === "fan") plus("自摸加番");
+  const paidFan = Math.min(rules.cap, fan);
+  return {name: parts.join("·"), fan, paidFan, points: 2 ** paidFan};
 }
 
 let audioCtx,master,musicBus,pulse,phr=0,motion='',justDiscarded=false,lastView,fxTimeout,broken=false
@@ -713,10 +733,16 @@ function effects(g){
  const prev=lastView
  const tail=g.log.at(-1)||''
  const stamp=[g.round,g.left,g.log.length,tail.split(' ')[1]].join('|')
- const discard=(g.last&&tail.includes(' 打出 '))?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
+ const discard=mostRecent(g)?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
  justDiscarded=!!(prev&&discard&&prev.discard!==discard)
  lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard}
  if(g.phase==='wait')return
+ // Never cover a response tile with an earlier call, even during fast play.
+ if(g.rob||justDiscarded){
+  clearTimeout(fxTimeout)
+  $('.fx').textContent=''
+ }
+ if(g.rob)return
  if(g.phase==='swap'&&prev?.phase!=='swap'){motion='deal';clickTile(5);return}
  if(prev?.phase==='swap'&&g.phase==='choose'){motion='swap';clickTile(3);return}
  if(g.phase==='play'&&prev?.phase==='choose')shout('开局')
@@ -876,6 +902,91 @@ function wordmark(){
  return '<svg viewBox="-4 -4 500 113" aria-hidden="true">'+range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'currentColor','fill-rule="evenodd"')))+
   group('translate(453 14) rotate(6)',rect(0,0,41,43,6,'#bd3021',edge('#ffe7a3',1.8))+txt(20.5,32,'蜀',28,'#fff3cd',serif,700))+'</svg><span class="announce">竹里川麻</span>'
 }
+// Only the creator sends rules, once. All seated clients read the server copy.
+const roomOptions = [
+ ['rounds','局数',[[1,'1 局'],[4,'4 局'],[8,'8 局'],[16,'16 局']]],
+ ['cumulative','计分',[[true,'整场累计'],[false,'每局独立']]],
+ ['cap','封顶',[[3,'3 番'],[4,'4 番'],[5,'5 番']]],
+ ['self','自摸',[['base','加底 · 每家 +1 分'],['fan','加番 · 封顶前 +1 番']]]
+]
+const roomExtras = [
+ [
+  ['kong','刮风下雨','直杠 2，暗杠各 2，补杠各 1'],
+  ['rob','抢杠胡','可抢补杠，胡牌加 1 番'],
+  ['transfer','呼叫转移','杠后点炮，连杠分给胡家'],
+  ['refund','退税','流局未听，退回未转移杠分'],
+  ['pig','查花猪','缺门未清，付封顶分'],
+  ['ready','查大叫','未听赔听牌者最高牌型分']
+ ],
+ [
+  ['roots','根与龙七对','每根加 1 番，龙七对含根'],
+  ['hook','金钩钓','碰杠四组后单钓加 1 番'],
+  ['bloom','杠上花','杠后补牌自摸加 1 番'],
+  ['cannon','杠上炮','杠后首张点炮加 1 番'],
+  ['sea','海底','末张自摸或接炮加 1 番']
+ ]
+]
+let draftRoom,roomTab=0
+function loadRoom(){
+ let prefs
+ try{prefs=JSON.parse(stored('zhuli-room-rules'))}catch{}
+ const room={...defaultRoom}
+ for(const [key,,opts] of roomOptions)if(opts.some(([v])=>prefs?.[key]===v))room[key]=prefs[key]
+ for(const [key] of roomExtras.flat())if(typeof prefs?.[key]==='boolean')room[key]=prefs[key]
+ return room
+}
+const blockedRule=(r,key)=>key==='cumulative'?r.rounds===1:!r.kong&&['transfer','refund'].includes(key)
+function chosenRules(r){
+ const out={...r}
+ for(const k of ['cumulative','transfer','refund'])if(blockedRule(r,k))out[k]=false
+ return out
+}
+function roomSummary(r){
+ return r.rounds+' 局'+(r.cumulative?'累计':'独立')+' · '+r.cap+' 番封顶 · 自摸'+(r.self==='fan'?'加番':'加底')
+}
+function roomCard(r){
+ const list=roomExtras.flat()
+ return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div>换三张 · 定缺 · 一炮多响</div>'+
+  [true,false].map(on=>{
+    const names=list.filter(([k])=>r[k]===on).map(([,n])=>n)
+    return names.length?'<div><em>'+(on?'开启':'关闭')+'</em>'+names.join('、')+'</div>':''
+  }).join('')+'</div>'
+}
+function roomEditor(panel){
+ const r=chosenRules(draftRoom)
+ const choice=(key,label,on,disabled=false,cls='')=>'<button type="button" class="'+cls+'" data-ui="cfg-'+key+'" aria-pressed="'+on+'"'+(disabled?' disabled':'')+'>'+label+'</button>'
+ const nav=['基本设置','杠与流局','番种加成'].map((name,i)=>choice('page-'+i,name,i===roomTab)).join('')
+ let body
+ if(roomTab===0){
+  body=roomOptions.map(([key,label,options])=>'<div class="optionRow"><b>'+label+'</b><div>'+
+   options.map(([v,t],i)=>choice(key+'-'+i,t,r[key]===v,blockedRule(r,key))).join('')+'</div></div>').join('')
+ }else{
+  body=roomExtras[roomTab-1].map(([key,label,note])=>{
+   const locked=blockedRule(r,key)
+   return choice(key,'<span><b>'+label+'</b><small>'+(locked?'需先开启刮风下雨':note)+'</small></span><i aria-hidden="true"></i>',r[key],locked,'flag')
+  }).join('')
+  if(roomTab===2)body+='<div class="fixedFans">平胡 0 番 · 碰碰胡 1 番<br>七对 2 番 · 清一色加 2 番</div>'
+ }
+ panel.innerHTML='<div class="menu setupBox" role="dialog" aria-modal="true" aria-label="创建好友房">'+
+  '<div class="setupTop"><div><h3>创建好友房</h3><small>'+roomSummary(r)+'</small></div>'+
+  btn('close','取消')+btn('confirmRoom','确认建房','hot')+'</div>'+
+  '<div class="setupBody"><div class="categories">'+nav+btn('cfg-default','恢复默认')+'</div>'+
+  '<div class="options '+(roomTab?'checks':'')+'">'+body+'</div></div></div>'
+}
+function setRoomOption(id){
+ const [,key,index]=id.split('-')
+ if(key==='page')roomTab=+index
+ else if(key==='default'){draftRoom={...defaultRoom};roomTab=0}
+ else if(!blockedRule(draftRoom,key)){
+  const group=roomOptions.find(([k])=>k===key)
+  if(group)draftRoom[key]=group[2][+index][0]
+  else if(roomExtras.flat().some(([k])=>k===key))draftRoom[key]=!draftRoom[key]
+ }
+ roomEditor($('#overlay'))
+ const el=$('[data-ui="'+id+'"]')
+ if(el&&!el.disabled)el.focus?.({preventScroll:true})
+}
+
 function lobby(){
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
@@ -903,7 +1014,11 @@ function lobby(){
    e.preventDefault();input.value=part;targetRoom()
   }
   targetRoom()
-  $('#create').onclick=()=>api('create')
+  $('#create').onclick=()=>{
+   draftRoom=loadRoom()
+   roomTab=0
+   pop('setup')
+  }
   $('#join').onclick=()=>{
    code=$('#code').value.trim()
    if(!/^[1-9]\d{7}$/.test(code)){input.focus?.();return toast('请输入 8 位房间码')}
@@ -917,28 +1032,40 @@ function lobby(){
  }
 }
 const portrait=(i,cls='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}"></i>`
+const signed = n=>n>0?'+'+n:String(n)
+function netCell(n,label){
+ return '<strong class="'+(n<0?'neg':'')+'"><i>'+label+'</i>'+signed(n)+'</strong>'
+}
 function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
- const list=range(4,i=>{
+ const cumulative=!!g.rules?.cumulative
+ const ranked=g.final&&(cumulative||g.rules.rounds===1)
+ const order=[0,1,2,3]
+ const result=i=>cumulative?g.players[i].total:g.players[i].points
+ if(ranked)order.sort((a,b)=>result(b)-result(a))
+ const list=order.map(i=>{
   const q=g.players[i]
   if(waiting&&!q&&!demo)return '<div class="guest empty"><button class="openSeat" data-ui="openSeat" aria-label="邀请好友入座，第 '+(i+1)+' 席"><i aria-hidden="true" class="portrait vacant">＋</i><span>第 '+(i+1)+' 席</span><small>邀请入座　›</small></button></div>'
-  const status=waiting?(q?(q.online?'':'离线 · ')+(q.ready?'已准备':'未准备'):'等人加入'):(q.again?'等待续局':q.won||'未胡')
+  const status=waiting?(q?(q.online?'':'离线 · ')+(q.ready?'已准备':'未准备'):'等人加入'):(q.again?'等待续局':q.won||q.finish||'未胡')
+  const rank=ranked?'<b class="place">'+(1+order.filter(j=>result(j)>result(i)).length)+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
-  return `<div class="guest">${person}<span>${safe(q?.name||'空位')}${i===g.me?'（我）':''}</span><small class="${q?.ready&&waiting||!waiting&&q?.again?'good':''}">${safe(status)}</small>${waiting?'':`<strong class="${q.points<0?'neg':''}">${q.points>0?'+':''}${q.points}</strong>`}</div>`
- })
+  const scores=waiting?'':netCell(q.points,'本局')+(cumulative?netCell(q.total,'累计'):'')
+  return '<div class="guest">'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span><small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
+ }).join('')
  const me=g.players[g.me]
  const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
  const actions=waiting?
-  (demo?btn('rules','玩法'):btn('invite','邀请好友'))+(me.ready?action('取消准备','取消准备'):action('准备','准备','hot')):
-  btn('ledger','得分明细')+btn('book','牌局记录')+btn(me.again?'noVote':'vote',me.again?'取消续局': '再来一局',me.again?'':'hot')
- const stage=waiting?countReady+'/4 已准备':(countReady?countReady+'/4 续局':'第 '+(g.round||1)+' 局')
- const sub=waiting?title:g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
+  (demo?btn('rules','玩法'):btn('rules','本桌房规')+btn('invite','邀请好友'))+(me.ready?action('取消准备','取消准备'):action('准备','准备','hot')):
+  btn('ledger','得分明细')+btn('book','牌局记录')+(g.final?btn('history','各局战绩','hot'):btn(me.again?'noVote':'vote',me.again?'取消续局':'再来一局',me.again?'':'hot'))
+ const progress=g.rules?(g.round||1)+' / '+g.rules.rounds+' 局':'第 '+(g.round||1)+' 局'
+ const stage=waiting?(g.rules?g.rules.rounds+' 局 · ':'')+countReady+'/4 已准备':(countReady?countReady+'/4 续局':progress)
+ const sub=waiting?title:g.final?(ranked?'本场结算 · 排名':'本场结算 · 单局计分'):g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
  const stamp=[g.code,g.phase,g.me,g.round||1,skin].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+sub+'</h2><small>'+stage+(waiting?'':' · 净分')+'</small>'
+ const cap='<h2>'+sub+'</h2><small>'+stage+'</small>'
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${btn('audio','声音')}</div><div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.
@@ -949,15 +1076,29 @@ function roster(g,waiting,title,seats){
   node._drawn=source
  }
 }
-function ledgerView(g){
+function bills(g,entries){
  const me=g.me
- const rows=(g.ledger||[]).map((e,i)=>{
  const who=k=>safe(g.players[k].name)+(k===me?'（我）':'')
- const delta=e.winner===me?e.payers.length*e.amount:e.payers.includes(me)?-e.amount:0
- const item=e.self?'自摸':'点炮'
- return '<div class="bill"><b>'+ (i+1)+'　'+who(e.winner)+' · '+safe(e.name)+' · '+item+'</b><span>我 '+(delta>0?'+':'')+delta+'</span><small>'+e.payers.map(who).join('、')+(e.payers.length>1?' 各':'')+'付 '+e.amount+' 分'+(e.self?'（牌型 '+e.base+' + 自摸 1）':'')+'</small></div>'
- }).join('')
- return '<div class="read">'+(rows||'本局无人胡牌，四家分数不变。')+'</div>'+line('本局我的得分',String(g.players[me].points))
+ return entries.map((e,i)=>{
+  const delta=e.winner===me?e.payers.length*e.amount:e.payers.includes(me)?-e.amount:0
+  const win=!e.kind||e.kind==='胡牌'
+  const item=win?(e.self?'自摸':'胡牌')+' · '+safe(e.name):safe(e.kind)+(e.source?' · '+safe(e.source):'')
+  const fans=e.fan==null?'':e.fan+' 番'+(e.fan!==e.paidFan?'（封顶 '+e.paidFan+' 番）':'')+' · '
+  const math=win?fans+'牌型 '+e.base+' 分'+((e.add??Number(e.self))?' + 自摸 1 分':''):e.transferred?'已转给胡家':''
+  return '<div class="bill"><b>'+ (i+1)+'　'+who(e.winner)+' · '+item+'</b><span class="'+(delta<0?'neg':'')+'">我 '+signed(delta)+'</span><small>'+e.payers.map(who).join('、')+(win&&!e.self?' 点炮':e.payers.length>1?' 各':'')+'付 '+e.amount+' 分'+(math?'　'+math:'')+'</small></div>'
+ }).join('')||'本局没有分数变动。'
+}
+function ledgerView(g){
+ const q=g.players[g.me]
+ return '<div class="read">'+bills(g,g.ledger||[])+'</div>'+line('本局我的得分',signed(q.points)+(q.total!=null?'　累计 '+signed(q.total):''))
+}
+function historyView(g){
+ const rows=[...(g.history||[]),{round:g.round,scores:g.players.map(p=>p.points),ledger:g.ledger}]
+ const numbers=(items)=>items.map(v=>'<b class="'+(v<0?'neg':'')+'">'+signed(v)+'</b>').join('')
+ const head='<div class="scoreGrid"><b>局次</b>'+g.players.map((p,i)=>'<span>'+safe(p.name)+(i===g.me?'（我）':'')+'</span>').join('')+'</div>'
+ const foot=g.rules.cumulative?'<div class="scoreGrid overall"><b>累计</b>'+numbers(g.players.map(p=>p.total))+'</div>':''
+ const body=rows.map(row=>'<details><summary class="scoreGrid"><b>第 '+row.round+' 局</b>'+numbers(row.scores)+'</summary>'+bills(g,row.ledger)+'</details>').join('')
+ return '<div class="read">'+head+foot+body+'<small>点开任意一局查看逐笔收支</small></div>'
 }
 
 function portraits(g){
@@ -1011,7 +1152,7 @@ const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 const btn=(a,text,cls='')=>`<button data-ui="${a}" class="${cls}">${text}</button>`
 const action=(a,text,cls='')=>`<button data-a="${a}" class="${cls}">${text}</button>`
 const line=(t,v)=>`<div class="line"><span>${t}</span><b>${v}</b></div>`
-const caption=a=>a.startsWith('缺')?'缺'+'万筒条'[a[1]]:a.length>2&&a.includes('杠')?a.slice(0,2)+' '+label(+a.slice(2)):a
+const caption=a=>a==='胡'&&state?.rob?'抢杠胡':a.startsWith('缺')?'缺'+'万筒条'[a[1]]:a.length>2&&a.includes('杠')?a.slice(0,2)+' '+label(+a.slice(2)):a
 let sortOn=true,hints=true,state,selected,toastTimer,layer='',page=0,bookOrigin=''
 function toast(s){
  $('.toast').textContent=s
@@ -1065,25 +1206,29 @@ function pop(k,keep=false){
  $('#desk').inert=!!k
  if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='setup')return roomEditor(panel)
  if(k==='profile'){
   if(!keep||prior!==k)profileDialog(panel)
   return
  }
- const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',chooseKong:'选择杠牌',rules:'试玩规则',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',leaveConfirm:'要离开房间吗？'}
+ const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',chooseKong:'选择杠牌',rules:state?.rules?'本桌房规':'血战到底',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',history:'各局战绩',leaveConfirm:'要离开房间吗？'}
  let body=''
- if(k==='menu')body=looks('choices')+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>'
+ if(k==='menu')body=looks('choices')+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio'){
   body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
  }
- if(k==='book')body='<div class="read">'+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分')).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
+ if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
  if(k==='river')body=riverPanel(state,readerSeat)
  if(k==='chooseKong')body='<div class="waitChoices">'+state.actions.filter(isSelfKong).map(a=>{
   const t=Number(a.slice(2))
   return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')
  }).join('')+'</div>'
- if(k==='rules')body='<div class="read">'+safe(rules)+'</div>'
+ if(k==='rules')body='<div class="read">'+(state?.rules?roomCard(state.rules):'')+safe(rules)+'</div>'
  if(k==='device'&&demo)body=deviceView()
  if(k==='ledger')body=ledgerView(state)
+ const expanded=k==='history'&&keep&&prior===k?
+  Array.from(panel.querySelectorAll?.('details')||[],el=>el.open):[]
+ if(k==='history')body=historyView(state)
  if(k==='leaveConfirm')body='<div class="read">离开后会释放座位，重新加入需要有空位。</div><div class="navrow">'+btn('leave','确认离开','win')+'</div>'
  if(k==='invite'&&!demo)body=inviteView()
  if(k==='waiting'){
@@ -1096,9 +1241,10 @@ function pop(k,keep=false){
  }
  if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
  const scroll=keep&&prior===k?$('.read')?.scrollTop:0
- const more=k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
+ const more=k==='ledger'&&state.rules?btn('history','各局战绩'):k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
  const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+more+btn('close','返回','hot')+'</div>'
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
+ if(expanded.length)panel.querySelectorAll('details').forEach((el,i)=>{el.open=expanded[i]})
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
 }
 
@@ -1178,7 +1324,7 @@ function render(){
  if(stroke&&!canThrow(stroke.i))cancelStroke()
  if(layer&&layer!=='profile'&&(
     phase!=='wait'&&['invite','leaveConfirm'].includes(layer)||
-    phase!=='end'&&layer==='ledger'||
+    phase!=='end'&&['ledger','history'].includes(layer)||
     layer==='chooseKong'&&!g.actions.some(isSelfKong)||
     (phase==='end'&&lastView?.phase!=='end')||
     (phase==='swap'&&lastView?.phase!=='swap')||
@@ -1189,7 +1335,7 @@ function render(){
  const swap=phase==='swap',locked=!!g.offer?.length
  if(!swap)picks=[]
  else if(locked)picks=g.offer.slice()
- const title=swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+' 打出 '+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
+ const title=swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+(g.rob?' 补杠 ':' 打出 ')+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
  const desc=q=>q?[q.name,q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
  const seats=range(4,i=>`<div class="seat">${safe(desc(g.players[i]))}</div>`)
  if(w||end){
@@ -1385,6 +1531,11 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(layer==='setup'&&!demo){
+  if(busy)return
+  if(id==='confirmRoom')return api('create',chosenRules(draftRoom))
+  if(id.startsWith('cfg-'))return setRoomOption(id)
+ }
  if(savingProfile&&layer==='profile')return
  if(layer==='profile'&&/^avatar[0-3]$/.test(id)){
   draftFace=+id.at(-1)
@@ -1396,12 +1547,13 @@ root.addEventListener('click',e=>{
  if(id==='saveProfile')return saveProfile()
  if(id==='resetSwap'){picks=[];return render()}
  if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
+ if(id==='history'&&layer==='ledger')bookOrigin='ledger'
  if(id==='river'&&layer==='book')bookOrigin='book'
  if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
  if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
  if(id==='openSeat'&&!demo&&state?.phase==='wait')return pop('invite')
  if(layer==='invite'&&['copy','share','copyCode'].includes(id))return change(id)
- if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','invite','device','profile'].includes(id))return pop(id)
+ if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','history','invite','device','profile'].includes(id))return pop(id)
  if(demo&&id==='toggleScenes'){
   const bar=$('.scenes')
   bar.hidden=!bar.hidden
@@ -1431,7 +1583,7 @@ root.addEventListener('keydown',e=>{
  }
 })
 
-const rules="竹里川麻 · 血战到底\n胡牌后可以观战，不再出牌或参与后续输赢。其余人继续，三人胡或摸完最后一张并处理完响应后结算。\n\n以下均为试玩默认\n108 张万筒条，首席坐庄 14 张，其余 13 张，按座号轮转。\n\n换三张 · 定缺前必换\n每人选三张同花色手牌，可选重复牌面。确认前可点牌取消或重选，确认后锁定。四人都确认后，系统随机统一换给下家、对家或上家。换入三张会高亮，再按新手牌定缺。\n\n各自定缺，齐选后公开，先打完缺门。可碰、直杠、暗杠、补杠，不吃，不碰杠缺门。碰后只能打牌。杠从墙尾补牌，暂不计杠分、不抢杠。墙空仅可胡。\n\n响应不限时，全员答复后胡优先，可一炮多响。过胡不锁。点炮后从点炮者下家起找未胡者，自摸后从胡者下家起找。离线保留座位，轮到离线者需等待回来。\n\n四组顺子或刻杠加一对，或门清七对（四张算两对），不能含缺门。平胡 0 番，碰碰胡 1 番，七对 2 番，清一色再加 2 番，最多 3 番。0 至 3 番分别计 1、2、4、8 分。点炮者分付，自摸由其余未胡者各付牌型分加 1。流局保留已得分，暂不查花猪、查大叫。仅记录本局分数。\n\n四人均同意「再来一局」后，原座续局，重新洗牌、换牌、定缺，分数清零。开局前可以离席，开局后刷新或切回原浏览器可回座。房间闲置 1 小时或创建满 6 小时后关闭。\n"
+const rules="竹里川麻 · 血战到底\n四人纯计分。建房前由房主选定房规，开局后不改。以下为本桌约定，选项以「本桌房规」为准。\n\n开局与行牌\n108 张万筒条，首席坐庄 14 张，其余 13 张，按座号轮转。每局先换三张，再定缺。选同花色三张，可选重复牌，确认前可重选。服务器随机统一换给上家、下家或对家。定缺齐选后公开，先打完缺门。可碰杠，不吃，不能碰杠缺门。碰后只能打牌。杠从墙尾补牌，墙空仅可胡。\n全员回应后胡牌优先，可一炮多响。过胡不锁。点炮从打牌者下家、自摸从胡家下家依次跳过已胡者。已胡观战并锁分。离线保留原座，等待同浏览器回桌。\n\n算番与收分\n四组顺子或刻杠加一对，或门清七对，不能有缺门。平胡 0 番，碰碰胡 1 番，七对 2 番，清一色加 2 番。0 至 5 番分别为 1、2、4、8、16、32 分，按房主选的 3、4 或 5 番封顶。\n点炮者分别付每位胡家。自摸由其余未胡者各付。加底在封顶后每家多付 1 分，加番在封顶前加 1 番。\n\n可选番种\n根与龙七对 · 同张四张计一根，加 1 番。杠也算一根，同张不重算。七对的四张相同牌算两对，有根叫龙七对，按七对加根算，不再重复加番。\n金钩钓 · 碰杠四组后单钓，碰碰胡再加 1 番。\n杠上花、杠上炮 · 补牌自摸或杠后首张点炮各加 1 番。连续杠只加一次事件番。\n海底 · 末张自摸或接最后一张弃牌加 1 番，可与杠上花或杠上炮叠加。\n\n杠与转移\n开刮风下雨时，直杠由点杠者付 2 分，暗杠由其他未胡者各付 2 分，补杠各付 1 分。关杠分不影响根和事件番。\n抢杠胡 · 只能抢补杠，可多人胡。按补杠者点炮加 1 番，保留原碰，不补牌、不收本次杠分、不算杠上炮。\n呼叫转移 · 杠后首张点炮，当次连续杠实收分转给胡家。多响平分，余分从点炮者下家起依次给胡家。\n\n流局与退税\n三家胡即结束。牌墙空且处理完最后一次响应，未满三家胡才查流局，已得分保留。只在未胡者间结算。\n退税 · 未听者把未转移的杠分退给仍未胡的原付款人。\n查花猪 · 手牌仍含缺门者向每个非花猪付封顶分，不重复赔大叫。关闭时按未听处理。\n查大叫 · 未听向每个听牌者付其最高可胡牌型分，不加自摸、海底、抢杠、杠上花或杠上炮。按理论听口计算，排除自己已占四张的牌。\n\n赛程\n可选 1、4、8、16 局。到达局数后结束，另开房间开始新场。中途四人同意续局，原座重新发牌。累计模式汇总各局净分，单局模式各局独立。结算时可点开各局战绩。房间闲置 1 小时或创建满 6 小时后关闭，记录不跨房间保留。"
 const demo=false
 // QR Model 2, version 3-L, byte mode, mask 0. Enough for a LAN address and an eight-digit code.
 function qrMatrix(url){
@@ -1578,7 +1730,7 @@ async function api(op,action,watch=false) {
  try{
   const r=await fetch('/api',{
    method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({op,waitFor:watch&&state&&!broken?notice:undefined,code:op==='create'?undefined:code,name,avatar,autoNick:autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
+   body:JSON.stringify({op,rules:op==='create'?action:undefined,waitFor:watch&&state&&!broken?notice:undefined,code:op==='create'?undefined:code,name,avatar,autoNick:autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(),
     action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version}),
    signal:controller.signal||globalThis.AbortSignal?.timeout?.(6500)
   })
@@ -1597,6 +1749,7 @@ async function api(op,action,watch=false) {
   }
   if(data.leftRoom){forget();toast('已离开房间');return}
   if(data.token){
+   if(op==='create')persist('zhuli-room-rules',JSON.stringify(data.rules))
    code=data.code
    localStorage.setItem(key(),data.token);persist('recent',code)
    delete data.token

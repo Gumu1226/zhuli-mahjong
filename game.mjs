@@ -26,7 +26,27 @@ function groups(h) {
   take(seq, t + 2);
   return groups(seq);
 }
-export function score(p, extra) {
+const defaultRoom = Object.freeze({
+  rounds: 4, cumulative: true, cap: 3, self: "base",
+  kong: true, transfer: true, refund: true, rob: true,
+  pig: true, ready: true, roots: true, hook: true,
+  bloom: true, cannon: true, sea: true
+});
+export function roomRules(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("房规格式错误");
+  const rules = { ...defaultRoom };
+  for (const [key, value] of Object.entries(input)) {
+    const allowed = { rounds:[1,4,8,16], cap:[3,4,5], self:["base","fan"] };
+    if (!Object.hasOwn(defaultRoom, key) ||
+        !(Object.hasOwn(allowed,key) ? allowed[key].includes(value) : typeof value === "boolean"))
+      throw Error("房规选项无效");
+    rules[key] = value;
+  }
+  if (!rules.kong) rules.transfer = rules.refund = false;
+  if (rules.rounds === 1) rules.cumulative = false;
+  return Object.freeze(rules);
+}
+export function score(p, extra, rules = defaultRoom, event = {}) {
   const h = [...p.hand, ...(extra === undefined ? [] : [extra])].sort(
     (a, b) => a - b,
   );
@@ -51,13 +71,26 @@ export function score(p, extra) {
     })
   )
     return;
-  const pure = [...types, ...p.meld.map((m) => m.t)].every(
-    (t) => suit(t) === suit(h[0]),
-  );
-  return {
-    name: (pure ? "清一色·" : "") + (seven ? "七对" : pung ? "碰碰胡" : "平胡"),
-    points: 2 ** Math.min(3, (pure ? 2 : 0) + (seven ? 2 : pung ? 1 : 0)),
-  };
+  const all = h.concat(p.meld.flatMap(m => Array(m.kind === "碰" ? 3 : 4).fill(m.t)));
+  if (all.some(t => suit(t) === p.missing)) return;
+  const pure = all.every(t => suit(t) === suit(h[0]));
+  const roots = rules.roots ? [...new Set(all)].filter(t => count(all,t) === 4).length : 0;
+  const name = seven ? (roots ? "龙七对" : "七对") : pung ? "碰碰胡" : "平胡";
+  const parts = [name];
+  let fan = seven ? 2 : pung ? 1 : 0;
+  const plus = (s,n=1) => { parts.push(s); fan += n; };
+  if (pure) { parts.unshift("清一色"); fan += 2; }
+  if (roots) plus(roots+"根", roots);
+  if (rules.hook && p.meld.length === 4) plus("金钩钓");
+  if (event.rob) plus("抢杠胡");
+  if (event.kong && !event.rob) {
+    if (event.self && rules.bloom) plus("杠上花");
+    if (!event.self && rules.cannon) plus("杠上炮");
+  }
+  if (event.last && rules.sea) plus(event.self ? "海底捞月" : "海底炮");
+  if (event.self && rules.self === "fan") plus("自摸加番");
+  const paidFan = Math.min(rules.cap, fan);
+  return {name: parts.join("·"), fan, paidFan, points: 2 ** paidFan};
 }
 // Each action names three distinct positions in the player's unsorted hand.
 // Validation uses only the server hand. Equal faces still have distinct slots.
@@ -103,6 +136,7 @@ export function actions(g, p) {
     if (p.i === g.turn || p.reply || suit(t) === p.missing) return [];
     const a = [];
     if (score(p, t)) a.push("胡");
+    if (g.rob) return a.length ? ["胡","过"] : [];
     if (live && count(h, t) >= 2) a.push("碰");
     if (live && count(h, t) === 3) a.push("杠");
     return a.length ? [...a, "过"] : [];
@@ -129,8 +163,88 @@ function draw(g, p, kong = false) {
   g.phase = "play";
   g.afterPung = false;
 }
+// A ledger row always means each payer paid exactly amount to winner.
+// No tile values or private hands are kept in this public accounting data.
+const settings = g => g.rules || defaultRoom;
+const activeOthers = (g,p) => g.players.filter(q => q !== p && !q.won);
+function post(g, kind, winner, payers, amount, detail = {}) {
+  if (!amount || !payers.length) return;
+  for (const q of payers) {
+    q.points -= amount;
+    winner.points += amount;
+  }
+  const row = {kind, winner:winner.i, payers:payers.map(q=>q.i), amount, ...detail};
+  (g.ledger ??= []).push(row);
+  return row;
+}
+
+function awardKong(g,p,kind,source) {
+  const payers = source ? [source] : activeOthers(g,p);
+  const amount = kind === "补杠" ? 1 : 2;
+  const row = settings(g).kong && post(g,kind,p,payers,amount);
+  // Preserve the chain even at a table without kong payments: bloom and
+  // cannon are independent scoring options.
+  (g.chain ??= []).push(row);
+  if (row) (g.kongRows ??= []).push(row);
+  draw(g,p,true);
+}
+
+function transfer(g,winners) {
+  if (!settings(g).transfer || g.rob || !g.chain?.length) return;
+  let total = 0;
+  for (const row of g.chain) {
+    if (!row) continue;
+    total += row.amount * row.payers.length;
+    row.transferred = true;
+  }
+  // Split this uninterrupted chain once. Remainders go in seat order
+  // following the discarder, independent of network arrival order.
+  const distance = q => (q.i + 4 - g.turn) % 4;
+  const ordered = winners.slice().sort((a,b)=>distance(a)-distance(b));
+  ordered.forEach((q,j) => post(g,"呼叫转移",q,[g.players[g.turn]],
+    Math.floor(total/ordered.length) + Number(j < total%ordered.length)));
+}
+
+function bestWait(p,rules) {
+  const held = p.hand.concat(p.meld.flatMap(m=>Array(m.kind==="碰"?3:4).fill(m.t)));
+  let best = 0;
+  for (let t=0; t<27; t++) {
+    if (count(held,t) >= 4) continue;
+    const result = score(p,t,rules);
+    if (result) best = Math.max(best,result.points);
+  }
+  return best;
+}
+function settleDraw(g) {
+  const rules = settings(g), live = g.players.filter(q=>!q.won);
+  const pigs = new Set(live.filter(q=>q.hand.some(t=>suit(t)===q.missing)));
+  const waits = new Map(live.map(q=>[q,bestWait(q,rules)]));
+  for (const q of live) q.finish = pigs.has(q) ? "花猪" : waits.get(q) ? "听牌" : "未听";
+  if (rules.refund) {
+    for (const row of g.kongRows || []) {
+      const owner = g.players[row.winner];
+      if (row.transferred || owner.won || waits.get(owner)) continue;
+      for (const i of row.payers) {
+        const original = g.players[i];
+        if (!original.won) post(g,"退税",original,[owner],row.amount,{source:row.kind});
+      }
+    }
+  }
+  if (rules.pig) {
+    for (const q of live) if (!pigs.has(q)) post(g,"查花猪",q,[...pigs],2**rules.cap);
+  }
+  if (rules.ready) {
+    // A flower pig already penalized does not also pay for not listening.
+    const owing = live.filter(q=>!waits.get(q) && !(rules.pig && pigs.has(q)));
+    for (const q of live) if (waits.get(q)) post(g,"查大叫",q,owing,waits.get(q));
+  }
+}
+
 function advance(g) {
-  if (g.players.filter((p) => p.won).length >= 3 || !g.wall.length) {
+  delete g.chain;
+  const three = g.players.filter(p=>p.won).length >= 3;
+  if (three || !g.wall.length) {
+    if (!three) settleDraw(g);
     g.phase = "end";
     return;
   }
@@ -140,41 +254,57 @@ function advance(g) {
   draw(g, g.players[g.turn]);
 }
 function win(g, p, self) {
-  const s = score(p, self ? undefined : g.last.t);
-  const cost = s.points + Number(self);
-  const payers = self
-    ? g.players.filter((q) => q !== p && !q.won)
-    : [g.players[g.turn]];
-  for (const q of payers) {
-    q.points -= cost;
-    p.points += cost;
-  }
-  (g.ledger ??= []).push({ winner:p.i, payers:payers.map(q=>q.i), self, name:s.name, base:s.points, amount:cost });
-  p.won =
-    (self ? "自摸" : g.players[g.turn].name + "点炮") +
-    " · " +
-    s.name +
-    " +" +
-    cost * payers.length;
+  const rules = settings(g);
+  const s = score(p, self ? undefined : g.last.t, rules, {
+    self, last: !g.wall.length, kong: !!g.chain?.length, rob: !!g.rob,
+  });
+  const add = self && rules.self === "base" ? 1 : 0;
+  const cost = s.points + add;
+  const payers = self ? activeOthers(g,p) : [g.players[g.turn]];
+  post(g,"胡牌",p,payers,cost,{self, name:s.name, base:s.points, fan:s.fan, paidFan:s.paidFan, add});
+  p.won = (self ? "自摸" : g.players[g.turn].name + "点炮") +
+    " · " + s.name + " +" + cost * payers.length;
   g.log.push(p.name + " 胡了 · " + p.won);
 }
+
+function completeUpgrade(g,p,t) {
+  take(p.hand,t);
+  p.meld.find(m=>m.t===t && m.kind==="碰").kind = "补杠";
+  g.log.push(p.name+" 补杠 "+label(t));
+  awardKong(g,p,"补杠");
+}
+
 function resolve(g) {
-  if (g.players.some((p) => actions(g, p).length)) return;
-  const winners = g.players.filter((p) => p.reply === "胡");
-  const caller = g.players.find((p) => ["碰", "杠"].includes(p.reply));
+  if (g.players.some(p=>actions(g,p).length)) return;
+  const winners = g.players.filter(p=>p.reply==="胡");
+  const caller = g.players.find(p=>["碰","杠"].includes(p.reply));
+  const owner = g.players[g.turn], t = g.last.t;
+  if (g.rob) {
+    if (!winners.length) {
+      delete g.rob;
+      return completeUpgrade(g,owner,t);
+    }
+    // One tile leaves the hand, no matter how many players win on it.
+    // The original pung survives and no kong has been charged.
+    take(owner.hand,t);
+    owner.river.push(t);
+    g.log.push(owner.name+" 补杠被抢 "+label(t));
+  }
   if (winners.length) {
-    for (const p of winners) win(g, p, false);
+    for (const p of winners) win(g,p,false);
+    transfer(g,winners);
+    delete g.rob;
   } else if (caller) {
-    const t = g.last.t,
-      kind = caller.reply;
-    g.players[g.turn].river.pop();
-    take(caller.hand, t, kind === "碰" ? 2 : 3);
-    caller.meld.push({ kind, t });
+    delete g.chain;
+    const kind = caller.reply;
+    owner.river.pop();
+    take(caller.hand,t,kind === "碰" ? 2 : 3);
+    caller.meld.push({kind,t});
     g.log.push(caller.name + " " + kind + label(t));
     g.phase = "play";
     g.turn = caller.i;
     g.afterPung = true;
-    if (kind === "杠") draw(g, caller, true);
+    if (kind === "杠") awardKong(g,caller,"直杠",owner);
     return;
   }
   advance(g);
@@ -217,16 +347,21 @@ export function act(g, p, a, deal = deck, direction = () => randomInt(1,4)) {
     const kind = a.slice(0, 2),
       t = Number(a.slice(2));
     if (kind === "补杠") {
-      take(p.hand, t);
-      p.meld.find((m) => m.t === t).kind = kind;
+      if (!settings(g).rob) return completeUpgrade(g,p,t);
+      g.rob = true;
+      g.last = {i:p.i,t};
+      g.phase = "ask";
+      for (const q of g.players) q.reply = null;
+      resolve(g);
     } else {
       take(p.hand, t, 4);
       p.meld.push({ kind, t });
+      g.log.push(p.name + " 暗杠");
+      awardKong(g,p,kind);
     }
-    g.log.push(p.name + " " + (kind === "暗杠" ? kind : kind + label(t)));
-    draw(g, p, true);
   }
 }
+
 export function project(g, p, now=Date.now()) {
   return {
     code: g.code,
@@ -236,6 +371,12 @@ export function project(g, p, now=Date.now()) {
     turn: g.turn,
     left: g.wall.length,
     round: g.round || 1,
+    rules: settings(g),
+    ...(g.rob ? {rob:true} : {}),
+    ...(g.phase==="end" ? {
+      final: (g.round || 1) >= settings(g).rounds,
+      history: g.history || [],
+    } : {}),
     ledger: g.ledger || [],
     log: g.log.slice(-160),
     ...(g.phase==="ask" && p.reply ? {responded:true} : {}),
@@ -252,6 +393,8 @@ export function project(g, p, now=Date.now()) {
       ready: q.ready,
       online: now - q.seen < 10000,
       points: q.points,
+      ...(settings(g).cumulative ? {total:(q.bank || 0)+q.points} : {}),
+      ...(q.finish ? {finish:q.finish} : {}),
       ...(g.phase==="end" ? {again:!!q.again} : {}),
       won: q.won,
       river: q.river,
@@ -268,15 +411,20 @@ export function project(g, p, now=Date.now()) {
 
 export function vote(g,p,yes,deal=deck) {
   if(g.phase !== 'end' || typeof yes !== 'boolean') throw Error('还没到结算，无法续局');
+  if ((g.round || 1) >= settings(g).rounds) throw Error("本场已结束，请回大厅新建房间");
   if(!!p.again === yes) return;
   p.again=yes;
   if(!g.players.every(q=>q.again))return;
   // Keep seat identities. All private and public tiles belong to one round only.
   const wall=deal();
+  (g.history ??= []).push({round:g.round||1, scores:g.players.map(q=>q.points), ledger:g.ledger||[]});
   g.round=(g.round||1)+1;
+  delete g.chain;delete g.kongRows;delete g.rob;
   g.log=[];g.ledger=[];g.turn=0;g.afterPung=false;
   delete g.direction;delete g.last;
   g.players.forEach(q=>{
+    if (settings(g).cumulative) q.bank=(q.bank||0)+q.points;
+    delete q.finish;
     delete q.missing;delete q.reply;delete q.again;delete q.won;delete q.offer;
     q.ready=true;q.river=[];q.meld=[];q.points=0;q.hand=wall.splice(0,q.i===0?14:13);
   });

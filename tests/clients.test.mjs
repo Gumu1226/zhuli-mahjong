@@ -63,7 +63,10 @@ test('从入座、同花色换牌到出牌、两次观战和续局',()=>{
  tap({ui:'ledger'});assert(node('#overlay').innerHTML.includes('自摸'))
  tap({ui:'close'});tap({ui:'vote'});assert.equal(state().round,2)
  tap({ui:'kong'});tap({a:'杠'});tap({a:'自摸'})
- assert.equal(state().players[0].points,6)
+ // 直杠 2 分，1 根 + 杠上花为 2 番，自摸加底，三家各付 5 分。
+ assert.equal(state().ledger[0].kind,'直杠')
+ assert.equal(state().ledger[1].name,'平胡·1根·杠上花')
+ assert.equal(state().players.map(p=>p.points).join(','),'17,-7,-5,-5')
  tap({ui:'ask'});tap({a:'碰'})
  assert.equal(state().hand.length,11)
  tap({ui:'ask'});tap({a:'过'});assert.equal(state().turn,2)
@@ -176,7 +179,8 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
    await u.trigger({ui:'avatar'+(i===2?3:i)})
    await u.trigger({ui:'saveProfile'})
    if(i===2)assert.equal(u.node('#code').value,clientsUI[0].location.hash.slice(1))
-   const q=await u.trigger({id:i?'join':'create'})
+   if(!i)await u.trigger({id:'create'})
+   const q=await u.trigger(i?{id:'join'}:{ui:'confirmRoom'})
    assert.equal(q.players[i].avatar,i===2?3:i)
    assert.equal(q.me,i)
    if(i===0){
