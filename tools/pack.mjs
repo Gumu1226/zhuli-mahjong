@@ -38,7 +38,7 @@ function client(){
     scoring(source('game.mjs')),
     read('client/storage.js'),
     read('audio/mixer.js'),
-    read('client/cues.js'),
+    group('client',['events','cues']),
     group('ui',['profile','themes','rules','lobby','roster','ledger','swap','components','panels']),
     group('client',['render','gestures','commands']),
     'const rules='+JSON.stringify(source('public/rules.txt').trim()),
@@ -46,14 +46,14 @@ function client(){
     shader('tableVertex','table.vert'),
     shader('textileFragment','cloth.frag'),
     shader('tableFragment','table.frag'),
-    group('gl',['quality','damage','gpu','scene','motion','view','renderer']),
+    group('gl',['quality','damage','gpu','scene','motion','director','view','renderer']),
     group('online',['qr','seats','sync'])
   ].join('\n\n')+'\n'
   return renderArt(code)
 }
 
 function styles(){
-  const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden'],'css')
+  const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n')
 }
 

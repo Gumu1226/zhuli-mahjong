@@ -23,7 +23,8 @@ function tablePieces(g,layout){
  for(const {i,t,x} of layout){
   const up=raised.items.has(i)
   const off=g.phase==='swap'?!up&&!selectable(g,i):g.phase==='play'&&g.turn===g.me&&canPlay&&!g.actions.includes('打'+t)
-  const held=tileAt(x,y-(up?lift+4:0),step*.949,t,up?-.34:-.203,0,up?17:0,up?2:0,up?1:off?-1:0)
+  const held=g.players[g.me].won?tileAt(x,y-15,step*.935,t,0):
+   tileAt(x,y-(up?lift+4:0),step*.949,t,up?-.34:-.203,0,up?17:0,up?2:0,up?1:off?-1:0)
   pieces.set('h'+i,held)
  }
  function meld(m,j,d,cx,cy,u,angle,worldSpace=false){
@@ -40,14 +41,14 @@ function tablePieces(g,layout){
  }
  g.players.forEach((p,i)=>{
   const d=(i+4-g.me)%4,sets=p.meld.length
-  const n=p.won?0:p.n,count=n+3.32*sets
+  const n=p.n,count=n+3.32*sets
   if(!d){
    p.meld.forEach((m,j)=>meld(m,j,d,(1600-handWidth-extra)*.5+(j*3.28+1.55)*size,y+6,size,0))
   }else if(d===2){
    const u=Math.min(compact()?34:39,494/Math.max(count,1)),cy=top*.5
    const start=800-u*count*.5
    for(let j=0;j<n;j++){
-    const back=tileAt(start+(j+.5)*u,cy,u*.972,-1,pi/2)
+    const back=tileAt(start+(j+.5)*u,cy+(p.won?12:0),u*.972,-1,p.won?pi:pi/2)
     pieces.set('b2.'+j,back)
     origins[2]=back
    }
@@ -60,7 +61,7 @@ function tablePieces(g,layout){
    const x=sign*(800-(showRail()?rackX-112:Math.max(padL,padR)+165))
    const left=(far+near-count*u)*.5
    for(let j=0;j<n;j++){
-    const back=[x,left+(j+.5)*u,.65*u,u*.969,pi/2,0,sign*pi/2,-1,0,0]
+    const back=[x+sign*(p.won?9:0),left+(j+.5)*u,(p.won?.35:.65)*u,u*.969,p.won?pi:pi/2,0,sign*pi/2,-1,0,0]
     if(showRail())pieces.set('b'+d+'.'+j,back)
     origins[d]=back
    }

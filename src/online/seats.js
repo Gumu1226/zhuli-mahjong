@@ -42,7 +42,7 @@ function lockLobby(lock){
 function connection(down){
  if(broken===down)return
  broken=down
- if(down)table3D?.sync()
+ if(down){skipEffects=true;table3D?.sync()}
  const banner=$('.net')
  banner.textContent=down?'网络中断 · 正在重连':''
  if(!down)toast('已重新连接')

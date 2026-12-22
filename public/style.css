@@ -851,3 +851,45 @@ body{width:100%;min-height:100vh;min-height:100dvh}
   100%{transform:translate(8%,-43%) scale(1.38,1.04) rotate(4deg);opacity:0}
  }
 }
+
+#jade[data-gl] .table3d:is([data-motion=shuffle],[data-motion=build],[data-motion=deal],[data-motion=exchange])~svg .swapTray{opacity:0;transition:none}
+#jade[data-gl] .table3d:is([data-motion=meld],[data-motion=win])~.moveLayer .stat{opacity:0}
+#jade:has(.fx[data-call]:not(:empty)) .turnIndicator{opacity:.22}
+#jade[data-gl] .swapTray{transition:opacity .135s ease-out}
+#jade[data-finishing] :is(.keyLayer,.moveLayer,.turnIndicator){visibility:hidden}
+#jade .fx[data-call]:not(:empty){
+ top:38%;letter-spacing:.08em;text-indent:.08em;isolation:isolate;
+ padding:.24em 1.23em .31em;text-align:center;
+ font:900 5.3cqw/1.13 STKaiti,KaiTi,"Songti SC",serif;color:#fff4c6;
+ text-shadow:0 .036em #bf702a,0 .07em #68350d,0 .14em .16em #210f03c9,0 0 .35em #ffd48d8c;
+ background:radial-gradient(ellipse closest-side,#082926f7,#09221fe8 60%,#10282100);
+}
+#jade .fx[data-call=win]:not(:empty),#jade .fx[data-call=many]:not(:empty){
+ background:radial-gradient(ellipse closest-side,#962e1c,#952b10e8 55%,#8b180000)
+}
+#jade .fx[data-call=many]{font-size:4.36cqw}
+#jade .fx[data-call]:not(:empty):after,#jade .fx[data-call]:not(:empty):before{
+ content:"";position:absolute;pointer-events:none;inset:8% 8%;z-index:-1;
+ background:linear-gradient(90deg,transparent,#f4c77d 45%,#fff2b4,#f4c77d 55%,transparent) top/100% .024em no-repeat,
+ linear-gradient(90deg,transparent,#d7ae5f 45%,#fff2b4,#d7ae5f 55%,transparent) bottom/100% .024em no-repeat;
+}
+#jade .fx[data-call]:not(:empty):after{
+ inset:50% 0 auto;margin:auto;width:1.96em;height:1.96em;translate:0 -50%;
+ background:repeating-conic-gradient(#ffde88a1 0 1deg,transparent 1deg 15deg);border-radius:50%;
+ mask-image:radial-gradient(transparent 50%,#000 60%,transparent 68%);opacity:.8
+}
+@media(prefers-reduced-motion:no-preference){
+ #jade .fx[data-call]:not(:empty){animation:tileCall .78s both}
+ #jade .fx[data-call]:not(:empty):after{animation:sealLight .71s both}
+ @keyframes tileCall{
+  0%{opacity:0;transform:translate(-50%,-52%) scale(1.44) rotate(-7deg)}
+  20%{opacity:1;transform:translate(-50%,-49%) scale(.94) rotate(-1deg)}
+  34%,70%{opacity:1;transform:translate(-50%,-50%)}
+  100%{opacity:0;transform:translate(-50%,-61%) scale(1.04)}
+ }
+ @keyframes sealLight{
+  from{transform:scale(.58) rotate(-10deg)}
+  to{opacity:0;transform:scale(1.7) rotate(13deg)}
+ }
+}
+@media(prefers-reduced-motion:reduce){#jade[data-gl] .swapTray{transition:none}}

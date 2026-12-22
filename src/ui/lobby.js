@@ -1,4 +1,5 @@
 function lobby(){
+ if(finale){cancelFinale();root.removeAttribute('data-finishing')}
  table3D?.reset()
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?

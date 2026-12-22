@@ -151,6 +151,7 @@ const sync=()=>{
  if(state||awaiting)api('state')
 }
 function suspend(){
+ skipEffects=true
  table3D?.sync()
  stopWatch()
  if(queued?.op==='act')queued.cancelled=true

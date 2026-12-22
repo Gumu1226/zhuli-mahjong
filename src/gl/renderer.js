@@ -2,7 +2,7 @@ function createTable3D(){
  const canvas=document.createElement('canvas')
  canvas.className='table3d'
  canvas.setAttribute('aria-hidden','true')
- let gpu,raf=0,prior=null,frame=null,drag=null,disabled=false,skip=false
+ let gpu,raf=0,prior=null,frame=null,drag=null,film=null,disabled=false,skip=false
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let surface=null,slow=0,lastFrame=0
  let governor=qualityGovernor(qualityMode,initialQuality())
@@ -100,7 +100,19 @@ function createTable3D(){
   try{
    const parts=[]
    let active=''
+   if(film){
+    film.start??=now
+    // Let a single busy frame borrow at most 180 ms from the opening.
+    // Never stretch the final push or hold up a server response.
+    if(film.opening&&film.last!=null&&now-film.last>82&&!film.adjusted){
+     film.start+=Math.min(180,now-film.last-48)
+     film.adjusted=true
+    }
+    film.last=now
+    if(reduced.matches||now-film.start>=film.duration||document.hidden)film=null
+   }
    for(const [id,item] of frame.items){
+    if(film?.hide.has(id))continue
     // A large UI repaint on release must not eat the lifting part of the
     // throw. Allow one bounded correction; never replay after suspension.
     if(item.from&&item.sampled&&!item.adjusted&&now-item.sampled>44&&now-item.sampled<220){
@@ -114,6 +126,7 @@ function createTable3D(){
     const value=nowPose(item,now)
     parts.push(drag?.id===id?handDrag(value):value)
    }
+   if(film)active=film.frame(parts,now-film.start)
    if(active&&lastFrame&&!document.hidden&&!drag)governor.observe(now-lastFrame)
    if(!active&&!drag&&governor.settle()){
     resize()
@@ -192,7 +205,9 @@ function createTable3D(){
      if(to[7]!==old.to[7]||to[8]!==old.to[8]||to[9]!==old.to[9])item.to=to
     }else if(!surface||held||id[0]!=='r'){
      const from=nowPose(old,now)
-     const slide=held&&Math.abs(to[0]-from[0])>24
+     // Only a draw being sorted may cross the row. The remaining hand
+     // closes on the cloth while exchanged triplets or a meld travel above it.
+     const slide=held&&Math.abs(to[0]-from[0])>24&&!tableEvent
      const dx=(to[0]-from[0])/Math.max(to[3],from[3])
      // With a slow compositor, settle neighbours together and spend the
      // frame budget on the thrown tile. A long insertion follows its landing.
@@ -203,14 +218,29 @@ function createTable3D(){
    }
   }
   if(!continuous||!stroke?.drag)drag=null
+  const stamp=[key,g.phase,g.log.length,g.left,picks.join(),selected].join('|')
+  // New input takes priority over the intro. A presence update with the
+  // same tableau must neither restart nor cancel an in-progress gesture.
+  // Initial safe-area measurement can replace the projection before the
+  // atlas is ready. Rebuild the still-unseen deal on its final grid.
+  const pending=film?.opening&&film.start==null&&g.phase==='swap'&&!picks.length&&!skip
+  const cue=tableEvent||(pending?{type:'deal'}:null)
+  if(!continuous||stamp!==prior?.stamp||cue)film=null
+  if(cue&&!document.hidden&&!reduced.matches&&!broken){
+   film=turnFilm(cue,prev,next,g)
+   if(film)for(const id of film.hide){
+    const item=items.get(id)
+    if(item)item.from=null
+   }
+  }
   frame={items,origins:next.origins,newDraw,tea:teaPlace()}
-  prior={key,version:g.version}
+  prior={key,version:g.version,stamp}
   skip=false
   queue()
  }
  function reset(){
   air.clear()
-  prior=frame=drag=null
+  prior=frame=drag=film=null
   viewport=null
   lastFrame=0
   skip=true
@@ -218,6 +248,7 @@ function createTable3D(){
   raf=0
  }
  function move(i,dx,dy){
+  if(i!=null)film=null
   if(i==null&&drag&&frame&&!reduced.matches&&!launched){
    const item=frame.items.get(drag.id)
    if(item){
@@ -255,6 +286,6 @@ function createTable3D(){
   if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
  }
  return {update,move,reset,replay,dispose,setQuality,quality:()=>governor.level,failed:()=>disabled,
-  sync(){skip=true;lastFrame=0},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
+  sync(){skip=true;lastFrame=0;film=null},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
 }
 // END WEBGL TABLE
