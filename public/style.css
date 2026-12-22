@@ -818,3 +818,36 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .menu.menuBox:has([data-ui=quality]) .line{margin-top:0}
 #jade[data-tight] .menu.menuBox:has([data-ui=quality]) .line button{min-height:max(28px,3.7cqw)}
 #jade[data-tight] .menu.menuBox:has([data-ui=quality]) .navrow{margin-top:.4cqw}
+
+#jade .gardenBreath {
+ display:none;position:absolute;transform:translateY(-100%);pointer-events:none;
+ aspect-ratio:100/146;contain:layout;opacity:.92;isolation:isolate
+}
+#jade .gardenBreath svg {width:100%;height:100%;overflow:visible;opacity:.74;display:block;filter:blur(.085cqw)}
+#jade .gardenBreath g {transform-origin:50% 100%;opacity:0}
+#jade .gardenBreath i {display:none}
+@media(prefers-reduced-motion:no-preference){
+ #jade[data-gl] .gardenBreath:not([hidden]){display:block}
+ #jade .gardenBreath g {animation:teaMist 5.8s -2s ease-in-out infinite}
+ #jade .gardenBreath g+g {animation-delay:-4.9s;animation-duration:5.25s}
+ #jade .gardenBreath i {
+  display:block;position:absolute;pointer-events:none;top:156%;left:-36%;opacity:0;
+  width:.16cqw;height:.16cqw;border-radius:100%;background:#fffdd0;
+  box-shadow:0 0 .4cqw .08cqw #ffe594a3;animation:warmDust 9.4s -4s ease-in-out infinite
+ }
+ #jade .gardenBreath i:nth-of-type(2){left:128%;top:120%;animation-delay:-2.5s;animation-duration:7s}
+ #jade .gardenBreath i:nth-of-type(3){left:75%;top:102%;animation-delay:-6.1s;animation-duration:8s}
+ #jade .gardenBreath i:nth-of-type(4){left:28%;top:182%;animation-delay:-9.7s;animation-duration:11.2s}
+ @keyframes warmDust{
+  0%{transform:translate(0,.8cqw) scale(.5)}
+  21%{opacity:.69}
+  61%{opacity:.32;transform:translate(1cqw,-2cqw)}
+  100%{transform:translate(.5cqw,-6cqw) scale(.74);opacity:0}
+ }
+ @keyframes teaMist {
+  0%{transform:translate(0,14%) scale(.53,.45);opacity:0}
+  34%{opacity:.68}
+  60%{transform:translate(-3%,-5%) scale(1,.95) rotate(-7deg);opacity:.38}
+  100%{transform:translate(8%,-43%) scale(1.38,1.04) rotate(4deg);opacity:0}
+ }
+}

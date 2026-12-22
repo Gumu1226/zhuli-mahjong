@@ -31,7 +31,7 @@ function tableGPU(canvas,gl,atlas,refresh){
  const uniforms={}
  for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
- for(const k of ['camera','size','cloth','hasArt','baize'])fabric[k]=gl.getUniformLocation(textile,k)
+ for(const k of ['camera','size','cloth','hasArt','baize','teaCenter'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
   const tex=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit)
@@ -129,12 +129,28 @@ function tableGPU(canvas,gl,atlas,refresh){
  const table=batch(plane),contacts=batch(plane),meshes=new Map()
  const rail=batch(glTileMesh(79,3600,47,10,9)),line=batch(glTileMesh(4,3600,4,1.5,1.3,3))
  table.set([0,0,0,2200, 0,0,0,0, 1,0,0,0])
- rail.set([-867,0,-5,1, 0,0,0,0, 2,0,0,0, 867,0,-5,1, 0,0,0,0, 2,0,0,0])
- line.set([-842,842,-876,876].flatMap(x=>[x,0,18,1, 0,0,0,0, 3,0,0,0]))
+ const ceramics=new Map()
+ let teapot=[]
+ function furnish(tea,level){
+  if(skin==='jade'){
+   const {borders,fillets}=joinery()
+   rail.set(borders)
+   line.set(fillets)
+  }else{
+   rail.set([-867,0,-5,1, 0,0,0,0, 2,0,0,0, 867,0,-5,1, 0,0,0,0, 2,0,0,0])
+   line.set([-842,842,-876,876].flatMap(x=>[x,0,18,1, 0,0,0,0, 3,0,0,0]))
+  }
+  teapot=[]
+  if(!tea)return
+  const coarse=level==='low'||level==='balanced'
+  if(!ceramics.has(coarse))ceramics.set(coarse,teaGeometry(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
+  teapot=ceramics.get(coarse)
+  for(const {obj,material} of teapot)obj.set([tea.wx,tea.wy,.5,tea.radius,0,0,-.32,0,material,0,0,0])
+ }
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.CULL_FACE)
  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
- function bake(width,height){
+ function bake(width,height,tea){
   gl.activeTexture(gl.TEXTURE3)
   gl.bindTexture(gl.TEXTURE_2D,clothMap)
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
@@ -149,6 +165,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.uniform4f(fabric.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(fabric.size,width,height)
   gl.uniform3fv(fabric.baize,glFinish[skin][1])
+  gl.uniform3f(fabric.teaCenter,tea?.wx||0,tea?.wy||0,tea?.radius||0)
   table.draw()
   previous=null
  }
@@ -157,14 +174,14 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.scissor(x,y,Math.ceil(rect[2]*w)-x,Math.ceil(rect[3]*h)-y)
  }
  let solids,blobs
- return function draw(parts,surface,level){
+ return function draw(parts,surface,level,tea){
   if(artwork!==skin)loadCloth()
   const budget=qualityLevels[level]
   shadowTarget(budget.shadow)
   if(!meshes.has(level))meshes.set(level,batch(glTileMesh(1,1.30,.70,.132,.078,budget.steps)))
   const tiles=meshes.get(level)
-  const w=canvas.width,h=canvas.height,key=[skin,w,h,tableH,level].join('/')
-  if(baked!==key){bake(w,h);baked=key}
+  const w=canvas.width,h=canvas.height,key=[skin,w,h,geometry,level].join('/')
+  if(baked!==key){furnish(tea,level);bake(w,h,tea);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
   if(solids?.length!==parts.length*12){
@@ -192,6 +209,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.frontFace(gl.CCW)
   tiles.draw()
   rail.draw()
+  for(const {obj} of teapot)obj.draw()
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   gl.viewport(0,0,canvas.width,canvas.height)
   if(rect)clip(rect.camera,w,h)
@@ -211,6 +229,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.disable(gl.BLEND)
   rail.draw()
   line.draw()
+  for(const {obj} of teapot)obj.draw()
   tiles.draw()
   if(rect)gl.disable(gl.SCISSOR_TEST)
   if(surface){

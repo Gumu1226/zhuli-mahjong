@@ -40,6 +40,7 @@ vec3 studio(vec3 r){
  float c=1.-smoothstep(.0,.12,abs(r.z-.26));
  return (vec3(1.,.928,.784)*a+vec3(.58,.87,1.)*b)*smoothstep(.0,.42,r.z)+vec3(.49,.68,.86)*c*.42;
 }
+#include "porcelain.glsl"
 void main(){
  vec2 uv=gl_FragCoord.xy/size;
  int material=int(detail.x);
@@ -63,11 +64,28 @@ void main(){
  vec3 reflection=studio(reflect(-eye,n));
  float fresnel=pow(clamp(1.-dot(n,eye),0.,1.),3.);
  float glint=pow(max(0.,dot(n,normalize(eye+sun))),94.);
+ if(material>=5&&material<=8){
+  frag=vec4(porcelain(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
  if(material==2||material==3){
-  float phase=local.x*.32+sin(local.y*.017)+.214*sin(.06*local.y+local.x);
-  float vein=.78+.15*sin(phase)+.08*sin(phase*4.46)+.05*cos(local.x*3.);
-  vec3 base=material==3?vec3(.98,.69,.30):vec3(.39,.18,.098)*vein;
-  frag=vec4(base*(.46+.76*lit*visibility)+(.2*reflection+.41*glint+.18*fresnel)*vec3(1.,.84,.7),1.);
+  float x=local.x,y=local.y;
+  float water=x*.335+.77*sin(.012*y)+.24*sin(.025*y+x*.56)+.15*cos(.029*y+x*.25);
+  float silk=.745+.124*sin(water)+.073*sin(water*4.46)+.068*cos(water*7.36);
+  vec3 walnut=vec3(.359,.158,.076)*silk+vec3(.041,.021,.025);
+  float moulding=abs(abs(x)-20.);
+  walnut*=.76+.24*smoothstep(0.,2.,moulding);
+  float rim=exp(-sq((moulding-2.)*.96));
+  float ridge=smoothstep(17.,28.,abs(x));
+  float cut=abs(fract((y+10.)/43.)-.5);
+  float setting=max(abs(x)/9.,cut*4.78);
+  float diamond=abs(abs(x)/6.9+cut*6.23-1.);
+  float knot=(1.-smoothstep(.05,.22,diamond))+.45*(1.-smoothstep(.35,.6,setting));
+  vec3 gold=vec3(.965,.687,.328)*(.81+.13*sin(y*.039)+.22*ridge);
+  float pane=1.-smoothstep(.035,.14,abs(uv.y-.89-.008*sin(water)));
+  vec3 base=material==3?gold:mix(walnut,gold,.55*knot)+(.065*rim+.019*ridge);
+  vec3 gleam=.22*reflection+.41*glint+.18*fresnel+pane*(.059+.02*silk);
+  frag=vec4(base*(.44+.75*lit*visibility)+gleam*vec3(1.,.84,.66),1.);
   return;
  }
  float layer=1.-smoothstep(-.128,-.095,local.z);

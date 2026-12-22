@@ -4,6 +4,7 @@ in vec3 world;
 uniform vec2 size;
 uniform sampler2D cloth;
 uniform vec3 baize;
+uniform vec3 teaCenter;
 uniform bool hasArt;
 out vec4 frag;
 float hash(vec2 p){
@@ -34,6 +35,24 @@ float canopy(vec2 p){
  m=max(m,leaf(p-vec2(.02,.27),vec2(.145,.125),.012,-.021));
  return m;
 }
+// The weave is baked once at the actual backing resolution. The tiny loops
+// and the alternating metallic threads follow the table plane in perspective.
+float damask(vec2 p){
+ vec2 cell=abs(fract((p+12.)/48.)-.5)*48.;
+ float ring=abs(length(cell)-15.65);
+ float nearRing=abs(length(24.-cell)-15.65);
+ float d=min(ring,nearRing);
+ float petal=abs(min(cell.x,cell.y)-4.)+abs(max(cell.x,cell.y)-5.);
+ return (1.-smoothstep(.42,1.52,d))+.58*(1.-smoothstep(2.,4.,petal));
+}
+float reed(vec2 q){
+ vec2 p=q*vec2(1.,1.25);
+ float v=canopy(p);
+ v=max(v,.89*canopy((p-vec2(.245,.115))*vec2(-1.38,1.83)));
+ v=max(v,.82*canopy(vec2(.28-p.y,p.x-.18)*1.48));
+ v=max(v,.94*canopy((p-vec2(.045,.36))*vec2(1.4,1.25)));
+ return v;
+}
 void main(){
  vec2 uv=vec2(gl_FragCoord.x/size.x,1.-gl_FragCoord.y/size.y);
  vec2 p=world.xy;
@@ -50,14 +69,46 @@ void main(){
  panes*=.36+.64*smoothstep(.0,.028,abs(diagonal-.09));
  float window=panes*(1.-smoothstep(.07,.76,uv.y))*(.76+.24*broken);
  float shade=0.;
- if(!moon&&!silk&&uv.x<.375&&uv.y<.56)
-  shade=canopy(uv+vec2(.008,.013)*soft);
+ bool jade=!moon&&!silk;
+ if(jade){
+  if(uv.x<.51&&uv.y<.65)shade=reed(uv+vec2(.008,.013)*soft)*
+    (1.-smoothstep(.285,.51,uv.x))*(1.-smoothstep(.38,.65,uv.y));
+  if(uv.x>.59)shade=max(shade,.65*reed(vec2(1.-uv.x,.82-uv.y)*1.23)*smoothstep(.59,.79,uv.x));
+ }
  float light=.46*pool+.55*window*(1.-.96*shade)+.1*soft;
  float border=dot(uv-.5,uv-.5);
  vec3 felt=mix(art,baize,.21)*(.88+.43*light-.85*border);
  felt+=tint*(.025*pool+.114*window*(1.-.94*shade));
  felt+=vec3(.035,.065,.091)*smoothstep(.5,1.,uv.x)*(.3+.7*soft);
  felt*=1.-.24*shade;
+ if(jade){
+  // Deep malachite in the shade, a warm sunlit patch on the left. The
+  // reflected window remains subdued under the ivory faces.
+  vec3 cool=vec3(.022,.18,.165);
+  float strip=uv.x-.31*uv.y;
+  float bars=smoothstep(.007,.021,abs(fract((strip+.11)*6.)-.5));
+  float shaft=smoothstep(.01,.2,strip)*(1.-smoothstep(.21,.48,strip));
+  shaft*=mix(.48,1.,bars)*(1.-smoothstep(.01,.78,uv.y))*(1.-.92*shade);
+  felt=mix(felt*vec3(.85,.9,1.09),cool,.15+.12*border);
+  float bounce=1.-smoothstep(.0,.27,distance(uv*vec2(1.35,1.),vec2(.15,.115)));
+  felt+=vec3(.092,.076,.02)*shaft+vec3(.058,.047,.008)*window*(1.-shade);
+  felt+=vec3(.117,.082,.022)*bounce*(1.-.72*shade);
+  felt*=1.-.13*shade;
+  float inset=1600.*min(uv.x,1.-uv.x)-75.+86.*uv.y;
+  float trim=1.-smoothstep(.54,1.86,min(abs(inset-17.),abs(inset-23.)));
+  float tick=1.-smoothstep(1.,4.,abs(inset-20.)+abs(mod(p.y+18.,36.)-18.));
+  float pattern=damask(p);
+  float fade=(.33+.67*smoothstep(.18,.42,abs(uv.x-.5)))*(1.-smoothstep(.78,1.,uv.y));
+  felt+=vec3(.031,.033,.021)*pattern*fade;
+  felt+=vec3(.74,.493,.176)*(.38*trim+.58*tick)*(.58+.39*light);
+  felt*=.72+.28*smoothstep(-3.,26.,inset);
+  if(teaCenter.z>.0){
+   vec2 tc=(p-teaCenter.xy)/teaCenter.z;
+   float ao=1.-smoothstep(.67,1.04,length(tc));
+   float pool=1.-smoothstep(.81,1.37,length(tc-vec2(.08,.09)));
+   felt*=1.-.64*ao-.186*pool;
+  }
+ }
  // Short fibres lie across the warp. Reduce high frequencies at grazing angles.
  vec2 w=mat2(.89,-.456,.456,.89)*p;
  float focus=1.-smoothstep(.65,2.65,length(fwidth(p)));

@@ -25,7 +25,8 @@ function scoring(engine){
 }
 
 function shader(name,path){
-  const text=read('gl/'+path)
+  let text=read('gl/'+path)
+  text=text.replace(/^#include "([a-z]+\.glsl)"$/gm,(_,file)=>read('gl/'+file))
   if(!text.startsWith('#version 300 es')||text.includes('`')||text.includes('${'))throw Error('无效着色器 '+path)
   return 'const '+name+'=`'+text+'`'
 }
@@ -41,7 +42,7 @@ function client(){
     group('ui',['profile','themes','rules','lobby','roster','ledger','swap','components','panels']),
     group('client',['render','gestures','commands']),
     'const rules='+JSON.stringify(source('public/rules.txt').trim()),
-    group('gl',['mesh','atlas']),
+    group('gl',['mesh','atlas','teaware','garden']),
     shader('tableVertex','table.vert'),
     shader('textileFragment','cloth.frag'),
     shader('tableFragment','table.frag'),
@@ -52,7 +53,7 @@ function client(){
 }
 
 function styles(){
-  const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality'],'css')
+  const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n')
 }
 
