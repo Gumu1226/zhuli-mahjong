@@ -52,11 +52,13 @@ function pop(k,keep=false,listening){
  if(/^river[0-3]$/.test(k)){readerSeat=+k.at(-1);k='river'}
  else if(k==='river'&&!keep)readerSeat=-1
  const prior=layer
+ if(prior==='postcard'&&k!=='postcard')dismissReport()
  layer=k
  const panel=$('#overlay');panel.hidden=!k
  $('#desk').inert=!!k
  if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='postcard')return printPanel(panel,keep,keep&&!!reportJob?.show)
  if(k==='setup')return roomEditor(panel)
  if(k==='profile'){
   if(!keep||prior!==k)profileDialog(panel)

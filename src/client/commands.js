@@ -21,6 +21,9 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(id==='postcard'&&state?.phase==='end')return pop('postcard')
+ if(id==='showNames'&&layer==='postcard')return printPanel($('#overlay'),false,!reportJob?.show)
+ if(id==='sharePrint'&&layer==='postcard')return sharePrint()
  if(id==='roomCopy'&&!demo&&state?.phase==='wait')return change('copyCode')
  if(id==='view3d')return setView(!use3D)
  if(id==='quality'&&use3D){bookOrigin='menu';return pop('quality')}

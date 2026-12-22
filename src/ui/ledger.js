@@ -12,7 +12,7 @@ function bills(g,entries){
 }
 function ledgerView(g){
  const q=g.players[g.me]
- return '<div class="read">'+bills(g,g.ledger||[])+'</div>'+line('本局我的得分',signed(q.points)+(q.total!=null?'　累计 '+signed(q.total):''))
+ return '<div class="read">'+profitBreakdown(g)+bills(g,g.ledger||[])+'</div>'+line('本局我的得分',signed(q.points)+(q.total!=null?'　累计 '+signed(q.total):''))
 }
 function historyView(g){
  const rows=[...(g.history||[]),{round:g.round,scores:g.players.map(p=>p.points),ledger:g.ledger}]

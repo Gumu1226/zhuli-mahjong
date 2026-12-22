@@ -89,7 +89,7 @@ function render(){
  if(stroke&&!canThrow(stroke.i))cancelStroke()
  if(layer&&layer!=='profile'&&(
     phase!=='wait'&&['invite','leaveConfirm'].includes(layer)||
-    phase!=='end'&&['ledger','history'].includes(layer)||
+    phase!=='end'&&['ledger','history','postcard'].includes(layer)||
     layer==='chooseKong'&&!g.actions.some(isSelfKong)||
     (phase==='end'&&lastView?.phase!=='end')||
     (phase==='swap'&&lastView?.phase!=='swap')||
