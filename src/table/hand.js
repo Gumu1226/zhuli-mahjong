@@ -21,9 +21,12 @@ function cards(g,chosen,layout){
  const seen=raised?.id===id?raised.items:null
  raised={id,items:new Set()}
  const isUp=i=>g.phase==='swap'?picks.includes(i):g.phase==='choose'&&g.direction?i>=g.hand.length-3:i===chosen
+ // Once WebGL owns the pixels, keep the same drag anchors and accessible
+ // buttons without instantiating individual SVG faces below the canvas.
+ const proxy=use3D&&root.hasAttribute?.('data-gl')
  const shadows=layout.map(({i,x,y})=>{
   const up=isUp(i)
-  return group('',tileShade(x,y-(up?lift:0),step,h,up),'data-cast="'+i+'"')
+  return group('',proxy?'':tileShade(x,y-(up?lift:0),step,h,up),'data-cast="'+i+'"')
  })
  const faces=layout.map(({t,i,x,y},order)=>{
  const on=isUp(i)
@@ -38,7 +41,7 @@ function cards(g,chosen,layout){
  const bounce=on ? .46 : (.29*Math.exp(-(((x-372)/216)**2))).toFixed(3)
  const polish=rect(-47,-66,94,129,10,'url(#coolFalloff)','opacity="'+shade+'"')+
    rect(-46,-66,92,116,9,'url(#skyBounce)','opacity="'+bounce+'"')
- const body=faceAt(t,0,0,98,139)+polish+
+ const body=proxy?'':faceAt(t,0,0,98,139)+polish+
    (on?rect(-47,-67,94,134,11,'#ffdd561a',edge('#ffb825',4.6))+
     rect(-44,-64,88,115,8,'none',edge('#fff3af',1.6)):
     off?rect(-48,-68,96,136,11,'#0e244a4a'):'')

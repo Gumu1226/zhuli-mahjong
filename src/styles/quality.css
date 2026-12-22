@@ -1,0 +1,18 @@
+#jade .menu .qualityPicks{display:flex;width:100%;gap:.55cqw;margin:1.3cqw 0}
+#jade .menu .qualityPicks button{
+ flex:1;min-width:0;min-height:max(38px,5cqw);padding:.5cqw .4cqw;font-size:clamp(13px,1.96cqw,30px)
+}
+#jade .menu .qualityPicks button[aria-pressed=true]{
+ color:var(--text);background:linear-gradient(158deg,var(--light),var(--gold));border-color:var(--light);
+ font-weight:750;box-shadow:inset 0 1px 1px #fff9,0 .24cqw .64cqw #070e1133
+}
+#jade .qualityDetail{min-height:5.1cqw;border-block:1px solid #ffffff20;display:flex;align-items:center;gap:1.5cqw;
+ padding:.95cqw 0;line-height:1.55;font-size:clamp(12px,1.68cqw,26px)}
+#jade .qualityDetail b{color:var(--light);white-space:nowrap}
+#jade .qualityNote{display:block;color:var(--muted);margin:1.15cqw 0 .42cqw;font-size:clamp(11px,1.5cqw,23px)}
+#jade .menu .line button[data-ui=quality]{padding-inline:1.47cqw;color:var(--light)}
+#jade .menu .line button[data-ui=quality]::after{content:"  ›";margin-left:.55em}
+#jade .menu.menuBox:has([data-ui=quality]){padding-block:1cqw}
+#jade .menu.menuBox:has([data-ui=quality]) .line{margin-top:0}
+#jade[data-tight] .menu.menuBox:has([data-ui=quality]) .line button{min-height:max(28px,3.7cqw)}
+#jade[data-tight] .menu.menuBox:has([data-ui=quality]) .navrow{margin-top:.4cqw}

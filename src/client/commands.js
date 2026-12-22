@@ -21,6 +21,8 @@ root.addEventListener('click',e=>{
  const id=b.dataset.ui
  if(!id)return
  if(id==='view3d')return setView(!use3D)
+ if(id==='quality'&&use3D){bookOrigin='menu';return pop('quality')}
+ if(layer==='quality'&&id.startsWith('quality-'))return chooseQuality(id.slice(8))
  if(id==='replayDraw')return table3D?.replay()
  if(layer==='setup'&&!demo){
   if(busy)return

@@ -656,9 +656,14 @@ function riverPositions(d,n,sets=0){
   return {cx:angle===180?1600-x:x,cy:first+Math.floor(j/cols)*u*1.22*(d===2?-1:1),u,angle}
  })
 }
-function river(p,d,last){
+function river(p,d,last,proxy=false){
  if(!p.river.length)return ''
  const layout=riverPositions(d,p.river.length,p.meld.length)
+ if(proxy)return layout.map(({cx,cy,u,angle},i)=>{
+  const side=Math.abs(angle)===90,w=u*(side?1.195:.973),h=u*(side ? .973 : 1.195)
+  const hit=rect(-w/2,-h/2,w,h,u*.1,'transparent','class="discardTile" data-kind="'+p.river[i]+'"')
+  return group('translate('+cx+' '+cy+')',hit,'class="riverCard" data-side="'+d+'"')
+ }).join('')
  const shade=layout.map(({cx,cy,u,angle})=>Math.abs(angle)===90?tileShade(cx,cy,u*1.195,u*.973):tileShade(cx,cy,u*.973,u*1.195)).join('')
  return shade+p.river.map((t,j)=>{
   const {cx,cy,u,angle}=layout[j]
@@ -692,6 +697,9 @@ function river(p,d,last){
 // rivers. A tap changes just the hand and the matching discard highlights.
 let drawnTable
 function board(g){
+ const proxy=use3D&&root.hasAttribute?.('data-gl')
+ // Keep the already-mounted SVG on the first tap. The next river update
+ // swaps it for hit targets. Geometry includes use3D for context recovery.
  const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.turn,g.left,g.me,
   g.players,g.log.at(-1),g.last,g.hand,g.offer,g.responded,g.phase==='ask'?g.actions:null,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
  if(drawnTable?.view===view)return drawnTable.art
@@ -701,7 +709,7 @@ function board(g){
  let content=''
  for(let i=0;i<4;i++){
   const p=g.players[i],d=(i+4-g.me)%4
-  const groupTiles=racks(p,d,g)+river(p,d,last?.i===i)
+  const groupTiles=(proxy?'':racks(p,d,g))+river(p,d,last?.i===i,proxy)
   content+=(use3D?group('',groupTiles,'class="tileLayer"'):groupTiles)+seat(p,d,i,active===d)
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
@@ -744,9 +752,12 @@ function cards(g,chosen,layout){
  const seen=raised?.id===id?raised.items:null
  raised={id,items:new Set()}
  const isUp=i=>g.phase==='swap'?picks.includes(i):g.phase==='choose'&&g.direction?i>=g.hand.length-3:i===chosen
+ // Once WebGL owns the pixels, keep the same drag anchors and accessible
+ // buttons without instantiating individual SVG faces below the canvas.
+ const proxy=use3D&&root.hasAttribute?.('data-gl')
  const shadows=layout.map(({i,x,y})=>{
   const up=isUp(i)
-  return group('',tileShade(x,y-(up?lift:0),step,h,up),'data-cast="'+i+'"')
+  return group('',proxy?'':tileShade(x,y-(up?lift:0),step,h,up),'data-cast="'+i+'"')
  })
  const faces=layout.map(({t,i,x,y},order)=>{
  const on=isUp(i)
@@ -761,7 +772,7 @@ function cards(g,chosen,layout){
  const bounce=on ? .46 : (.29*Math.exp(-(((x-372)/216)**2))).toFixed(3)
  const polish=rect(-47,-66,94,129,10,'url(#coolFalloff)','opacity="'+shade+'"')+
    rect(-46,-66,92,116,9,'url(#skyBounce)','opacity="'+bounce+'"')
- const body=faceAt(t,0,0,98,139)+polish+
+ const body=proxy?'':faceAt(t,0,0,98,139)+polish+
    (on?rect(-47,-67,94,134,11,'#ffdd561a',edge('#ffb825',4.6))+
     rect(-44,-64,88,115,8,'none',edge('#fff3af',1.6)):
     off?rect(-48,-68,96,136,11,'#0e244a4a'):'')
@@ -1420,7 +1431,11 @@ function pop(k,keep=false,listening){
  }
  const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',chooseKong:'选择杠牌',rules:state?.rules?'本桌房规':'血战到底',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',history:'各局战绩',leaveConfirm:'要离开房间吗？'}
  let body=''
- if(k==='menu')body=looks('choices')+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
+ names.quality='画质设置'
+ if(k==='quality')body=qualityPanel()
+ if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
+  line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+
+  '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio'){
   body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
  }
@@ -1765,6 +1780,8 @@ root.addEventListener('click',e=>{
  const id=b.dataset.ui
  if(!id)return
  if(id==='view3d')return setView(!use3D)
+ if(id==='quality'&&use3D){bookOrigin='menu';return pop('quality')}
+ if(layer==='quality'&&id.startsWith('quality-'))return chooseQuality(id.slice(8))
  if(id==='replayDraw')return table3D?.replay()
  if(layer==='setup'&&!demo){
   if(busy)return
@@ -2034,6 +2051,7 @@ flat in vec3 keyLocal;
 flat in float face;
 uniform sampler2D atlas,litCloth;
 uniform sampler2DShadow depthMap;
+uniform int shadowTaps;
 uniform vec4 camera;
 uniform vec3 lacquer,baize;
 uniform vec2 size;
@@ -2043,9 +2061,15 @@ float shadow(float r,float bias){
  vec3 q=lightPos*.5+.5;
  q.z-=bias;
  if(max(abs(lightPos.x),abs(lightPos.y))>.99)return 1.;
+ if(shadowTaps==1)return texture(depthMap,q);
  vec2 a=vec2(r*.87,r*.34),b=vec2(-a.y,a.x);
- return .25*(texture(depthMap,q+vec3(a,0))+texture(depthMap,q-vec3(a,0))+
-            texture(depthMap,q+vec3(b,0))+texture(depthMap,q-vec3(b,0)));
+ float s=texture(depthMap,q+vec3(a,0))+texture(depthMap,q-vec3(a,0));
+ if(shadowTaps==2)return s*.5;
+ s+=texture(depthMap,q+vec3(b,0))+texture(depthMap,q-vec3(b,0));
+ if(shadowTaps==4)return s*.25;
+ vec2 c=(a+b)*.43,d=(a-b)*.43;
+ return .125*(s+texture(depthMap,q+vec3(c,0))+texture(depthMap,q-vec3(c,0))
+             +texture(depthMap,q+vec3(d,0))+texture(depthMap,q-vec3(d,0)));
 }
 float box(vec2 p,vec2 halfSize,float r){
  vec2 v=abs(p)-halfSize+r;
@@ -2152,6 +2176,89 @@ void main(){
  frag=vec4(color,1.);
 }`
 
+// Budgets apply to the whole board. Text, hit areas and seat badges are DOM
+// elements at native resolution, independent of the drawing buffer.
+const qualityLevels={
+ low:      {name:'流畅',dpr:1.12,pixels:900000,shadow:640,steps:2,filter:1},
+ balanced: {name:'均衡',dpr:1.65,pixels:1550000,shadow:896,steps:3,filter:2},
+ high:     {name:'高清',dpr:2.25,pixels:2420000,shadow:1536,steps:4,filter:4},
+ ultra:    {name:'极致',dpr:3,pixels:4200000,shadow:2048,steps:6,filter:8}
+}
+const qualityOrder=Object.keys(qualityLevels)
+const qualityNames={auto:'自动',...Object.fromEntries(qualityOrder.map(k=>[k,qualityLevels[k].name]))}
+const qualityQuery=typeof URLSearchParams!=='undefined'?new URLSearchParams(globalThis.location?.search).get('quality'):null
+let qualityMode=[qualityQuery,stored('zhuli-quality')].find(k=>Object.hasOwn(qualityNames,k))||'auto'
+
+function initialQuality(){
+ const nav=globalThis.navigator||{}
+ const small=globalThis.matchMedia?.('(pointer:coarse)')?.matches||nav.maxTouchPoints>0
+ if(nav.deviceMemory<=2||nav.hardwareConcurrency<=2)return 'low'
+ return small||nav.deviceMemory<=4||nav.hardwareConcurrency<=4?'balanced':'high'
+}
+function boardPixels(width,height,dpr,budget,limit){
+ const scale=Math.min(dpr||1,budget.dpr,Math.sqrt(budget.pixels/Math.max(1,width*height)),
+  limit/Math.max(1,width,height))
+ return [Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))]
+}
+// Only observe animation frames. A missed frame after an idle wait, a resize or
+// a backgrounded page must never lower quality. Apply changes between gestures.
+function qualityGovernor(mode,base){
+ const ceiling=qualityOrder.indexOf(base)
+ let index=mode==='auto'?ceiling:qualityOrder.indexOf(mode)
+ let recent=[],fast=0,pending=0,cooldown=0
+ function observe(delta){
+  if(mode!=='auto'||delta<2||delta>240||pending)return
+  if(cooldown>0){cooldown--;return}
+  recent.push(delta>32?1:0)
+  if(recent.length>8)recent.shift()
+  if(index>0&&recent.length===8&&recent.reduce((a,b)=>a+b,0)>=5)pending=-1
+  fast=delta<=20?fast+1:delta>32?0:Math.max(0,fast-4)
+  if(index<ceiling&&fast>=150)pending=1
+ }
+ function settle(){
+  if(!pending)return false
+  index+=pending
+  cooldown=pending<0?24:60
+  pending=fast=0
+  recent=[]
+  return true
+ }
+ return {observe,settle,get level(){return qualityOrder[index]}}
+}
+function qualityLabel(){
+ const effective=table3D?.quality()
+ return qualityMode==='auto'&&effective?'自动 · '+qualityNames[effective]:qualityNames[qualityMode]
+}
+function qualityPanel(){
+ const options=Object.entries(qualityNames).map(([id,name])=>
+  '<button type="button" data-ui="quality-'+id+'" aria-pressed="'+(qualityMode===id)+'">'+name+'</button>').join('')
+ const hint={
+  auto:'根据设备和动画流畅度调整，静止时停止绘制。',
+  low:'减少阴影采样与牌体面数，适合长时间对局。',
+  balanced:'保留绒面、树脂高光和实时投影，兼顾功耗。',
+  high:'提高牌面分辨率与软阴影精度。',
+  ultra:'精细倒角与多点柔影，适合高性能设备。'
+ }[qualityMode]
+ const level=table3D?.quality()
+ const grid=level?qualityLevels[level]:null
+ return '<div class="qualityPicks" role="group" aria-label="选择画质">'+options+'</div>'+
+  '<div class="qualityDetail"><b>'+qualityLabel()+'</b><span>'+hint+'</span></div>'+
+  '<small class="qualityNote">'+(grid?'阴影贴图 '+grid.shadow+' px　·　':'')+'仅本机生效，可随时切回普通桌</small>'
+}
+function chooseQuality(mode){
+ if(!Object.hasOwn(qualityNames,mode))return
+ qualityMode=mode
+ persist('zhuli-quality',mode)
+ // Explicit links preview a preset. A manual choice takes priority on reload.
+ if(globalThis.location?.protocol!=='file:'&&qualityQuery!=null){
+  const url=new URL(location.href)
+  url.searchParams.delete('quality')
+  history.replaceState(history.state,'',url)
+ }
+ table3D?.setQuality(mode)
+ pop('quality',true)
+}
+
 // A moving tile changes the screen inside its silhouette, its previous
 // silhouette and the path of its shadow down to the felt. The light and
 // camera are fixed for a given layout. All other pixels can be retained.
@@ -2193,7 +2300,7 @@ const glFinish={
  silk:[[.874,.34,.065],[.41,.075,.128]]
 }
 function tableGPU(canvas,gl,atlas,refresh){
- const depthSize=matchMedia('(pointer:coarse)').matches?896:1536
+ let depthSize=0
  function program(fragment){
   const p=gl.createProgram()
   function attach(type,code){
@@ -2217,7 +2324,7 @@ function tableGPU(canvas,gl,atlas,refresh){
  gl.uniform1i(gl.getUniformLocation(sun,'sunView'),1)
  gl.useProgram(view)
  const uniforms={}
- for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize'])uniforms[k]=gl.getUniformLocation(view,k)
+ for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
  for(const k of ['camera','size','cloth','hasArt','baize'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
@@ -2239,7 +2346,6 @@ function tableGPU(canvas,gl,atlas,refresh){
  const felt=texture(1)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]))
  const depths=texture(2)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,depthSize,depthSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
  const framebuffer=gl.createFramebuffer()
@@ -2247,7 +2353,16 @@ function tableGPU(canvas,gl,atlas,refresh){
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depths,0)
  gl.drawBuffers([gl.NONE])
  gl.readBuffer(gl.NONE)
- if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('无法建立阴影缓冲')
+ function shadowTarget(size){
+  if(size===depthSize)return
+  gl.activeTexture(gl.TEXTURE2)
+  gl.bindTexture(gl.TEXTURE_2D,depths)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size,size,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer)
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('无法建立阴影缓冲')
+  depthSize=size
+  canvas.dataset.shadowSize=String(size)
+ }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
  gl.uniform1i(uniforms.atlas,0)
  gl.uniform1i(uniforms.litCloth,3)
@@ -2306,7 +2421,7 @@ function tableGPU(canvas,gl,atlas,refresh){
  }
  const plane={vertices:new Float32Array([-1.35,-1.35,0,0,0,1, 1.35,-1.35,0,0,0,1, 1.35,1.35,0,0,0,1, -1.35,1.35,0,0,0,1]),
    indices:new Uint16Array([0,1,2,0,2,3])}
- const table=batch(plane),contacts=batch(plane),tiles=batch(glTileMesh(1,1.30,.70,.132,.078,4))
+ const table=batch(plane),contacts=batch(plane),meshes=new Map()
  const rail=batch(glTileMesh(79,3600,47,10,9)),line=batch(glTileMesh(4,3600,4,1.5,1.3,3))
  table.set([0,0,0,2200, 0,0,0,0, 1,0,0,0])
  rail.set([-867,0,-5,1, 0,0,0,0, 2,0,0,0, 867,0,-5,1, 0,0,0,0, 2,0,0,0])
@@ -2337,9 +2452,13 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.scissor(x,y,Math.ceil(rect[2]*w)-x,Math.ceil(rect[3]*h)-y)
  }
  let solids,blobs
- return function draw(parts,surface){
+ return function draw(parts,surface,level){
   if(artwork!==skin)loadCloth()
-  const w=canvas.width,h=canvas.height,key=[skin,w,h,tableH].join('/')
+  const budget=qualityLevels[level]
+  shadowTarget(budget.shadow)
+  if(!meshes.has(level))meshes.set(level,batch(glTileMesh(1,1.30,.70,.132,.078,budget.steps)))
+  const tiles=meshes.get(level)
+  const w=canvas.width,h=canvas.height,key=[skin,w,h,tableH,level].join('/')
   if(baked!==key){bake(w,h);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
@@ -2376,6 +2495,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.frontFace(gl.CW)
   gl.uniform4f(uniforms.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(uniforms.size,canvas.width,canvas.height)
+  gl.uniform1i(uniforms.shadowTaps,budget.filter)
   gl.uniform3fv(uniforms.lacquer,glFinish[skin][0])
   gl.uniform3fv(uniforms.baize,glFinish[skin][1])
   table.draw()
@@ -2615,6 +2735,32 @@ function createTable3D(){
  let gpu,raf=0,prior=null,frame=null,drag=null,disabled=false,skip=false
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let surface=null,slow=0,lastFrame=0
+ let governor=qualityGovernor(qualityMode,initialQuality())
+ let viewport,limit=4096
+ function resize(){
+  const desk=$('#desk')
+  // Avoid forcing layout of the updated SVG on every discard. The viewport
+  // observer already tracks the floor, safe areas, zoom and orientation.
+  if(viewport?.geometry!==geometry){
+   const {width,height}=desk.getBoundingClientRect()
+   viewport=width&&height?{geometry,width,height}:null
+  }
+  if(!viewport)return
+  const tier=governor.level
+  canvas.dataset.qualityMode=qualityMode
+  canvas.dataset.quality=tier
+  const [width,height]=boardPixels(viewport.width,viewport.height,devicePixelRatio,qualityLevels[tier],limit)
+  if(canvas.width===width&&canvas.height===height)return
+  canvas.width=width
+  canvas.height=height
+  if(surface){surface.canvas.width=width;surface.canvas.height=height}
+ }
+ function setQuality(mode){
+  governor=qualityGovernor(mode,initialQuality())
+  lastFrame=slow=0
+  resize()
+  queue()
+ }
  // Some high-DPI compositors copy the entire GL backing store even for
  // one moving tile. After repeated slow frames, retain the previous pixels
  // in a display canvas and copy only the newly rendered GL rectangles.
@@ -2696,6 +2842,11 @@ function createTable3D(){
     const value=nowPose(item,now)
     parts.push(drag?.id===id?handDrag(value):value)
    }
+   if(active&&lastFrame&&!document.hidden&&!drag)governor.observe(now-lastFrame)
+   if(!active&&!drag&&governor.settle()){
+    resize()
+    if(layer==='quality'||layer==='menu')pop(layer,true)
+   }
    if(!surface&&lastFrame&&active&&devicePixelRatio>1.25){
     const delta=now-lastFrame
     if(delta>32&&delta<550)slow++
@@ -2703,7 +2854,7 @@ function createTable3D(){
     if(slow>=2)partialDisplay()
    }
    lastFrame=active?now:0
-   gpu(parts,surface)
+   gpu(parts,surface,governor.level)
    if(canvas.dataset.ready!=='true'){
     if(gl.getError()!==gl.NO_ERROR)throw Error('绘制首帧失败')
     canvas.dataset.ready='true'
@@ -2731,14 +2882,7 @@ function createTable3D(){
   const desk=$('#desk')
   if(!desk.contains(canvas))desk.prepend(canvas)
   if(surface&&!desk.contains(surface.canvas))canvas.after(surface.canvas)
-  const rect=desk.getBoundingClientRect()
-  const scale=Math.min(devicePixelRatio||1,2.25,Math.sqrt(2420000/Math.max(1,rect.width*rect.height)))
-  const width=Math.max(1,Math.round(rect.width*scale)),height=Math.max(1,Math.round(rect.height*scale))
-  if(canvas.width!==width||canvas.height!==height){
-   canvas.width=width
-   canvas.height=height
-   if(surface){surface.canvas.width=width;surface.canvas.height=height}
-  }
+  resize()
   const key=[g.code,g.me,g.round,geometry,skin].join('|')
   const now=performance.now()
   const next=tablePieces(g,layout)
@@ -2793,6 +2937,7 @@ function createTable3D(){
  }
  function reset(){
   prior=frame=drag=null
+  viewport=null
   lastFrame=0
   skip=true
   if(raf)cancelAnimationFrame(raf)
@@ -2819,6 +2964,7 @@ function createTable3D(){
   powerPreference:'low-power'})
  if(!gl)fallback('WebGL 2')
  else{
+  limit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS))
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('context lost')})
   buildTileAtlas().then(atlas=>{
    if(disabled)return
@@ -2834,7 +2980,8 @@ function createTable3D(){
   surface?.canvas.remove()
   if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
  }
- return {update,move,reset,replay,dispose,failed:()=>disabled,sync(){skip=true},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
+ return {update,move,reset,replay,dispose,setQuality,quality:()=>governor.level,failed:()=>disabled,
+  sync(){skip=true;lastFrame=0},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
 }
 // END WEBGL TABLE
 

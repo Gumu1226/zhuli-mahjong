@@ -59,7 +59,11 @@ function pop(k,keep=false,listening){
  }
  const names={device:'手机实测',menu:'牌桌设置',audio:'声音',book:'牌局记录',river:'牌河大图',chooseKong:'选择杠牌',rules:state?.rules?'本桌房规':'血战到底',tiles:'万 · 筒 · 条',waiting:'可听的牌',invite:'邀请好友',ledger:'得分明细',history:'各局战绩',leaveConfirm:'要离开房间吗？'}
  let body=''
- if(k==='menu')body=looks('choices')+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
+ names.quality='画质设置'
+ if(k==='quality')body=qualityPanel()
+ if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
+  line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+
+  '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio'){
   body=line('牌桌音效',btn('sound',sound?'开':'关'))+line('背景音乐',btn('music',music?'开':'关'))+'<div class="navrow">'+btn('softer','音量 −')+'<span class="gauge">'+volume+'%</span>'+btn('louder','音量 ＋')+'</div>'
  }

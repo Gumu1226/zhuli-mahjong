@@ -45,14 +45,14 @@ function client(){
     shader('tableVertex','table.vert'),
     shader('textileFragment','cloth.frag'),
     shader('tableFragment','table.frag'),
-    group('gl',['damage','gpu','scene','motion','view','renderer']),
+    group('gl',['quality','damage','gpu','scene','motion','view','renderer']),
     group('online',['qr','seats','sync'])
   ].join('\n\n')+'\n'
   return renderArt(code)
 }
 
 function styles(){
-  const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl'],'css')
+  const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n')
 }
 

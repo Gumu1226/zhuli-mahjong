@@ -58,8 +58,15 @@ def check_partial_display(browser,url):
     p=browser.new_page(viewport={'width':740,'height':345},device_scale_factor=2,has_touch=True)
     p.add_init_script("""const originalRAF=window.requestAnimationFrame.bind(window)
         window.requestAnimationFrame=callback=>setTimeout(()=>originalRAF(callback),42)""")
-    p.goto(url)
+    # Hold the pixel grid fixed while comparing two frames. The automatic
+    # controller is tested separately, including its deliberate size changes.
+    p.goto(url+'&quality=high')
     check_gl(p)
+    idle(p)
+    if not p.locator('canvas.tableSurface').count():
+        # A heavily loaded browser may have skipped nearly the whole first
+        # animation while compiling shaders. Measure a warm replay as well.
+        p.locator('[data-ui=replayDraw]').tap()
     expect(p.locator('canvas.tableSurface')).to_be_visible(timeout=10000)
     idle(p)
     p.wait_for_timeout(250)
@@ -188,6 +195,11 @@ def run(browser, origin, name):
     cast = page.evaluate('window.poses')
     assert cast[0][1]-cast[-1][1] > 80 and max(p[2] for p in cast) > cast[-1][2]+35, cast
     expect(page.locator('.riverCard[data-side="0"]')).to_have_count(8)
+    expect(page.locator('.handLayer use,.riverCard use')).to_have_count(0)
+    for side in (3, 1, 2, 0):
+        page.locator(f'.riverCard[data-side="{side}"]').first.tap()
+        expect(page.locator('.oneSeat .publicRow')).to_have_count(1)
+        page.locator('.riverBox [data-ui=close]').tap()
     print(name, '出牌采样', len(cast), '帧')
     page.locator('.replayDraw[data-ui="play"]').tap()
     expect(page.locator('.handKey')).to_have_count(14)
@@ -226,6 +238,8 @@ def run(browser, origin, name):
     if lost:
         expect(page.locator('canvas.table3d')).to_have_count(0)
         expect(page.locator('.handLayer')).to_have_css('opacity','1')
+        expect(page.locator('.handLayer use').first).to_be_attached()
+        expect(page.locator('.riverCard use').first).to_be_attached()
     page.add_init_script("""const get=HTMLCanvasElement.prototype.getContext
         HTMLCanvasElement.prototype.getContext=function(type,...opts){
           return type==='webgl2'?null:get.call(this,type,...opts)

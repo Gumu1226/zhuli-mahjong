@@ -7,6 +7,7 @@ flat in vec3 keyLocal;
 flat in float face;
 uniform sampler2D atlas,litCloth;
 uniform sampler2DShadow depthMap;
+uniform int shadowTaps;
 uniform vec4 camera;
 uniform vec3 lacquer,baize;
 uniform vec2 size;
@@ -16,9 +17,15 @@ float shadow(float r,float bias){
  vec3 q=lightPos*.5+.5;
  q.z-=bias;
  if(max(abs(lightPos.x),abs(lightPos.y))>.99)return 1.;
+ if(shadowTaps==1)return texture(depthMap,q);
  vec2 a=vec2(r*.87,r*.34),b=vec2(-a.y,a.x);
- return .25*(texture(depthMap,q+vec3(a,0))+texture(depthMap,q-vec3(a,0))+
-            texture(depthMap,q+vec3(b,0))+texture(depthMap,q-vec3(b,0)));
+ float s=texture(depthMap,q+vec3(a,0))+texture(depthMap,q-vec3(a,0));
+ if(shadowTaps==2)return s*.5;
+ s+=texture(depthMap,q+vec3(b,0))+texture(depthMap,q-vec3(b,0));
+ if(shadowTaps==4)return s*.25;
+ vec2 c=(a+b)*.43,d=(a-b)*.43;
+ return .125*(s+texture(depthMap,q+vec3(c,0))+texture(depthMap,q-vec3(c,0))
+             +texture(depthMap,q+vec3(d,0))+texture(depthMap,q-vec3(d,0)));
 }
 float box(vec2 p,vec2 halfSize,float r){
  vec2 v=abs(p)-halfSize+r;

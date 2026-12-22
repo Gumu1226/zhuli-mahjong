@@ -5,6 +5,32 @@ function createTable3D(){
  let gpu,raf=0,prior=null,frame=null,drag=null,disabled=false,skip=false
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let surface=null,slow=0,lastFrame=0
+ let governor=qualityGovernor(qualityMode,initialQuality())
+ let viewport,limit=4096
+ function resize(){
+  const desk=$('#desk')
+  // Avoid forcing layout of the updated SVG on every discard. The viewport
+  // observer already tracks the floor, safe areas, zoom and orientation.
+  if(viewport?.geometry!==geometry){
+   const {width,height}=desk.getBoundingClientRect()
+   viewport=width&&height?{geometry,width,height}:null
+  }
+  if(!viewport)return
+  const tier=governor.level
+  canvas.dataset.qualityMode=qualityMode
+  canvas.dataset.quality=tier
+  const [width,height]=boardPixels(viewport.width,viewport.height,devicePixelRatio,qualityLevels[tier],limit)
+  if(canvas.width===width&&canvas.height===height)return
+  canvas.width=width
+  canvas.height=height
+  if(surface){surface.canvas.width=width;surface.canvas.height=height}
+ }
+ function setQuality(mode){
+  governor=qualityGovernor(mode,initialQuality())
+  lastFrame=slow=0
+  resize()
+  queue()
+ }
  // Some high-DPI compositors copy the entire GL backing store even for
  // one moving tile. After repeated slow frames, retain the previous pixels
  // in a display canvas and copy only the newly rendered GL rectangles.
@@ -86,6 +112,11 @@ function createTable3D(){
     const value=nowPose(item,now)
     parts.push(drag?.id===id?handDrag(value):value)
    }
+   if(active&&lastFrame&&!document.hidden&&!drag)governor.observe(now-lastFrame)
+   if(!active&&!drag&&governor.settle()){
+    resize()
+    if(layer==='quality'||layer==='menu')pop(layer,true)
+   }
    if(!surface&&lastFrame&&active&&devicePixelRatio>1.25){
     const delta=now-lastFrame
     if(delta>32&&delta<550)slow++
@@ -93,7 +124,7 @@ function createTable3D(){
     if(slow>=2)partialDisplay()
    }
    lastFrame=active?now:0
-   gpu(parts,surface)
+   gpu(parts,surface,governor.level)
    if(canvas.dataset.ready!=='true'){
     if(gl.getError()!==gl.NO_ERROR)throw Error('绘制首帧失败')
     canvas.dataset.ready='true'
@@ -121,14 +152,7 @@ function createTable3D(){
   const desk=$('#desk')
   if(!desk.contains(canvas))desk.prepend(canvas)
   if(surface&&!desk.contains(surface.canvas))canvas.after(surface.canvas)
-  const rect=desk.getBoundingClientRect()
-  const scale=Math.min(devicePixelRatio||1,2.25,Math.sqrt(2420000/Math.max(1,rect.width*rect.height)))
-  const width=Math.max(1,Math.round(rect.width*scale)),height=Math.max(1,Math.round(rect.height*scale))
-  if(canvas.width!==width||canvas.height!==height){
-   canvas.width=width
-   canvas.height=height
-   if(surface){surface.canvas.width=width;surface.canvas.height=height}
-  }
+  resize()
   const key=[g.code,g.me,g.round,geometry,skin].join('|')
   const now=performance.now()
   const next=tablePieces(g,layout)
@@ -183,6 +207,7 @@ function createTable3D(){
  }
  function reset(){
   prior=frame=drag=null
+  viewport=null
   lastFrame=0
   skip=true
   if(raf)cancelAnimationFrame(raf)
@@ -209,6 +234,7 @@ function createTable3D(){
   powerPreference:'low-power'})
  if(!gl)fallback('WebGL 2')
  else{
+  limit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS))
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('context lost')})
   buildTileAtlas().then(atlas=>{
    if(disabled)return
@@ -224,6 +250,7 @@ function createTable3D(){
   surface?.canvas.remove()
   if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
  }
- return {update,move,reset,replay,dispose,failed:()=>disabled,sync(){skip=true},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
+ return {update,move,reset,replay,dispose,setQuality,quality:()=>governor.level,failed:()=>disabled,
+  sync(){skip=true;lastFrame=0},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
 }
 // END WEBGL TABLE

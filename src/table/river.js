@@ -124,9 +124,14 @@ function riverPositions(d,n,sets=0){
   return {cx:angle===180?1600-x:x,cy:first+Math.floor(j/cols)*u*1.22*(d===2?-1:1),u,angle}
  })
 }
-function river(p,d,last){
+function river(p,d,last,proxy=false){
  if(!p.river.length)return ''
  const layout=riverPositions(d,p.river.length,p.meld.length)
+ if(proxy)return layout.map(({cx,cy,u,angle},i)=>{
+  const side=Math.abs(angle)===90,w=u*(side?1.195:.973),h=u*(side ? .973 : 1.195)
+  const hit=rect(-w/2,-h/2,w,h,u*.1,'transparent','class="discardTile" data-kind="'+p.river[i]+'"')
+  return group('translate('+cx+' '+cy+')',hit,'class="riverCard" data-side="'+d+'"')
+ }).join('')
  const shade=layout.map(({cx,cy,u,angle})=>Math.abs(angle)===90?tileShade(cx,cy,u*1.195,u*.973):tileShade(cx,cy,u*.973,u*1.195)).join('')
  return shade+p.river.map((t,j)=>{
   const {cx,cy,u,angle}=layout[j]
@@ -160,6 +165,9 @@ function river(p,d,last){
 // rivers. A tap changes just the hand and the matching discard highlights.
 let drawnTable
 function board(g){
+ const proxy=use3D&&root.hasAttribute?.('data-gl')
+ // Keep the already-mounted SVG on the first tap. The next river update
+ // swaps it for hit targets. Geometry includes use3D for context recovery.
  const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.turn,g.left,g.me,
   g.players,g.log.at(-1),g.last,g.hand,g.offer,g.responded,g.phase==='ask'?g.actions:null,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
  if(drawnTable?.view===view)return drawnTable.art
@@ -169,7 +177,7 @@ function board(g){
  let content=''
  for(let i=0;i<4;i++){
   const p=g.players[i],d=(i+4-g.me)%4
-  const groupTiles=racks(p,d,g)+river(p,d,last?.i===i)
+  const groupTiles=(proxy?'':racks(p,d,g))+river(p,d,last?.i===i,proxy)
   content+=(use3D?group('',groupTiles,'class="tileLayer"'):groupTiles)+seat(p,d,i,active===d)
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48

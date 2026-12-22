@@ -5,7 +5,7 @@ const glFinish={
  silk:[[.874,.34,.065],[.41,.075,.128]]
 }
 function tableGPU(canvas,gl,atlas,refresh){
- const depthSize=matchMedia('(pointer:coarse)').matches?896:1536
+ let depthSize=0
  function program(fragment){
   const p=gl.createProgram()
   function attach(type,code){
@@ -29,7 +29,7 @@ function tableGPU(canvas,gl,atlas,refresh){
  gl.uniform1i(gl.getUniformLocation(sun,'sunView'),1)
  gl.useProgram(view)
  const uniforms={}
- for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize'])uniforms[k]=gl.getUniformLocation(view,k)
+ for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
  for(const k of ['camera','size','cloth','hasArt','baize'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
@@ -51,7 +51,6 @@ function tableGPU(canvas,gl,atlas,refresh){
  const felt=texture(1)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]))
  const depths=texture(2)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,depthSize,depthSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
  const framebuffer=gl.createFramebuffer()
@@ -59,7 +58,16 @@ function tableGPU(canvas,gl,atlas,refresh){
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depths,0)
  gl.drawBuffers([gl.NONE])
  gl.readBuffer(gl.NONE)
- if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('无法建立阴影缓冲')
+ function shadowTarget(size){
+  if(size===depthSize)return
+  gl.activeTexture(gl.TEXTURE2)
+  gl.bindTexture(gl.TEXTURE_2D,depths)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size,size,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer)
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('无法建立阴影缓冲')
+  depthSize=size
+  canvas.dataset.shadowSize=String(size)
+ }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
  gl.uniform1i(uniforms.atlas,0)
  gl.uniform1i(uniforms.litCloth,3)
@@ -118,7 +126,7 @@ function tableGPU(canvas,gl,atlas,refresh){
  }
  const plane={vertices:new Float32Array([-1.35,-1.35,0,0,0,1, 1.35,-1.35,0,0,0,1, 1.35,1.35,0,0,0,1, -1.35,1.35,0,0,0,1]),
    indices:new Uint16Array([0,1,2,0,2,3])}
- const table=batch(plane),contacts=batch(plane),tiles=batch(glTileMesh(1,1.30,.70,.132,.078,4))
+ const table=batch(plane),contacts=batch(plane),meshes=new Map()
  const rail=batch(glTileMesh(79,3600,47,10,9)),line=batch(glTileMesh(4,3600,4,1.5,1.3,3))
  table.set([0,0,0,2200, 0,0,0,0, 1,0,0,0])
  rail.set([-867,0,-5,1, 0,0,0,0, 2,0,0,0, 867,0,-5,1, 0,0,0,0, 2,0,0,0])
@@ -149,9 +157,13 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.scissor(x,y,Math.ceil(rect[2]*w)-x,Math.ceil(rect[3]*h)-y)
  }
  let solids,blobs
- return function draw(parts,surface){
+ return function draw(parts,surface,level){
   if(artwork!==skin)loadCloth()
-  const w=canvas.width,h=canvas.height,key=[skin,w,h,tableH].join('/')
+  const budget=qualityLevels[level]
+  shadowTarget(budget.shadow)
+  if(!meshes.has(level))meshes.set(level,batch(glTileMesh(1,1.30,.70,.132,.078,budget.steps)))
+  const tiles=meshes.get(level)
+  const w=canvas.width,h=canvas.height,key=[skin,w,h,tableH,level].join('/')
   if(baked!==key){bake(w,h);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
@@ -188,6 +200,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.frontFace(gl.CW)
   gl.uniform4f(uniforms.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(uniforms.size,canvas.width,canvas.height)
+  gl.uniform1i(uniforms.shadowTaps,budget.filter)
   gl.uniform3fv(uniforms.lacquer,glFinish[skin][0])
   gl.uniform3fv(uniforms.baize,glFinish[skin][1])
   table.draw()
