@@ -21,24 +21,28 @@
 #jade .boardFaces .portrait.confirmed:before{content:"✓";background:#096653;color:#e1fff1}
 #jade .boardFaces .portrait.offline{filter:saturate(.22) brightness(.73)}
 #jade .controls{
- border-color:var(--edge);box-shadow:0 .24cqw .55cqw #0107134d,inset 0 .12cqw #fff1;
- background:linear-gradient(165deg,#fff1,transparent 55%),var(--well)
+ border-color:var(--panel-rim);box-shadow:0 .2cqw .55cqw #01071340;
+ background:linear-gradient(145deg,var(--surf),var(--well))
 }
-#jade .controls:before{background:linear-gradient(transparent,var(--edge) 20% 80%,transparent)}
-#jade .move button{
- position:relative;box-shadow:inset 0 .12cqw #fffb,0 .25cqw 0 #0006,0 .45cqw .7cqw #01050f55
+#jade .controls:before{background:linear-gradient(transparent,var(--panel-rim) 20% 80%,transparent)}
+#jade .controls.aiRail:before{display:none}
+#jade .controls .tiny{width:1.15em;height:1.15em}
+#jade .move button:enabled{
+ position:relative;color:var(--light);background:linear-gradient(155deg,var(--glaze),var(--deep));
+ box-shadow:0 .31cqw .66cqw #01061177,inset 0 1px #fffff014;
+ border:1px solid var(--panel-rim);font-family:var(--song);text-shadow:0 1px 1px #02040760
 }
-#jade .move button.hot:not(.handKey),#jade .move button.win{
- box-shadow:inset 0 .18cqw #fff8, inset 0 -.26cqw .38cqw #69280a20,0 .29cqw 0 #331808ad,0 .45cqw .83cqw #02071180
+#jade .move button.hot:enabled{
+ background:var(--primary);color:var(--text);border-color:var(--light);text-shadow:0 1px #fff7
 }
-#jade .move button.win{
- color:#ffffec;text-shadow:0 .09em .19em #94190b;
- background:radial-gradient(ellipse at 43% 5%,#ffdd8c72,transparent 60%),linear-gradient(140deg,#ff723b,#d62413 85%)
+#jade .move button.win:enabled{
+ color:#fff6d9;border-color:#ffce85;background:linear-gradient(151deg,#ed623b,#ae1e17 80%);
+ box-shadow:0 .29cqw .56cqw #1b010873,0 0 1.08cqw #ffa55c55;
+ text-shadow:0 1px 2px #7a1a11
 }
-#jade .move button:not(:disabled):after{
- position:absolute;content:"";inset:.22cqw;border:1px solid #fff4cd3d;border-radius:inherit;pointer-events:none
+#jade .move button:enabled:active{
+ filter:brightness(.95);box-shadow:inset 0 .16cqw .35cqw #10080c70
 }
-#jade .move button.hot:after{border-color:#fffaf27a}
 #jade .move button.suitChoice{
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.04em;
  padding-block:.16em;line-height:1.04;font-size:clamp(15px,2.16cqw,32px)

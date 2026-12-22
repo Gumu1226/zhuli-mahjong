@@ -1,0 +1,156 @@
+/* Shared materials for dialogs, room panels and table controls. */
+#jade{
+ --song:"Songti SC","Noto Serif SC","Noto Serif CJK SC",STSong,SimSun,serif;
+ --foil:#ebcb87;--silhouette:#051f1d;--panel-rim:#ebcd8d57;
+ --glaze:#18493d;--deep:#092821;--key-low:#d9ac61;--key-high:#fff2c5;
+ --fine:#f1dda32b;--shell:#ffe9b866
+}
+#jade[data-skin=moon]{
+ --foil:#acd7ed;--silhouette:#04142d;--panel-rim:#accfe158;
+ --glaze:#193752;--deep:#0b1b33;--key-low:#8ebedf;--key-high:#e6faff;
+ --fine:#caedff29;--shell:#bbe6ff73
+}
+#jade[data-skin=silk]{
+ --foil:#e7b66d;--silhouette:#2d0816;--panel-rim:#ffd18b61;
+ --glaze:#622330;--deep:#330c19;--key-low:#e1a259;--key-high:#fff0bc;
+ --fine:#ffd79c30;--shell:#ffd59a6b
+}
+#jade{
+ --landscape:url("data:image/svg+xml,{{ridges}}");
+ --lacquer:var(--landscape) right bottom / 100% auto no-repeat,
+  linear-gradient(137deg,#ffffff08,transparent 48%),linear-gradient(145deg,var(--glaze),var(--deep) 72%);
+ --primary:linear-gradient(165deg,var(--key-high),var(--foil) 78%,var(--key-low));
+ --frame:0 1.12cqw 3.5cqw #0106105e,inset 0 1px #fff1;
+ --quiet-edge:#fffbeb28
+}
+/* Darken only the inactive layer. No live backdrop blur over a moving board. */
+#jade .panel{background:radial-gradient(ellipse at 50% 50%,#01061079,#010813c4)}
+#jade .panel .menu[role=dialog],#jade .salon.summary .bamboo{
+ background:var(--lacquer);border:1px solid var(--panel-rim);
+ border-radius:clamp(7px,1.12cqw,18px);box-shadow:var(--frame)
+}
+#jade .menu .menuCap,#jade .panel .menu .setupTop,#jade .salon.summary .cap{
+ border-color:var(--fine)
+}
+#jade .menu .menuCap h3,#jade .menu>h3,#jade .salon.summary .cap h2,#jade .menu .setupTop h3{
+ font-family:var(--song);font-weight:730;letter-spacing:.105em;color:var(--light);
+ text-shadow:0 1px 2px #010c1533
+}
+#jade .menu .menuCap h3{padding-left:0}
+#jade .menu .menuCap h3:before{display:none}
+#jade .menu .menuCap button[data-ui=close],#jade .setupBox .setupTop [data-ui=close]{
+ display:inline-flex;align-items:center;justify-content:center;gap:.49em;
+ background:none;border-color:transparent;box-shadow:none;color:var(--paper);
+ font-weight:500;padding-inline:.58em;min-width:4.18em
+}
+#jade .menuCap button[data-ui=close]:before{
+ content:"";width:.47em;height:.47em;transform:rotate(-45deg);
+ border:solid var(--foil);border-width:.11em 0 0 .11em
+}
+#jade :is(.panel,.salon.summary,.reelBar) button.hot:not(.handKey,[data-ui=close]){
+ background:var(--primary);background-origin:border-box;color:var(--text);border:1px solid var(--light);
+ box-shadow:0 .21cqw .55cqw #020b1245;text-shadow:0 1px #ffffff45;
+ font-weight:670;letter-spacing:.045em
+}
+#jade .menu .menuCap button[data-ui=view3d]{
+ color:var(--paper);box-shadow:none;border-color:transparent;background:none
+}
+#jade .panel .menu :is(.navrow,.line) button:not(.hot,.win),
+#jade .panel .menu .networkRow>button,
+#jade .salon.summary .bamboo .rosterActions button:not(.hot),
+#jade .menu .matchRow button:not(.hot),#jade .panel .menu button[data-ui=voiceTry]{
+ background:#fffbea0b;border-color:var(--quiet-edge);box-shadow:none;font-weight:500
+}
+#jade .panel .menu .line{border-top-color:var(--fine)}
+#jade .menu .read{scrollbar-color:var(--panel-rim) transparent}
+#jade .menu.menuBox .looks.choices{
+ border:0;background:#000b152e;padding:.36cqw;gap:.48cqw;border-radius:var(--curve);margin-block:.94cqw
+}
+#jade .menu.menuBox .looks button{line-height:1.3}
+#jade .menu.menuBox .looks button[aria-pressed=true]{
+ color:var(--light);background:linear-gradient(#fff2,#ffffff0d);border:1px solid var(--shell)
+}
+#jade .menu.menuBox .looks button[aria-pressed=true] .feature{color:var(--paper)}
+#jade .panel .menu.menuBox .navrow button{flex:auto}
+#jade .panel .menu .tableAids button[aria-pressed],
+#jade .panel .menu .soundToggle[aria-pressed]{
+ background:transparent;color:var(--paper);box-shadow:none;border-color:transparent;
+ display:inline-flex;align-items:center;gap:.52em
+}
+#jade .panel .menu .tableAids button[aria-pressed]{justify-content:flex-end;padding-inline:.32em;font-weight:500}
+#jade .panel .menu .soundToggle[aria-pressed]{padding-inline:.48em;background:#00071324}
+#jade .soundToggle b{margin-left:auto}
+#jade .menu .soundToggle:enabled:after,#jade .menu .tableAids button:after{
+ content:"";width:1.95em;height:1.06em;border-radius:2em;flex:none;
+ background:radial-gradient(circle at .54em 50%,var(--paper) .36em,transparent .405em),#ffffff24;
+ box-shadow:inset 0 0 0 1px #fff2
+}
+#jade .menu .soundToggle:enabled[aria-pressed=true]:after,
+#jade .menu .tableAids button[aria-pressed=true]:after{
+ background:radial-gradient(circle at calc(100% - .54em) 50%,var(--deep) .36em,transparent .405em),var(--foil)
+}
+#jade .menu.audioBox .volumeRow meter{
+ appearance:none;-webkit-appearance:none;background:#ffffff29;border:none;
+ height:clamp(4px,.54cqw,8px);border-radius:4px;overflow:hidden
+}
+#jade .volumeRow meter::-webkit-meter-bar{border:0;background:transparent;height:100%}
+#jade .volumeRow meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,var(--key-low),var(--light))}
+#jade .volumeRow meter::-moz-meter-bar{background:var(--foil)}
+#jade .audioBox .volumeRow button,#jade .panel .menu .accents button[aria-pressed=false]{
+ border-color:var(--quiet-edge);background:#00071328
+}
+#jade .panel .menu .accents [aria-pressed=true]{
+ background:linear-gradient(145deg,#ffffff21,#ffffff0a);color:var(--light);border-color:var(--foil)
+}
+#jade .audioBox .voiceRow{border-top-color:var(--fine)}
+#jade .audioBox .voiceRow b{font:650 1.02em/1.4 var(--song);letter-spacing:.05em;color:var(--light)}
+/* Group the mutually exclusive options within a row, reserving solid
+   gold for the action that actually starts the game. */
+#jade .panel .setupBox .setupBody .optionRow>div{
+ padding:min(.34cqw,5px) clamp(2px,.42cqw,6px);background:#010c1938;
+ border-radius:var(--curve);gap:.45cqw
+}
+#jade .setupBox .setupBody .optionRow button[aria-pressed=false]{
+ background:none;border-color:transparent;color:var(--paper);font-weight:450
+}
+#jade .setupBox .setupBody .optionRow button[aria-pressed=true]{
+ border-color:var(--panel-rim);color:var(--light);box-shadow:0 .12cqw .36cqw #01071632;
+ background:linear-gradient(136deg,#ffffff25,#ffffff0c),var(--glaze)
+}
+#jade .setupBox .setupBody .categories{border-color:var(--fine)}
+#jade .panel .setupBox .flag{background:#00081129;border-color:var(--fine)}
+#jade .panel .setupBox .flag[aria-pressed=true]{background:#faffec08;border-color:var(--panel-rim)}
+#jade .panel .menu .aiLevels button{
+ border-color:var(--fine);background:linear-gradient(155deg,#ffffff0a,transparent),#01091440;
+ box-shadow:none;color:var(--paper);gap:.73cqw
+}
+#jade .menu .aiLevels button b{font:720 1.23em/1.26 var(--song);color:inherit}
+#jade .panel .menu .aiLevels button[aria-pressed=true]{
+ background:radial-gradient(ellipse 83% 72% at 50% 12%,#fff2c425,transparent),var(--glaze);
+ border-color:var(--foil);color:var(--light);box-shadow:inset 0 0 0 .33cqw #ffedb20a,0 .38cqw .92cqw #02071847
+}
+#jade .panel .menu .aiLevels [aria-pressed=true]:after{color:var(--tint)}
+#jade .menu .aiLevels .adviceFaces{margin-block:.34cqw .41cqw}
+#jade:not([data-short]) .aiSetup .adviceFaces svg{width:3.72cqw}
+#jade .aiBrief b{font-family:var(--song);letter-spacing:.06em}
+#jade .menu .aiFoot [data-ui=startAI]{font-family:var(--song);font-size:clamp(15px,2.18cqw,31px);letter-spacing:.12em}
+#jade .coachBox .read{scroll-snap-type:y proximity;scrollbar-width:thin}
+#jade .coachBox .read .lessonRow{scroll-snap-align:start;border-color:var(--fine)}
+#jade .coachBox .read .lessonRow button{color:var(--light);border-color:var(--panel-rim);background:#ffffff09}
+#jade .archiveBox .recordTabs button:not(.hot){color:var(--paper);background:none;border-color:transparent}
+#jade .archiveBox .recordTabs button[aria-pressed=true]{
+ color:var(--light);background:linear-gradient(transparent,#ffffff0f);border:0;
+ box-shadow:inset 0 -2px var(--foil);border-radius:0
+}
+#jade .archiveBox .matchRow{border-color:var(--fine);background:#0108143b}
+#jade .archiveBox .blankShelf .tiny{height:3em;width:3em;opacity:.85;margin-bottom:.7em}
+#jade .archiveBox .blankShelf b{font:720 1.32em/1.45 var(--song);letter-spacing:.12em;color:var(--light)}
+#jade .menu.rulesBox .read p{line-height:1.81}
+#jade .menu.rulesBox .read h4{color:var(--light)}
+@media(hover:hover){
+ #jade .menu button:enabled:not(.hot,.win,.avatarChoice):hover,
+ #jade .summary .rosterActions button:enabled:not(.hot):hover{background-color:#ffffff14}
+}
+@media(prefers-reduced-motion:no-preference){
+ #jade .menu :is(.optionRow,.aiLevels,.recordTabs,.categories) button{transition:color .12s,border-color .12s}
+}

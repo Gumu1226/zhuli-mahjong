@@ -123,7 +123,7 @@ def check_setup(p,skin):
     choose('sea')
     if skin=='moon':snap(p,'fans')
     if skin=='moon':
-        for w,h,l,b in [(844,283,59,19),(568,320,0,0),(667,260,0,0),(1180,820,0,20)]:
+        for w,h,l,b in [(844,283,59,19),(932,269,59,21),(568,320,0,0),(667,260,0,0),(1180,820,0,20)]:
             frame(p,w,h,l,l,b)
             for tab in (0,1,2):
                 choose('page-'+str(tab))
@@ -164,6 +164,27 @@ def check_materials(p,skin):
     expect(p.locator('.art [id^="suit"]')).to_have_count(27)
     expect(p.locator('.handLayer [data-cast]')).to_have_count(14)
 
+def check_lobby_links(p):
+    expect(p.locator('[data-ui=practice], a[href^="/practice"]')).to_have_count(0)
+    expect(p.get_by_text('试一局',exact=True)).to_have_count(0)
+    row=p.locator('.quickLinks')
+    expect(row.locator('button')).to_have_text(['玩法','战绩'])
+    rules=row.get_by_role('button',name='玩法',exact=True)
+    archive=row.get_by_role('button',name='战绩',exact=True)
+    for button in (rules,archive):
+        expect(button).to_be_visible()
+    a,b,box=rules.bounding_box(),archive.bounding_box(),row.bounding_box()
+    assert all(abs(a[k]-b[k])<1 for k in ('width','height','y')),(a,b)
+    left=a['x']-box['x']
+    right=box['x']+box['width']-b['x']-b['width']
+    assert abs(left-right)<1,(left,right)
+    for button,selector in ((rules,'.rulesBox'),(archive,'.archiveBox')):
+        button.tap()
+        panel=p.locator(selector)
+        expect(panel).to_be_visible()
+        panel.locator('[data-ui=close]').tap()
+        expect(panel).to_be_hidden()
+
 def check_room(p,origin,skin):
     assets=[]
     def observe(req):
@@ -200,6 +221,7 @@ def check_room(p,origin,skin):
     frame(p,852,371)
     await_ready(p)
     snap(p,skin+'-home')
+    check_lobby_links(p)
     check_setup(p,skin)
     expect(p.locator('.profileTag small')).to_have_text(nickname)
     if skin=='moon':
@@ -246,7 +268,8 @@ def check_room(p,origin,skin):
     expect(p.locator('.profileTag small')).to_have_text(nickname)
     frame(p,844,283,59,59,19)
     snap(p,skin+'-tinyhome')
-    p.get_by_role('button',name='试一局',exact=True).tap()
+    check_lobby_links(p)
+    p.goto(origin+'/practice')
     expect(p.locator('.scenes')).to_be_visible()
     expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
     scene(p,'play')

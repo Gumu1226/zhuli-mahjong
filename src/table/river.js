@@ -52,17 +52,16 @@ function compass(g,d,left,ask=false){
   body+=group('translate('+slot+' 0)',shadow+faceAt(last.t,0,0,radius*1.45,radius*2.01),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
  }
  const word=clamp(h*.189,17,31+3*extraRoom())
- // On the tallest screens a four-character response must clear the loupe.
- const titleSize=moon&&last?Math.min(word,half*.165):word
- const turnSize=moon&&last&&turn.length===4?Math.min(word,(half-tx-32)/2):word
- body+=txt(tx,-h*.203,title,titleSize,'#fffefa','sans-serif',700)+
-   txt(tx,h*.048,turn,turnSize,bright?z:'#edf8ff','sans-serif',bright?750:600)+
-   txt(tx,h*.275,'余 '+left+' 张',word*.91,tipsColor,'sans-serif',550)+
-   rect(tx-rail*.5-1,h*.346-1,rail+2,6,3,'#010611',edge('url(#instInset)',1.1))+
-   rect(tx-rail*.5,h*.346,rail*clamp(left/55,0,1),4,2,tipsColor)
- if(g.phase==='play'||g.phase==='ask'){
-  body+=group('translate('+(half-20)+' 0)',disk(-1,-1,7,'none',edge(c.light,2.25))+path('M4 4L10 10M-4 -1H2M-1 -4V2','none',edge(c.light,2.25)))
- }
+ // Keep the full hub as the target. Reserve the widest line for the
+ // active turn, and let the last tile and remaining count frame that line.
+ const span=last?2*Math.min(half-tx-(moon?14:11),tx-slot-radius*.72-5):w-42
+ const titleSize=Math.min(word*.94,span/Math.max(title.length,1))
+ const turnSize=Math.min(word*1.16,span/turn.length)
+ body+=txt(tx,-h*.216,title,titleSize,c.light,'sans-serif',500)+
+   txt(tx,h*.062,turn,turnSize,bright?z:'#edf8ff','sans-serif',bright?750:600)+
+   txt(tx,h*.295,'余 '+left+' 张',word*.86,tipsColor,'sans-serif',500)+
+   rect(tx-rail*.5,h*.36,rail,3,1.5,'#ffffff33')+
+   rect(tx-rail*.5,h*.36,rail*clamp(left/55,0,1),3,1.5,tipsColor)
  if(d>=0)body+=group('rotate('+[0,-90,180,90][d]+') translate(0 '+(d%2?half:a)+')',
    path('M-24 -4L0 9L24 -4Z',z,edge('#fffceb',1.65))+path('M0 7L18 -3H0Z',c.dim,'opacity=".24"'))
  return group('translate(800 '+mid+')',body,'class="turnIndicator"')

@@ -11,7 +11,7 @@ function printPanel(panel,keep,show=false){
  const task=reportJob={stamp,show}
  panel.innerHTML='<div class="menu postcardBox" role="dialog" aria-modal="true" aria-label="分享战报">'+
   '<div class="printPaper"><img hidden class="reportPrint" alt="竹里川麻结算战报"><span>正在绘制…</span></div>'+
-  '<section><div class="menuCap"><h3>分享战报</h3>'+btn('close','返回','hot')+'</div>'+
+  '<section><div class="menuCap"><h3>分享战报</h3>'+btn('close','返回')+'</div>'+
    '<div class="printIntro">'+safe(card.subtitle)+'</div>'+
    '<button data-ui="showNames" aria-pressed="'+show+'">显示昵称 <b>'+(show?'已开':'已关')+'</b></button>'+
    '<small>'+(show?'战报将包含四位玩家的昵称':'已用座次替代所有昵称')+'，图片不含房间码。</small>'+

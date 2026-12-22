@@ -116,6 +116,7 @@ function drawPlayback(){
  bar.querySelector('.scrub span').title=title
  const slider=bar.querySelector('input')
  slider.value=String(r.position)
+ slider.style.setProperty('--watched',100*r.position/Math.max(1,count-1)+'%')
  slider.setAttribute('aria-valuetext','第 '+(r.position+1)+' 步，'+title)
  bar.querySelector('[data-ui=rewind]').disabled=!r.position
  bar.querySelector('[data-ui=advance]').disabled=r.position>=count-1

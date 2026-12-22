@@ -47,6 +47,9 @@ function wordmark(){
  'M16 11Q24 10 30 17Q31 73 3 91Q21 62 16 11M44 14Q53 13 58 20L55 78Q47 87 45 73ZM75 3Q87 3 90 12L89 90Q81 103 78 86Z',
  'M46 3Q55 -1 63 13L59 17L84 14Q94 12 98 21L25 27Q26 76 3 91Q17 60 13 17L22 20L51 18ZM35 29Q43 28 48 33L47 46L53 44Q60 47 58 52L47 53V56Q61 62 58 71Q53 72 46 63L46 92Q42 100 37 92L37 69Q30 80 18 84Q31 67 34 55L27 56L22 49L37 47ZM65 26Q74 25 78 30L77 43L87 41Q96 41 96 49L79 51Q88 70 103 76L93 84Q85 81 76 60L76 93Q70 101 67 93L68 65Q62 80 50 85Q62 68 65 53L60 53L57 46L68 44Z'
  ]
- return '<svg viewBox="-4 -4 500 113" aria-hidden="true">'+range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'currentColor','fill-rule="evenodd"')))+
-  group('translate(453 14) rotate(6)',rect(0,0,41,43,6,'#bd3021',edge('#ffe7a3',1.8))+txt(20.5,32,'蜀',28,'#fff3cd',serif,700))+'</svg><span class="announce">竹里川麻</span>'
+ return '<svg viewBox="-4 -4 500 113" aria-hidden="true"><defs><linearGradient id="titleFoil" x2="18%" y2="100%">'+
+  '<stop stop-color="#fffdf2"/><stop offset=".6" stop-color="var(--light)"/><stop offset="1" stop-color="var(--foil)"/></linearGradient></defs>'+
+  range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'url(#titleFoil)','fill-rule="evenodd"')))+
+  group('translate(453 12) rotate(4)',rect(0,0,41,44,5,'#b43620',edge('#ffde9c',1.4))+
+   rect(3.3,3.3,34.4,37.4,3,'none',edge('#ffe1a9',1.15))+txt(20.5,32,'蜀',28,'#fff2cf',serif,700))+'</svg><span class="announce">竹里川麻</span>'
 }

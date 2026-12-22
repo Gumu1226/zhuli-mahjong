@@ -1,10 +1,7 @@
 #jade .awards.salon{
  background:radial-gradient(ellipse at 21% 58%,#0a132120,#030b1a5c),linear-gradient(0deg,#02051b68,transparent 73%)
 }
-#jade .awards.salon .bamboo{
- border-color:var(--edge);background:linear-gradient(148deg,#ffffff10,transparent 52%),linear-gradient(var(--ink),var(--window));
- box-shadow:var(--sh),inset 0 0 0 .32cqw var(--ink),inset 0 0 0 calc(.32cqw + 1px) #ffe5ac44
-}
+
 #jade .awards .cap h2{font:bold clamp(16px,2.27cqw,36px)/1.38 STKaiti,KaiTi,"Songti SC",serif}
 #jade .awards .guest:has(.guestFace){background:linear-gradient(90deg,transparent,#fffbcc13 19%,#fffbcc08)}
 #jade .awards .scoreList .guest .place{
@@ -25,7 +22,7 @@
 }
 #jade .awardLabel,#jade .awardCaption{font-size:clamp(12px,1.65cqw,25px);letter-spacing:.09em;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #jade .awardLabel span{display:inline-block;font-size:.82em;padding:.04em .45em;border-radius:.4em;background:var(--well);color:var(--tint);margin-right:.5em}
-#jade .awardPoints{font:700 clamp(30px,5.4cqw,86px)/1.13 Georgia,serif;font-variant-numeric:lining-nums tabular-nums;color:var(--light)}
+#jade .awardPoints{font:720 clamp(30px,5.4cqw,86px)/1.13 var(--song);font-variant-numeric:lining-nums tabular-nums;color:var(--light)}
 #jade .awardPoints small{font-size:.36em}
 #jade .awardPoints.debt,#jade .receipt .neg{color:#ffb099}
 #jade .awardCaption{color:var(--muted);letter-spacing:.03em}

@@ -55,7 +55,6 @@ function inviteView(){
 }
 function change(id){
  if(id==='home'){location.href='/';return}
- if(id==='practice'){location.href=use3D?'/practice?view=3d&scene=play':'/practice';return}
  if(id==='copy'||id==='copyCode'){
   const text=id==='copy'?link():state.code
   const what=id==='copy'?'邀请链接':'房间码'

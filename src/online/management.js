@@ -45,7 +45,7 @@ function adminAction(id){
 function adminDialog(panel,k){
  const g=state
  let title,body
- const close=btn('close',k==='manager'?'返回':'取消','hot')
+ const close=btn('close',k==='manager'?'返回':'取消')
  if(k==='manager'){
   if(g?.phase!=='wait'||g.host!==g.me)return pop('')
   title='房间管理'

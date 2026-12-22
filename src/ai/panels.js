@@ -1,10 +1,4 @@
 const adviceIcon='M9 18H15M10 21H14M8 15Q5 12 5 9A7 7 0 1 1 19 9Q19 12 16 15L8 15M12 15V9M9 8L12 10L15 8'
-const practiceIcon='M5 4H13Q15 4 15 6V20H5Q3 20 3 18V6Q3 4 5 4ZM9 8V16M6 12H12M18 5L20 6Q22 7 21 10L18 20'
-function practiceEntry(online){
- const room=online?'<button class="hot" id="create">'+symbol(lobbyIcons.create)+'创建房间</button>':
-  btn('wait','入座试一局','hot mainChoice')
- return '<div class="entryPair">'+room+btn('ai',symbol(practiceIcon)+'AI 陪练','aiEntry')+'</div>'
-}
 function trainingRail(g){
  return '<div class="controls aiRail" aria-label="陪练助手"><span>'+trainingLabels[g.level]+'</span>'+
   btn('advice',symbol(adviceIcon)+'提示')+

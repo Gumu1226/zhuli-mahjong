@@ -1,6 +1,3 @@
-#jade .entrance .brand .quickLinks{gap:.6cqw}
-#jade .entrance .brand .quickLinks button{padding-inline:.82em}
-#jade .brand .quickLinks:has(#resume button) .tiny{display:none}
 #jade .awardTools:has([data-ui=currentReplay]) button{padding-inline:.76em}
 #jade[data-inset] .awardTools:has([data-ui=currentReplay]) .tiny{display:none}
 #jade[data-inset] .awardTools:has([data-ui=currentReplay]) button{padding-inline:.56em}
@@ -45,10 +42,10 @@
  display:flex;align-items:center;gap:.68cqw;font-size:clamp(12px,1.72cqw,24px);
  padding:.32cqw max(var(--safe-r),1cqw) calc(.32cqw + var(--foot)) max(var(--safe-l),1cqw);
  height:calc(var(--demo-h) + var(--foot));border-top:1px solid var(--edge);
- background:linear-gradient(167deg,var(--window),var(--ink))
+ background:linear-gradient(175deg,var(--glaze),var(--deep))
 }
 #jade .reelBar button{font-size:inherit;min-height:clamp(36px,5.18cqw,72px);padding:.36em .75em;
- display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none;background:var(--well);border:1px solid var(--edge);border-radius:var(--curve)}
+ display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none;background:#01101c42;box-shadow:none;border:1px solid var(--quiet-edge);border-radius:var(--curve)}
 #jade .reelBar [data-ui=filmSpeed]{min-width:3.04em;padding-inline:.24em}
 #jade .reelBar [data-ui=runFilm]{min-width:3.8em}
 #jade .reelBar .scrub{flex:1;min-width:0;display:grid;margin:.14cqw .72cqw 0;align-items:center;line-height:1.25;gap:0}
@@ -56,12 +53,21 @@
 #jade .scrub b{flex:none;font-size:.9em;color:var(--tint);font-variant-numeric:tabular-nums}
 #jade .scrub span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--paper)}
 #jade .scrub input[type=range]{
- display:block;width:100%;margin:0;padding:0;box-shadow:none;border:0;appearance:auto;-webkit-appearance:auto;
- accent-color:var(--gold);background:none;min-height:0;height:clamp(25px,3.6cqw,48px);touch-action:none;cursor:pointer
+ display:block;width:100%;margin:0;padding:0;box-shadow:none;border:0;appearance:none;-webkit-appearance:none;
+ --rail:linear-gradient(90deg,var(--foil) var(--watched,0%),#fff3 var(--watched,0%));
+ background:var(--rail) center/100% clamp(3px,.41cqw,6px) no-repeat;min-height:0;height:clamp(25px,3.6cqw,48px);touch-action:none;cursor:pointer
+}
+/* The rail is only painted at the centre of the full-size touch target. */
+#jade .scrub input[type=range]::-webkit-slider-thumb{
+ appearance:none;-webkit-appearance:none;border:2px solid var(--light);border-radius:50%;
+ background:var(--key-low);width:clamp(14px,1.86cqw,24px);height:clamp(14px,1.86cqw,24px);
+ box-shadow:0 1px 4px #010a1777
+}
+#jade .scrub input[type=range]::-moz-range-thumb{
+ border:2px solid var(--light);border-radius:50%;background:var(--key-low);
+ width:clamp(10px,1.52cqw,20px);height:clamp(10px,1.52cqw,20px)
 }
 @media(max-width:740px){
- #jade .entrance .brand .quickLinks button{padding-inline:.57em;font-size:12px}
- #jade .entrance .brand .quickLinks:has(#resume button) button{padding-inline:.42em}
  #jade .reelBar button{padding-inline:.54em}
  #jade .archiveBox .recordTabs button{padding-inline:.56em}
  #jade .awardTools .tiny{display:none}
@@ -77,7 +83,7 @@
    compass and four seat labels separate. The controls stay full-width. */
 #jade[data-review]{
  --review-width:min(100cqw,calc((var(--visible-h) - var(--safe-t) - var(--demo-h) - var(--foot))*3.68));
- background:radial-gradient(ellipse at center,var(--window),var(--ink))
+ background:linear-gradient(90deg,#020914a8,#071424c9),var(--cloth) center/cover
 }
 #jade[data-review] .floor{
  --gutter:calc((100cqw - var(--review-width))*.5);

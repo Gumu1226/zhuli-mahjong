@@ -49,7 +49,7 @@ def inspect(page, url):
     page.locator('.profileTag').tap()
     capture(page,'profile')
     page.locator('.profileBox [data-ui=close]').tap()
-    page.get_by_role('button',name='试一局',exact=True).tap()
+    page.goto(url+'/practice')
     expect(page.locator('.scenes')).to_be_visible()
     capture(page,'demoHome')
     page.locator('#jade').evaluate("""el=>{

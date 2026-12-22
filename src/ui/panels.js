@@ -47,6 +47,9 @@ function actionRow(g){
  return visible.map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')+
    (kongs.length>1?btn('chooseKong','选杠','hot'):'')
 }
+function switchKey(key,on){
+ return '<button data-ui="'+key+'" aria-pressed="'+on+'">'+(on?'开':'关')+'</button>'
+}
 function pop(k,keep=false,listening){
  if(k)cancelStroke()
  if(/^river[0-3]$/.test(k)){readerSeat=+k.at(-1);k='river'}
@@ -82,7 +85,7 @@ function pop(k,keep=false,listening){
  names.quality='画质设置'
  if(k==='quality')body=qualityPanel()
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
-  '<div class="tableAids">'+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'</div>'+
+  '<div class="tableAids">'+line('自动理牌',switchKey('sort',sortOn))+line('听牌提示',switchKey('hint',hints))+'</div>'+
   (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
@@ -111,7 +114,7 @@ function pop(k,keep=false,listening){
  if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
  const scroll=keep&&prior===k?$('.read')?.scrollTop:0
  const more=k==='ledger'&&state.rules?btn('history','各局战绩'):k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
- const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+(k==='menu'?viewButton():more)+btn('close','返回','hot')+'</div>'
+ const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+(k==='menu'?viewButton():more)+btn('close','返回')+'</div>'
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
  if(expanded.length)panel.querySelectorAll('details').forEach((el,i)=>{el.open=expanded[i]})
  if(scroll&&$('.read'))$('.read').scrollTop=scroll

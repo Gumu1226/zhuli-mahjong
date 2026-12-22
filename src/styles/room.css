@@ -11,7 +11,7 @@
 #jade .setupTop small{display:block;font-size:clamp(11px,1.54cqw,21px);letter-spacing:.035em}
 #jade .panel .setupBox button{padding:.25em .5em;font:600 clamp(12px,1.84cqw,25px)/1.18 system-ui;min-height:0;min-width:0;white-space:nowrap;letter-spacing:0;box-shadow:none;border-radius:min(var(--curve),1.22cqw)}
 #jade .panel .setupTop button{padding-inline:2cqw;min-height:clamp(36px,5.1cqw,67px);border-radius:var(--curve)}
-#jade .setupBody{display:grid;grid-template-columns:20% 1fr;gap:2cqw;padding-top:var(--space);flex:1;min-height:145px}
+#jade .setupBody{display:grid;grid-template-columns:20% 1fr;grid-template-rows:minmax(0,1fr);gap:2cqw;padding-top:var(--space);flex:1;min-height:145px}
 #jade .setupBody :is(.categories,.options){display:grid;gap:var(--space);grid-template-rows:repeat(4,minmax(0,1fr))}
 #jade .setupBody .categories{border-right:1px solid var(--edge);padding-right:1.6cqw}
 #jade .panel .setupBody .categories button{border-color:transparent;background:transparent;color:var(--muted)}
@@ -34,9 +34,12 @@
 #jade .roomCard b,#jade .roomCard em{color:var(--tint);font-style:normal;margin-right:.7em}
 #jade .roomCard div{margin-top:.35em}
 #jade .scoreList .guest{gap:.78cqw}
-#jade .scoreList .guest small{max-width:34%;white-space:nowrap;text-overflow:ellipsis}
+#jade .scoreList .guest small{max-width:43%;white-space:nowrap;text-overflow:ellipsis}
 #jade .scoreList .guest strong{font:700 clamp(13px,2.14cqw,32px)/1.1 system-ui;flex:none;min-width:2.6em;white-space:nowrap;font-variant-numeric:tabular-nums}
 #jade .scoreList .guest strong+strong{min-width:3.2em}
+#jade .scoreList .guest strong:only-of-type{font-size:clamp(15px,2.4cqw,36px);min-width:2.4em}
+#jade .scoreList .guest>small{font-weight:450;text-align:right}
+#jade .scoreList .guest>span{min-width:min(5.2em,26%)}
 #jade .scoreList strong i{display:block;color:var(--muted);font:500 clamp(10px,1.24cqw,19px)/1.2 system-ui}
 #jade .scoreList .place{color:var(--muted);font:italic 700 2.3cqw Georgia}
 #jade .scoreList .guest:first-child .place{color:var(--tint)}

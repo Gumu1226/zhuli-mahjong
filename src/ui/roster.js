@@ -1,7 +1,7 @@
 const portrait=(i,cls='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}"></i>`
 const signed = n=>n>0?'+'+n:String(n)
 function netCell(n,label){
- return '<strong class="'+(n<0?'neg':'')+'"><i>'+label+'</i>'+signed(n)+'</strong>'
+ return '<strong class="'+(n<0?'neg':'')+'">'+(label?'<i>'+label+'</i>':'')+signed(n)+'</strong>'
 }
 function roomNumber(g){
  const room=safe(g.code)
@@ -23,7 +23,7 @@ function roster(g,waiting,title,seats){
    (!g.final&&!q.online?'离线 · ':'')+(q.again?'等待续局':q.won||q.finish||'未胡')
   const rank=ranked?'<b class="place">'+card.rows.find(row=>row.seat===i).rank+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
-  const scores=waiting?'':netCell(q.points,'本局')+(cumulative?netCell(q.total,'累计'):'')
+  const scores=waiting?'':netCell(q.points,cumulative?'本局':'')+(cumulative?netCell(q.total,'累计'):'')
   return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-host="'+(i===g.host)+'" data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span>'+(waiting&&i===g.host?'<b class="hostTag">房主</b>':'')+'<small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
  }).join('')
  const me=g.players[g.me]
@@ -37,7 +37,7 @@ function roster(g,waiting,title,seats){
  const stamp=[g.code,g.phase,g.me,g.round||1,skin,g.solo?'solo':'',waiting?g.host:''].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+'</small>'+
+ const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+(!waiting&&!cumulative?' · 得分':'')+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
  if(!same){
   $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${waiting||demo||g.solo?btn('audio','声音'):btn('menu','设置')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`

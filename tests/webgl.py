@@ -132,7 +132,7 @@ def view_switch(browser, origin):
     expect(p.locator('#code')).to_have_value('12345678')
     p.goto(origin+'/')
     expect(toggle).to_have_attribute('aria-pressed','true')
-    p.locator('[data-ui=practice]').tap()
+    p.goto(origin+'/practice?scene=play')
     check_gl(p)
     p.locator('.handKey').last.tap()
     for enabled in (False,True,False):

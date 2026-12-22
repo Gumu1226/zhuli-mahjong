@@ -25,7 +25,7 @@ function lessonDialog(panel){
  const filter=lesson.count?btn('filterLessons',lesson.filtered?'看全部':'只看不同选择'):''
  const choose=lesson.origin?'':btn('changeAI','换难度')
  panel.innerHTML='<div class="menu coachBox" role="dialog" aria-modal="true" aria-label="本局建议">'+
-  '<div class="menuCap"><h3>本局建议</h3>'+choose+btn('close','返回','hot')+'</div>'+
+  '<div class="menuCap"><h3>本局建议</h3>'+choose+btn('close','返回')+'</div>'+
   '<div class="lessonSummary"><span>'+trainingLabels[g.level]+'陪练 · '+g.notes.length+' 次选择　'+
   (lesson.count?lesson.count+' 次与建议不同':'全部与建议相同')+'</span>'+filter+'</div>'+
   '<div class="read">'+rows+'</div><small>点步数回看当时的牌面。建议只用当时能看到的信息，不保证最优。</small></div>'

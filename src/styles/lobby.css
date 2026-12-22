@@ -1,60 +1,126 @@
-/* Lobby only. The theme picker precedes the wordmark and room actions. */
-#jade .salon:has(> .foyer){
- background:radial-gradient(ellipse 33% 55% at 76% 26%,#02081245,transparent),
- linear-gradient(95deg,transparent 34%,#0109170a 55%,#01061748),
- linear-gradient(0deg,#01061065,transparent 30%);
+/* Foil lettering and a small diamond join the title to the two main actions. */
+#jade .entrance .brand{gap:min(1.4cqw,calc(var(--safe-h)*.028));width:min(39.8cqw,46%)}
+#jade .entrance .brand :is(h1,.smallline){pointer-events:none}
+#jade .entrance .brand h1{filter:drop-shadow(0 .16cqw .05cqw #0006) drop-shadow(0 .44cqw 1cqw #01061478)}
+#jade:not([data-short]) .entrance .brand h1{width:88%}
+#jade .entrance .brand .smallline{
+ font:570 clamp(12px,1.64cqw,26px)/1.5 var(--song);letter-spacing:.18em;color:var(--light);
+ text-shadow:0 1px 3px #000;display:flex;align-items:center;justify-content:center;
+ margin-bottom:.96cqw
 }
-#jade .foyer + .brand h1{
- filter:drop-shadow(0 1px 1px #0009) drop-shadow(.18cqw .35cqw .62cqw #01061580);
+#jade .entrance .brand .smallline:before,#jade .entrance .brand .smallline:after{
+ content:"";width:5cqw;height:1px;margin-inline:.85em;
+ background:linear-gradient(90deg,transparent,var(--foil))
 }
-#jade .foyer + .brand .smallline{text-shadow:0 1px 2px #000,0 .2cqw .65cqw #0009}
-#jade .looks.foyer{
- box-shadow:inset 0 1px #fff1,0 .35cqw .95cqw #01051250;
+#jade .entrance .brand .smallline:after{transform:rotate(180deg)}
+#jade .entrance .smallline i{width:.31em;height:.31em;transform:rotate(45deg);background:var(--foil);margin-inline:.76em .94em}
+/* A single face with a fine engraved inset, no glossy topcoat. */
+#jade .entryPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.22cqw}
+#jade .entrance .brand .entryPair :is(button.hot,button.aiEntry){
+ --entry-glint:var(--key-high);
+ display:flex;position:relative;align-items:center;justify-content:center;isolation:isolate;
+ min-width:0;padding:.12em;overflow:hidden;letter-spacing:.075em;gap:.44em;
+ font:720 clamp(15px,2.34cqw,36px)/1.2 var(--song);
+ color:var(--text);background:linear-gradient(105deg,#fffeea36,transparent 60%),
+ linear-gradient(175deg,var(--key-high),var(--foil) 66%,var(--key-low));
+ border-radius:clamp(5px,.87cqw,16px);border:1px solid var(--light);
+ box-shadow:0 .24cqw .36cqw #01091352,0 .64cqw 1.72cqw #01081351;
+ background-origin:border-box;text-shadow:0 1px #fffffa6e
 }
-#jade:not([data-invited]) .foyer + .brand :is(#create,.mainChoice),
-#jade[data-invited] .foyer + .brand .joincode #join,
-#jade .looks.foyer button[aria-pressed=true]{
- background:radial-gradient(ellipse 68% 105% at 18% 0%,#ffffff80,transparent 85%),
- linear-gradient(174deg,var(--light),var(--gold) 90%);
- border-color:var(--light);
- text-shadow:0 1px #ffffff70;
- box-shadow:inset 1px 1px 1px #ffffffe0,inset -1px -1px 2px #361b1140,
- inset 0 -.44cqw .74cqw #50201014,0 .2cqw .2cqw #02081159,var(--sh);
+#jade .entrance .brand .entryPair button.aiEntry,#jade[data-invited] .entrance .brand .entryPair #create{
+ --entry-glint:var(--deep);background:linear-gradient(151deg,var(--glaze),var(--deep));
+ color:var(--light);border-color:var(--shell);text-shadow:0 1px 2px #0006
 }
-#jade:not([data-invited]) .foyer + .brand :is(#create,.mainChoice)::before{
- content:"";position:absolute;inset:.31cqw;pointer-events:none;
- border-radius:calc(var(--curve) - .31cqw);border:1px solid #ffffff82;
- border-top-color:#ffffffc4;box-shadow:0 1px 1px #421f0c21;
+#jade .entryMark{flex:none;width:1.31em;height:1.31em}
+#jade .entryEtching{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:currentColor;opacity:.106}
+#jade .entrance .entryPair button:before{
+ content:"";position:absolute;inset:clamp(2px,.36cqw,7px);border:1px solid currentColor;
+ border-radius:clamp(3px,.56cqw,10px);opacity:.26;pointer-events:none
 }
-#jade .foyer + .brand .navrow:not(.joincode) button,
-#jade:not([data-invited]) .foyer + .brand .joincode #join{
- background:linear-gradient(155deg,#ffffff14,transparent 64%),var(--well);
- box-shadow:inset 0 1px #ffffff29,0 .18cqw .36cqw #01081638;
+#jade .entrance .brand .entryPair .aiEntry:before{opacity:.18}
+#jade .entrance .brand .navrow.joincode{
+ position:relative;background:linear-gradient(90deg,#01081017,var(--well) 23% 80%,#01081015);
+ border:solid transparent;border-width:1px 0;
+ border-image:linear-gradient(90deg,transparent,var(--panel-rim) 15% 85%,transparent) 1;
+ padding:.1cqw 0 .1cqw 1.72cqw;gap:.27cqw
 }
-#jade .looks.foyer button:enabled:active,
-#jade .foyer + .brand button:enabled:active{filter:brightness(.94)}
-
-/* Raised lacquer keys. The specular edge moves inwards on a press. */
-#jade .controls,#jade .tips{
- background:linear-gradient(156deg,#ffffff16,transparent 64%),var(--well);
- box-shadow:inset 0 1px #ffffff26,0 .24cqw .45cqw #02081448;
+#jade .entrance .brand .joincode:focus-within{
+ border-image:linear-gradient(90deg,transparent,var(--foil) 15% 85%,transparent) 1
 }
-#jade .move button:enabled{
- background:radial-gradient(ellipse 82% 62% at 27% 0,#e3fcff31,transparent),linear-gradient(157deg,var(--ink),var(--bg));
- box-shadow:inset 0 1px #fffffc69,inset 0 -.2cqw .4cqw #08081030,0 .26cqw #0208179e,0 .53cqw .78cqw #01061769;
- text-shadow:0 .12cqw .2cqw #0006;
+#jade .entrance .joincode>.tiny{margin:0;color:var(--foil);font-size:clamp(13px,1.62cqw,24px)}
+#jade .entrance .brand .joincode #code{
+ background:none;box-shadow:none;min-width:0;padding-inline:.12em;outline:none;border:0;
+ font-variant-numeric:tabular-nums;letter-spacing:.14em;font-weight:600
 }
-#jade .move button.hot:enabled{
- background:radial-gradient(ellipse 70% 56% at 28% 0,#fff9,transparent),
-  linear-gradient(164deg,var(--light),var(--gold) 82%,var(--light) 130%);
- color:var(--text);text-shadow:0 1px #ffffff70;
+#jade .entrance .brand .joincode #code::placeholder{letter-spacing:.09em;font-weight:400;font-size:.9em;color:var(--paper);opacity:.72}
+#jade .entrance .brand .joincode :is(#code,#join){height:clamp(37px,5.52cqw,78px)}
+#jade .entrance .brand .joincode #join{
+ display:inline-flex;align-items:center;justify-content:center;position:relative;
+ font:680 clamp(14px,1.99cqw,32px)/1.2 var(--song);letter-spacing:.15em;
+ padding:0 1.12cqw;min-width:11.2cqw;border:0;gap:.2em
 }
-#jade .move button.win:enabled{
- color:#fff9de;text-shadow:0 .12cqw .16cqw #6a160aa3;
- background:radial-gradient(ellipse 68% 62% at 30% 4%,#ffcf8c96,transparent),
-  linear-gradient(155deg,#ff924e,#cd241b 64%,#861222);
- box-shadow:inset 0 1px #fff7c1d4,inset 0 -.2cqw .35cqw #ffb76e4f,0 .26cqw #621615,0 .48cqw .62cqw #11020677,0 0 1.18cqw #ff7d265e;
+#jade:not([data-invited]) .entrance .brand .joincode #join{
+ color:var(--light);border:0;box-shadow:none;background:none
 }
-#jade .move button:enabled:active{
- filter:brightness(.98);box-shadow:inset 0 .18cqw .42cqw #28161066,0 1px #f9f2da6e;
+#jade .entrance .brand .joincode #join:before{
+ content:"";position:absolute;left:0;height:47%;width:1px;background:var(--shell)
+}
+#jade .entrance #join .tiny{width:.84em;height:.84em;margin:0}
+#jade[data-invited] .entrance .brand .joincode #join{border-radius:.6cqw}
+#jade .entrance .brand .navrow.quickLinks{gap:0;align-items:center}
+#jade .entrance .brand .navrow.quickLinks button{
+ display:inline-flex;position:relative;align-items:center;justify-content:center;
+ background:none;color:var(--paper);padding:0;border:0;box-shadow:none;width:12.46cqw;
+ min-height:clamp(36px,4.96cqw,72px);font:550 clamp(13px,1.76cqw,26px)/1.35 var(--song);
+ letter-spacing:.13em;text-shadow:0 1px 4px #000b
+}
+#jade .quickLinks .tiny{width:1.18em;height:1.18em;color:var(--foil);margin-right:.46em}
+#jade .entrance .quickLinks #resume:empty{display:none}
+#jade .entrance .brand .navrow.quickLinks #resume button{color:var(--light);background:linear-gradient(90deg,transparent,var(--glaze) 19% 81%,transparent);min-width:0;width:12.4cqw}
+#jade .entrance .quickLinks #resume:not(:empty){display:flex;justify-content:center}
+#jade[data-short] .entrance .brand{gap:.81cqw}
+#jade[data-short] .entrance .brand .smallline{margin-bottom:.48cqw}
+#jade[data-tight] .entrance .brand .smallline{font-size:max(11px,1.52cqw);margin:0}
+#jade[data-tight] .entrance .brand .smallline:after,#jade[data-tight] .entrance .brand .smallline:before{width:2.6cqw}
+#jade[data-tight] .entrance .brand{gap:.7cqw}
+#jade[data-tight] .entrance .brand .smallline{width:100%;line-height:1.25;margin-bottom:.32cqw}
+#jade[data-tight] .entrance .brand h1{width:100%;margin:0}
+#jade[data-tight] .entrance .brand h1 svg{max-height:calc(var(--safe-h)*.187)}
+#jade[data-tight] .entrance .brand .joincode :is(#join,#code){height:max(35px,4.65cqw)}
+#jade[data-tight] .entrance .brand .navrow.quickLinks button{min-height:max(34px,4.33cqw)}
+@media(max-aspect-ratio:5/3){
+ #jade:not([data-short]) .entrance .brand{gap:1.83cqw}
+ #jade:not([data-short]) .entrance .brand .smallline{margin-bottom:1.73cqw}
+}
+@media(min-aspect-ratio:7/2),(max-height:218px){
+ #jade[data-tight] .entrance .brand .smallline{display:none}
+ #jade[data-tight] .entrance .brand h1 svg{max-height:calc(var(--safe-h)*.166)}
+}
+#jade[data-tight] .entrance .looks.foyer{bottom:calc(2.4% + var(--guard-b))}
+#jade[data-tight] .entrance .brand .entryPair #create{min-height:6.1cqw}
+#jade .entrance button :is(.tiny,.entryMark,.entryEtching){pointer-events:none}
+#jade :is(button,a,input):focus-visible{outline:2px solid var(--light);outline-offset:.16cqw}
+@media(hover:hover){
+ #jade .entrance .brand .entryPair button:enabled:hover{filter:brightness(1.09)}
+ #jade .entrance .brand .navrow.quickLinks button:hover,#jade .entrance .soundspot button:hover,
+ #jade .entrance .looks.foyer button:hover{color:var(--tint)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #jade .entrance .entryPair button{transition:transform .16s ease-out,filter .19s}
+ #jade .entrance .entryPair button:enabled:active{transform:translateY(.16cqw) scale(.984)}
+}
+#jade .entrance .entryPair button:enabled:active{filter:brightness(.93)}
+@container(max-width:735px){
+ #jade .entrance .brand .smallline:before,#jade .entrance .brand .smallline:after{width:2.8cqw;margin-inline:.35em}
+ #jade .entrance .looks.foyer button{padding-inline:1.05cqw;font-size:11px}
+ #jade .entryMark{width:1.15em;height:1.15em}
+ #jade .entrance .brand .quickLinks #resume button{padding-inline:.48em;min-width:0}
+ #jade .entrance .profileTag span small{font-size:11px}
+}
+@container(max-width:615px){
+ #jade .entrance .entryPair .entryMark{display:none}
+ #jade .entrance .brand .navrow.quickLinks button{width:12.9cqw}
+ #jade .entrance .brand .navrow.quickLinks #resume button{min-width:12cqw}
+ #jade .entrance .brand .joincode>.tiny{display:none}
+ #jade .entrance .brand .joincode #join{padding-inline:.18em}
 }

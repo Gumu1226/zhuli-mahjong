@@ -1,11 +1,5 @@
 /* Keep the selected settings distinct from the single confirmation action. */
-#jade .panel .menu:is(.setupBox,.rulesBox){
- --song:"Songti SC","STSong","Noto Serif CJK SC",serif;
- background:linear-gradient(145deg,#fff3c50b,transparent 52%),linear-gradient(125deg,var(--surf),var(--window) 70%),var(--ink);
- border-color:#efce8a91;border-radius:clamp(11px,1.9cqw,24px);
- box-shadow:0 1cqw 4cqw #02091670,inset 0 0 0 3px #fff2c409
-}
-#jade .panel .menu.setupBox{height:min(92%,max(268px,41cqw),536px);animation:none}
+#jade .panel .menu.setupBox{height:min(94%,max(303px,41cqw),536px);animation:none}
 #jade .setupBox .setupTop h3,#jade .rulesBox .menuCap h3{
  font:700 clamp(17px,2.44cqw,30px)/1.25 var(--song);letter-spacing:.1em;color:var(--light)
 }
@@ -18,9 +12,6 @@
  color:var(--tint);border-radius:3px;border-color:transparent;background-clip:padding-box
 }
 #jade .setupBox .setupBody .categories button:last-child{font-size:clamp(11px,1.5cqw,18px);text-decoration:none;border-top-color:var(--edge);border-radius:0}
-#jade .setupBox .setupBody .optionRow button[aria-pressed=true]{
- color:var(--tint);border-color:var(--tint);background:linear-gradient(140deg,#ffffff20,#ffffff09),var(--surf)
-}
 #jade .setupBox .optionRow button[aria-pressed=true]:before{
  content:"";display:inline-block;width:.56em;height:.3em;transform:translateY(-.24em) rotate(-45deg);
  border:solid currentColor;border-width:0 0 .14em .14em;margin-right:.46em
@@ -41,6 +32,14 @@
 #jade .rulesBox .read h4{font:700 1.14em/1.4 var(--song);color:var(--tint);margin:1em 0 .3em;letter-spacing:.06em}
 #jade .rulesBox .read h4:first-child{margin-top:.18em}
 #jade .rulesBox .read p{margin:0 0 .56em}
+/* Preserve the touch area on small phones. Reduce the outer spacing
+   first when Safari shows both bars. */
+#jade[data-tight] .panel .menu.setupBox{--space:max(3px,calc(var(--safe-h)*.015));height:96%}
+#jade[data-tight] .panel .setupTop h3{font-size:clamp(16px,2.16cqw,25px)}
+#jade[data-tight] .panel .setupTop button{min-height:clamp(34px,4.3cqw,50px)}
+#jade[data-tight] .panel .setupBody .optionRow>div{padding-block:1px}
+#jade[data-tight] .panel .setupBody button{padding-block:.12em}
+#jade[data-tight] .panel .setupBody .flag small{margin-top:.12em;font-size:max(10px,1.31cqw)}
 @container(max-width:700px){
  #jade .panel .menu.rulesBox{width:92%}
  #jade .setupBox .setupBody button{font-size:clamp(12px,1.91cqw,13px)}

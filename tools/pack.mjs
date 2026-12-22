@@ -85,7 +85,8 @@ function client(audio){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training'],'css')
+  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training','surfaces'],'css')
+    .replace('{{ridges}}',encodeURIComponent(source('assets/art/ridges.svg').trim()))
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 

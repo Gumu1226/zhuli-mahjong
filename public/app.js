@@ -610,17 +610,16 @@ function compass(g,d,left,ask=false){
   body+=group('translate('+slot+' 0)',shadow+faceAt(last.t,0,0,radius*1.45,radius*2.01),'class="lastFace'+(justDiscarded?' newFace':'')+'"')
  }
  const word=clamp(h*.189,17,31+3*extraRoom())
- // On the tallest screens a four-character response must clear the loupe.
- const titleSize=moon&&last?Math.min(word,half*.165):word
- const turnSize=moon&&last&&turn.length===4?Math.min(word,(half-tx-32)/2):word
- body+=txt(tx,-h*.203,title,titleSize,'#fffefa','sans-serif',700)+
-   txt(tx,h*.048,turn,turnSize,bright?z:'#edf8ff','sans-serif',bright?750:600)+
-   txt(tx,h*.275,'余 '+left+' 张',word*.91,tipsColor,'sans-serif',550)+
-   rect(tx-rail*.5-1,h*.346-1,rail+2,6,3,'#010611',edge('url(#instInset)',1.1))+
-   rect(tx-rail*.5,h*.346,rail*clamp(left/55,0,1),4,2,tipsColor)
- if(g.phase==='play'||g.phase==='ask'){
-  body+=group('translate('+(half-20)+' 0)',disk(-1,-1,7,'none',edge(c.light,2.25))+path('M4 4L10 10M-4 -1H2M-1 -4V2','none',edge(c.light,2.25)))
- }
+ // Keep the full hub as the target. Reserve the widest line for the
+ // active turn, and let the last tile and remaining count frame that line.
+ const span=last?2*Math.min(half-tx-(moon?14:11),tx-slot-radius*.72-5):w-42
+ const titleSize=Math.min(word*.94,span/Math.max(title.length,1))
+ const turnSize=Math.min(word*1.16,span/turn.length)
+ body+=txt(tx,-h*.216,title,titleSize,c.light,'sans-serif',500)+
+   txt(tx,h*.062,turn,turnSize,bright?z:'#edf8ff','sans-serif',bright?750:600)+
+   txt(tx,h*.295,'余 '+left+' 张',word*.86,tipsColor,'sans-serif',500)+
+   rect(tx-rail*.5,h*.36,rail,3,1.5,'#ffffff33')+
+   rect(tx-rail*.5,h*.36,rail*clamp(left/55,0,1),3,1.5,tipsColor)
  if(d>=0)body+=group('rotate('+[0,-90,180,90][d]+') translate(0 '+(d%2?half:a)+')',
    path('M-24 -4L0 9L24 -4Z',z,edge('#fffceb',1.65))+path('M0 7L18 -3H0Z',c.dim,'opacity=".24"'))
  return group('translate(800 '+mid+')',body,'class="turnIndicator"')
@@ -1185,6 +1184,7 @@ function drawPlayback(){
  bar.querySelector('.scrub span').title=title
  const slider=bar.querySelector('input')
  slider.value=String(r.position)
+ slider.style.setProperty('--watched',100*r.position/Math.max(1,count-1)+'%')
  slider.setAttribute('aria-valuetext','第 '+(r.position+1)+' 步，'+title)
  bar.querySelector('[data-ui=rewind]').disabled=!r.position
  bar.querySelector('[data-ui=advance]').disabled=r.position>=count-1
@@ -3029,8 +3029,11 @@ function wordmark(){
  'M16 11Q24 10 30 17Q31 73 3 91Q21 62 16 11M44 14Q53 13 58 20L55 78Q47 87 45 73ZM75 3Q87 3 90 12L89 90Q81 103 78 86Z',
  'M46 3Q55 -1 63 13L59 17L84 14Q94 12 98 21L25 27Q26 76 3 91Q17 60 13 17L22 20L51 18ZM35 29Q43 28 48 33L47 46L53 44Q60 47 58 52L47 53V56Q61 62 58 71Q53 72 46 63L46 92Q42 100 37 92L37 69Q30 80 18 84Q31 67 34 55L27 56L22 49L37 47ZM65 26Q74 25 78 30L77 43L87 41Q96 41 96 49L79 51Q88 70 103 76L93 84Q85 81 76 60L76 93Q70 101 67 93L68 65Q62 80 50 85Q62 68 65 53L60 53L57 46L68 44Z'
  ]
- return '<svg viewBox="-4 -4 500 113" aria-hidden="true">'+range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'currentColor','fill-rule="evenodd"')))+
-  group('translate(453 14) rotate(6)',rect(0,0,41,43,6,'#bd3021',edge('#ffe7a3',1.8))+txt(20.5,32,'蜀',28,'#fff3cd',serif,700))+'</svg><span class="announce">竹里川麻</span>'
+ return '<svg viewBox="-4 -4 500 113" aria-hidden="true"><defs><linearGradient id="titleFoil" x2="18%" y2="100%">'+
+  '<stop stop-color="#fffdf2"/><stop offset=".6" stop-color="var(--light)"/><stop offset="1" stop-color="var(--foil)"/></linearGradient></defs>'+
+  range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'url(#titleFoil)','fill-rule="evenodd"')))+
+  group('translate(453 12) rotate(4)',rect(0,0,41,44,5,'#b43620',edge('#ffde9c',1.4))+
+   rect(3.3,3.3,34.4,37.4,3,'none',edge('#ffe1a9',1.15))+txt(20.5,32,'蜀',28,'#fff2cf',serif,700))+'</svg><span class="announce">竹里川麻</span>'
 }
 
 // Only the creator sends rules, once. All seated clients read the server copy.
@@ -3130,10 +3133,37 @@ function setRoomOption(id){
 }
 
 const lobbyIcons={
- create:'M9 19H5Q3 19 3 17V5Q3 3 5 3H13Q15 3 15 5V7M11 10H19Q21 10 21 12V19Q21 21 19 21H11Q9 21 9 19V12Q9 10 11 10ZM12 15.5H18M15 12.5V18.5M6.5 6H11',
- practice:'M8 4Q8 2 10 3L21 11Q22 12 21 13L10 21Q8 22 8 20ZM3 6V18',
- code:'M3 9H21M3 15H21M10 4L7 20M17 4L14 20',
+ book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21M5 9L9 9.5M15 9.5L19 9M5 13L9 13.5M15 13.5L19 13',
+ record:'M4 20H19Q21 20 21 18V16H7V18A2 2 0 0 1 3 18V6A2 2 0 0 1 5 4H19V13M8 9H15M8 12H13',
+ code:'M5 4H19A2 2 0 0 1 21 6V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V6A2 2 0 0 1 5 4ZM7 9H7.2M12 9H12.2M17 9H17.2M7 13H7.2M12 13H12.2M17 13H17.2M10 16.5H14',
  copy:'M8 8H20V21H8ZM4 16H3V3H15V4'
+}
+// The pavilion and the two ivory tiles share a 32-unit grid. Keep the
+// ornamental engraving separate from the text and out of the hit targets.
+function entryMark(room){
+ const ink='currentColor'
+ const art=room?
+  path('M16 1L18 5Q22 10 31 9L28 12Q16 15 4 12L1 9Q10 10 14 5ZM5 14Q16 16 27 14L26 16H6ZM7 17H10V25H7ZM22 17H25V25H22ZM13 17H15V25H13ZM17 17H19V25H17ZM5 26H27V28H5ZM3 29H29V30H3Z',ink)+
+   path('M11 10L16 6L21 10Q16 11 11 10', 'var(--entry-glint)'):
+  rect(4,6,16,23,3,'none',edge(ink,1.8))+
+  group('rotate(15 21 15)',path('M17 3H25Q28 3 28 6V23Q28 26 25 26','none',edge(ink,1.8)))+
+  disk(12,17,4.5,'none',edge(ink,1.5))+disk(12,17,2.1,ink)
+ return '<svg class="entryMark" viewBox="0 0 32 32" aria-hidden="true">'+art+'</svg>'
+}
+function entryEtching(){
+ // Two overlapping mountain ridges and a sprig of bamboo, like a woodcut.
+ const peaks='M0 68Q8 65 19 58L24 59L34 54L41 55Q54 64 73 66L90 70L132 69Q155 65 162 59L172 61L179 54L184 55L192 47L196 49L200 42L211 37L217 43L223 41L238 54V80H0Z'
+ const reed='M190 1Q215 10 223 28Q213 13 190 1M209 7Q198 22 181 26Q190 17 209 7M202 4Q177 12 160 7Q184 3 202 4M218 6Q228 21 225 44Q217 26 218 6M213 8Q215 27 206 36Q206 19 213 8M238 3Q225 9 207 8Q233 2 238 3M2 43Q10 56 14 80H9Q10 68 2 43M8 59Q19 50 38 48Q22 56 8 59M12 69Q23 59 46 61Q30 68 12 69'
+ return '<svg class="entryEtching" viewBox="0 0 230 80" preserveAspectRatio="none" aria-hidden="true">'+
+  group('translate(230 24) scale(-1 .82)',path(peaks,'currentColor'))+
+  group('translate(1 0)',path(peaks,'currentColor','opacity=".52"'))+
+  path(reed,'currentColor')+path('M231 0Q217 8 197 8M188 15L212 7M4 58L15 81','none',edge('currentColor',1.5))+'</svg>'
+}
+function lobbyActions(online){
+ const seal=entryEtching()
+ const room=online?'<button class="hot" id="create">'+seal+entryMark(true)+'创建房间</button>':
+  btn('wait',seal+'入座试一局','hot mainChoice')
+ return '<div class="entryPair">'+room+btn('ai',seal+entryMark(false)+'AI 陪练','aiEntry')+'</div>'
 }
 function salonLight(){
  return '<div class="courtyard" aria-hidden="true">'+range(5,()=>'<i></i>')+'</div>'
@@ -3145,10 +3175,10 @@ function lobby(){
  table3D?.reset()
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
-  practiceEntry(false)+
+  lobbyActions(false)+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+btn('archive','战绩')+'</div>':
-  practiceEntry(true)+`<div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}${btn('archive',symbol('M4 19V12H8V19M10 19V5H14V19M16 19V9H20V19M2 19H22')+'战绩','smallBtn')}<div id="resume"></div></div>`
- $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}　·　血战到底</div>${entry}</div></div>`
+  lobbyActions(true)+`<div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入${symbol('M9 5L16 12L9 19')}</button></div><div class="navrow quickLinks">${btn('rules',symbol(lobbyIcons.book)+'玩法','smallBtn')}${btn('archive',symbol(lobbyIcons.record)+'战绩','smallBtn')}<div id="resume"></div></div>`
+ $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}<i aria-hidden="true"></i>血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')
   input.value=code
@@ -3212,7 +3242,7 @@ function archiveDialog(panel){
  }).join('')
  const note=archiveTransient()?'存储受限，部分记录仅本页有效':'战绩仅存本浏览器，最多保留最近 32 局'
  panel.innerHTML='<div class="menu archiveBox" role="dialog" aria-label="本机战绩" aria-modal="true">'+
-   '<div class="menuCap"><h3>本机战绩</h3>'+(entries.length?btn('deleteAll','清空'):'')+btn('close','返回','hot')+'</div>'+
+   '<div class="menuCap"><h3>本机战绩</h3>'+(entries.length?btn('deleteAll','清空'):'')+btn('close','返回')+'</div>'+
    '<div class="recordTabs">'+tabs+'<small>'+summary+'</small></div>'+
    '<div class="read">'+(items||'<div class="blankShelf">'+symbol(signs.book)+'<b>还没有这类战绩</b><span>完成一局好友房或 AI 陪练后，来这里逐手回看。</span></div>')+
    '</div><small class="recordNote">'+note+'</small></div>'
@@ -3538,7 +3568,7 @@ function printPanel(panel,keep,show=false){
  const task=reportJob={stamp,show}
  panel.innerHTML='<div class="menu postcardBox" role="dialog" aria-modal="true" aria-label="分享战报">'+
   '<div class="printPaper"><img hidden class="reportPrint" alt="竹里川麻结算战报"><span>正在绘制…</span></div>'+
-  '<section><div class="menuCap"><h3>分享战报</h3>'+btn('close','返回','hot')+'</div>'+
+  '<section><div class="menuCap"><h3>分享战报</h3>'+btn('close','返回')+'</div>'+
    '<div class="printIntro">'+safe(card.subtitle)+'</div>'+
    '<button data-ui="showNames" aria-pressed="'+show+'">显示昵称 <b>'+(show?'已开':'已关')+'</b></button>'+
    '<small>'+(show?'战报将包含四位玩家的昵称':'已用座次替代所有昵称')+'，图片不含房间码。</small>'+
@@ -3591,7 +3621,7 @@ async function sharePrint(){
 const portrait=(i,cls='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}"></i>`
 const signed = n=>n>0?'+'+n:String(n)
 function netCell(n,label){
- return '<strong class="'+(n<0?'neg':'')+'"><i>'+label+'</i>'+signed(n)+'</strong>'
+ return '<strong class="'+(n<0?'neg':'')+'">'+(label?'<i>'+label+'</i>':'')+signed(n)+'</strong>'
 }
 function roomNumber(g){
  const room=safe(g.code)
@@ -3613,7 +3643,7 @@ function roster(g,waiting,title,seats){
    (!g.final&&!q.online?'离线 · ':'')+(q.again?'等待续局':q.won||q.finish||'未胡')
   const rank=ranked?'<b class="place">'+card.rows.find(row=>row.seat===i).rank+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
-  const scores=waiting?'':netCell(q.points,'本局')+(cumulative?netCell(q.total,'累计'):'')
+  const scores=waiting?'':netCell(q.points,cumulative?'本局':'')+(cumulative?netCell(q.total,'累计'):'')
   return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-host="'+(i===g.host)+'" data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span>'+(waiting&&i===g.host?'<b class="hostTag">房主</b>':'')+'<small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
  }).join('')
  const me=g.players[g.me]
@@ -3627,7 +3657,7 @@ function roster(g,waiting,title,seats){
  const stamp=[g.code,g.phase,g.me,g.round||1,skin,g.solo?'solo':'',waiting?g.host:''].join('/')
  const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
- const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+'</small>'+
+ const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+(!waiting&&!cumulative?' · 得分':'')+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
  if(!same){
   $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${waiting||demo||g.solo?btn('audio','声音'):btn('menu','设置')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
@@ -3777,6 +3807,9 @@ function actionRow(g){
  return visible.map(a=>action(a,caption(a),a==='胡'||a==='自摸'?'win':a==='过'?'':'hot')).join('')+
    (kongs.length>1?btn('chooseKong','选杠','hot'):'')
 }
+function switchKey(key,on){
+ return '<button data-ui="'+key+'" aria-pressed="'+on+'">'+(on?'开':'关')+'</button>'
+}
 function pop(k,keep=false,listening){
  if(k)cancelStroke()
  if(/^river[0-3]$/.test(k)){readerSeat=+k.at(-1);k='river'}
@@ -3812,7 +3845,7 @@ function pop(k,keep=false,listening){
  names.quality='画质设置'
  if(k==='quality')body=qualityPanel()
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
-  '<div class="tableAids">'+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'</div>'+
+  '<div class="tableAids">'+line('自动理牌',switchKey('sort',sortOn))+line('听牌提示',switchKey('hint',hints))+'</div>'+
   (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
@@ -3841,7 +3874,7 @@ function pop(k,keep=false,listening){
  if(k==='tiles')body='<div class="sample">'+range(27,i=>`<svg viewBox="0 0 80 111" aria-label="${label(i)}">${use('z'+i,'')}</svg>`)+'</div>'
  const scroll=keep&&prior===k?$('.read')?.scrollTop:0
  const more=k==='ledger'&&state.rules?btn('history','各局战绩'):k==='book'?btn('river','牌河大图'):k==='river'&&readerSeat>=0?btn('river','看四家'):''
- const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+(k==='menu'?viewButton():more)+btn('close','返回','hot')+'</div>'
+ const cap='<div class="menuCap"><h3>'+names[k]+'</h3>'+(k==='menu'?viewButton():more)+btn('close','返回')+'</div>'
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
  if(expanded.length)panel.querySelectorAll('details').forEach((el,i)=>{el.open=expanded[i]})
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
@@ -4043,12 +4076,6 @@ function trainingAction(id){
 }
 
 const adviceIcon='M9 18H15M10 21H14M8 15Q5 12 5 9A7 7 0 1 1 19 9Q19 12 16 15L8 15M12 15V9M9 8L12 10L15 8'
-const practiceIcon='M5 4H13Q15 4 15 6V20H5Q3 20 3 18V6Q3 4 5 4ZM9 8V16M6 12H12M18 5L20 6Q22 7 21 10L18 20'
-function practiceEntry(online){
- const room=online?'<button class="hot" id="create">'+symbol(lobbyIcons.create)+'创建房间</button>':
-  btn('wait','入座试一局','hot mainChoice')
- return '<div class="entryPair">'+room+btn('ai',symbol(practiceIcon)+'AI 陪练','aiEntry')+'</div>'
-}
 function trainingRail(g){
  return '<div class="controls aiRail" aria-label="陪练助手"><span>'+trainingLabels[g.level]+'</span>'+
   btn('advice',symbol(adviceIcon)+'提示')+
@@ -4128,7 +4155,7 @@ function lessonDialog(panel){
  const filter=lesson.count?btn('filterLessons',lesson.filtered?'看全部':'只看不同选择'):''
  const choose=lesson.origin?'':btn('changeAI','换难度')
  panel.innerHTML='<div class="menu coachBox" role="dialog" aria-modal="true" aria-label="本局建议">'+
-  '<div class="menuCap"><h3>本局建议</h3>'+choose+btn('close','返回','hot')+'</div>'+
+  '<div class="menuCap"><h3>本局建议</h3>'+choose+btn('close','返回')+'</div>'+
   '<div class="lessonSummary"><span>'+trainingLabels[g.level]+'陪练 · '+g.notes.length+' 次选择　'+
   (lesson.count?lesson.count+' 次与建议不同':'全部与建议相同')+'</span>'+filter+'</div>'+
   '<div class="read">'+rows+'</div><small>点步数回看当时的牌面。建议只用当时能看到的信息，不保证最优。</small></div>'
@@ -6958,7 +6985,6 @@ function inviteView(){
 }
 function change(id){
  if(id==='home'){location.href='/';return}
- if(id==='practice'){location.href=use3D?'/practice?view=3d&scene=play':'/practice';return}
  if(id==='copy'||id==='copyCode'){
   const text=id==='copy'?link():state.code
   const what=id==='copy'?'邀请链接':'房间码'
@@ -7089,7 +7115,7 @@ function adminAction(id){
 function adminDialog(panel,k){
  const g=state
  let title,body
- const close=btn('close',k==='manager'?'返回':'取消','hot')
+ const close=btn('close',k==='manager'?'返回':'取消')
  if(k==='manager'){
   if(g?.phase!=='wait'||g.host!==g.me)return pop('')
   title='房间管理'

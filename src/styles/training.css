@@ -1,16 +1,3 @@
-#jade .entryPair{display:grid;grid-template-columns:1.21fr 1fr;gap:.94cqw}
-#jade .entrance .brand .entryPair :is(#create,.mainChoice,.aiEntry){
- padding-inline:.14em;letter-spacing:.08em;min-width:0;font-size:clamp(15px,2.36cqw,38px);white-space:nowrap
-}
-#jade .entrance .brand .entryPair :is(#create,.mainChoice):after{display:none}
-#jade .entrance .brand .entryPair #create .tiny{position:static;margin:0;width:1.05em;height:1.05em}
-#jade .brand .entryPair .aiEntry{
- display:flex;justify-content:center;align-items:center;gap:.29em;color:var(--light);
- font:700 2.34cqw/1.15 "Songti SC","STSong",STKaiti,KaiTi,serif;border:1px solid var(--edge);
- border-radius:var(--curve);box-shadow:inset 0 1px #fffbde55,inset 0 0 0 .31cqw #ffffff08,0 .26cqw .6cqw #0003;
- background:linear-gradient(150deg,#ffffff1a,transparent),var(--window)
-}
-#jade .aiEntry .tiny{width:1.06em;height:1.06em;margin:0}
 #jade .controls.aiRail{
  left:max(1.3cqw,calc(var(--safe-l) + .45cqw));right:auto;
  display:flex;align-items:center;gap:0;font-size:clamp(11px,1.48cqw,24px)
@@ -82,7 +69,9 @@
 #jade .coachBox .menuCap{margin:0;flex:none}
 #jade .lessonSummary,#jade .lessonRow{display:flex;align-items:center;justify-content:space-between;gap:.88em}
 #jade .lessonSummary{flex:none;font-size:clamp(12px,1.68cqw,24px);color:var(--light)}
-#jade .coachBox .read{min-height:0;overflow-y:auto;white-space:normal;scrollbar-width:thin;padding-right:.43em}
+#jade .coachBox .read{min-height:0;overflow-y:auto;white-space:normal;
+ mask-image:linear-gradient(#000 calc(100% - .68em),transparent);
+ -webkit-mask-image:linear-gradient(#000 calc(100% - .68em),transparent);padding-bottom:.75em;scrollbar-width:thin;padding-right:.43em}
 #jade .coachBox .read .lessonRow{padding:.62em .08em;border-block-end:1px solid #ffeac92c;line-height:1.54}
 #jade .lessonRow b{font-weight:680}
 #jade .lessonRow span{display:inline-block;margin-inline-start:1em;color:var(--light);font-size:.94em}
@@ -94,5 +83,5 @@
 #jade .matchRow .coachLink{margin:.6cqw 0 .35cqw}
 #jade[data-tight] .menu.coachBox{gap:.26cqw}
 #jade[data-tight] .coachBox .menuCap h3{margin-bottom:0}
-#jade[data-tight] .coachBox .read .lessonRow{padding:.39em .06em;font-size:.92em}
+#jade[data-tight] .coachBox .read .lessonRow{padding:.38em .06em;font-size:.95em}
 #jade[data-tight] .coachBox .lessonSummary button{min-height:32px;padding-block:.16em}

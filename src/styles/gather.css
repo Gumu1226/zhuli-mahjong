@@ -1,6 +1,31 @@
 #jade .salon.gathering{
  background:linear-gradient(95deg,#01071120,transparent 34%,#01081929),linear-gradient(transparent 47%,#0209146e)
 }
+#jade .salon.summary .soundspot{
+ gap:0;background:linear-gradient(95deg,var(--window),var(--well));
+ border-radius:var(--curve);box-shadow:0 .23cqw .86cqw #0109113d
+}
+#jade .salon.summary .soundspot button{
+ position:relative;background:transparent;border:0;box-shadow:none;
+ font-size:clamp(12px,1.59cqw,24px);color:var(--paper)
+}
+#jade .summary .soundspot button+button:before{
+ content:"";position:absolute;left:0;height:41%;width:1px;background:var(--panel-rim)
+}
+#jade .salon.summary button.venue{
+ border:0;box-shadow:none;background:linear-gradient(95deg,var(--window),var(--well));
+ font-family:var(--song);font-weight:600;letter-spacing:.05em
+}
+#jade .salon.gathering .roomNumber,#jade .awards .myAward:before{
+ border:1px solid var(--panel-rim);border-radius:clamp(7px,1.12cqw,18px);
+ box-shadow:var(--frame);background:linear-gradient(130deg,var(--window),var(--surf))
+}
+#jade .summary .roomNumber button[data-ui=manageRoom],#jade .awards .myAward button{
+ border:1px solid var(--quiet-edge);background:#030b1836;box-shadow:none
+}
+#jade .gathering .bamboo .guest:not(.empty)[data-readiness=waiting]>small{
+ border-color:transparent;background:none;color:var(--muted)
+}
 #jade .gathering .roomNumber{
  position:absolute;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));width:29cqw;
  top:50%;transform:translateY(-50%);display:grid;justify-items:center;
@@ -19,14 +44,9 @@
  border:0;background:none;box-shadow:none;color:var(--paper)
 }
 #jade .roomNumber .tiny{width:1em;height:1em;color:var(--tint);margin:0}
-#jade .roomNumber strong{font:680 4.25cqw/1.15 Georgia,serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#jade .roomNumber strong{font:670 3.96cqw/1.21 var(--song);letter-spacing:.035em;font-variant-numeric:lining-nums tabular-nums}
 #jade .roomNumber small{font-size:clamp(11px,1.46cqw,24px);color:var(--muted);letter-spacing:.055em}
-#jade .gathering.salon .bamboo{
- position:relative;
- background:radial-gradient(ellipse 94% 48% at 0 0,#ffffff0c,transparent),linear-gradient(140deg,var(--ink),var(--window));
- border-radius:min(var(--curve),1.72cqw);
- box-shadow:0 1.5cqw 3.5cqw #0005,inset 0 0 0 .31cqw var(--window),inset 0 0 0 calc(.31cqw + 1px) #fff2cc28
-}
+#jade .gathering.salon .bamboo{position:relative}
 #jade .gathering .bamboo .cap{position:relative;align-items:center;justify-content:space-between;
  padding-bottom:.74cqw;border:none}
 #jade .gathering .cap h2{font:690 clamp(16px,2.45cqw,40px)/1.38 "Songti SC",STKaiti,KaiTi,serif}
@@ -39,7 +59,7 @@
 #jade .gathering .guest.empty{padding:0}
 #jade .gathering .guest.empty .openSeat{padding-inline:.46cqw}
 #jade .gathering .guest:not(.empty)>small{
- border:1px solid var(--edge);background:var(--well);border-radius:2em;padding:.22em .92em;line-height:1.46
+ border:1px solid var(--edge);background:var(--well);border-radius:var(--curve);padding:.22em .74em;line-height:1.46
 }
 #jade .gathering .bamboo .guest[data-readiness=ready]>small{
  color:var(--text);border-color:var(--light);font-weight:670;background:linear-gradient(155deg,var(--light),var(--gold))
@@ -63,15 +83,6 @@
 #jade[data-tight] .roomNumber button{min-height:3.88cqw}
 #jade[data-tight] .gathering .guestList{padding-top:0}
 #jade[data-tight] .gathering .guest:not(.empty)>small{padding-block:.07em}
-#jade .panel .menu:not(.setupBox,.profileBox){
- border-radius:min(var(--curve),1.52cqw);
- box-shadow:0 1.5cqw 5cqw #0007,inset 0 1px #fff3,inset 0 0 0 .33cqw #01071742
-}
 #jade .menu .menuCap{border-bottom:1px solid var(--edge);padding-bottom:.65cqw}
-#jade .menuCap h3{padding-left:.23em;letter-spacing:.12em}
-#jade .menuCap h3:before{
- content:"";width:.28em;height:.28em;display:inline-block;vertical-align:middle;
- margin:0 .55em .19em 0;transform:rotate(45deg);background:var(--tint);box-shadow:0 0 0 .1em var(--edge)
-}
 #jade .menu .menuCap button.hot{font-weight:600}
 #jade[data-short] .menu .menuCap{padding-bottom:.39cqw}

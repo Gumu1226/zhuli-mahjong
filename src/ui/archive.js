@@ -21,7 +21,7 @@ function archiveDialog(panel){
  }).join('')
  const note=archiveTransient()?'存储受限，部分记录仅本页有效':'战绩仅存本浏览器，最多保留最近 32 局'
  panel.innerHTML='<div class="menu archiveBox" role="dialog" aria-label="本机战绩" aria-modal="true">'+
-   '<div class="menuCap"><h3>本机战绩</h3>'+(entries.length?btn('deleteAll','清空'):'')+btn('close','返回','hot')+'</div>'+
+   '<div class="menuCap"><h3>本机战绩</h3>'+(entries.length?btn('deleteAll','清空'):'')+btn('close','返回')+'</div>'+
    '<div class="recordTabs">'+tabs+'<small>'+summary+'</small></div>'+
    '<div class="read">'+(items||'<div class="blankShelf">'+symbol(signs.book)+'<b>还没有这类战绩</b><span>完成一局好友房或 AI 陪练后，来这里逐手回看。</span></div>')+
    '</div><small class="recordNote">'+note+'</small></div>'
