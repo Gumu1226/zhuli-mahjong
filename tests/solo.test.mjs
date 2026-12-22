@@ -169,16 +169,16 @@ test("自选动作可恢复，改名更新日志和复盘，重名与非法资�
   const before = session.save()
   assert.equal(before.moves[0], alternative)
   assert.ok(session.view().log.some(line => line.startsWith("竹影 打出")))
-  session.rename("晚风", 0)
+  session.rename("晚风", 11)
   const changed = session.view()
   assert.equal(changed.players[0].name, "晚风")
-  assert.equal(changed.players[0].avatar, 0)
+  assert.equal(changed.players[0].avatar, 11)
   assert.ok(changed.log.some(line => line.startsWith("晚风 打出")))
   assert.ok(!changed.log.some(line => line.includes("竹影")))
-  for (const [name, avatar] of [[before.rivals[0], 1], ["", 1], ["<牌>", 1], ["新名", 4], ["新名", -1]])
+  for (const [name, avatar] of [[before.rivals[0], 1], ["", 1], ["<牌>", 1], ["新名", 12], ["新名", -1]])
     assert.throws(() => session.rename(name, avatar))
   assert.deepEqual(session.view(), changed)
-  assert.deepEqual(session.save(), {...before, name: "晚风", avatar: 0})
+  assert.deepEqual(session.save(), {...before, name: "晚风", avatar: 11})
   const restored = openSession(json(session.save()))
   assert.deepEqual(restored.view(), changed)
   while (restored.view().phase !== "end") {
@@ -193,7 +193,8 @@ test("自选动作可恢复，改名更新日志和复盘，重名与非法资�
 })
 
 test("新开局可用陪练同名昵称，四席名字唯一，拒绝非法资料和难度", () => {
-  const first = newSession("normal", "竹影", 2)
+  const first = newSession("normal", "竹影", 4)
+  assert.equal(first.avatar, 4)
   const next = newSession("normal", first.rivals[0], 1)
   assert.notEqual(first.id, next.id)
   const names = openSession(next).view().players.map(p => p.name)
@@ -201,7 +202,7 @@ test("新开局可用陪练同名昵称，四席名字唯一，拒绝非法资�
   assert.equal(new Set(names).size, 4)
   assert.throws(() => newSession("other", "竹影", 0))
   assert.throws(() => newSession("normal", "<竹影>", 0))
-  assert.throws(() => newSession("normal", "竹影", 4))
+  assert.throws(() => newSession("normal", "竹影", 12))
 })
 
 test("拒绝非法进度、伪造指令、漏记和多记的真人操作", () => {
@@ -210,7 +211,7 @@ test("拒绝非法进度、伪造指令、漏记和多记的真人操作", () =>
   for (const bad of [null, [], {}, ""]) assert.throws(() => openSession(bad))
   for (const patch of [
     {format: 2}, {level: "other"}, {id: "z".repeat(24)}, {id: "0".repeat(23)},
-    {name: p.rivals[1]}, {name: "过长的昵称超过十个汉字"}, {avatar: "0"},
+    {name: p.rivals[1]}, {name: "过长的昵称超过十个汉字"}, {avatar: "0"}, {avatar: 12}, {avatar: -1},
     {rivals: [p.rivals[0], ...p.rivals.slice(0, 2)]}, {rivals: []},
     {seed: [0, 0, 0, 0]}, {seed: [1, 2, 3]}, {seed: [1, 2, 3, 2 ** 32]},
     {seed: [-1, 2, 3, 4]}, {seed: [1.5, 2, 3, 4]},
@@ -222,10 +223,11 @@ test("拒绝非法进度、伪造指令、漏记和多记的真人操作", () =>
 
 test("自己和三位陪练有各自的头像，换头像后仍容易分辨", () => {
   const game = openSession(opening("normal"))
-  for (const avatar of [0,1,2,3]) {
+  for (let avatar = 0; avatar < 12; avatar++) {
     game.rename("竹影", avatar)
     const seats = game.view().players
     assert.equal(seats[0].avatar, avatar)
+    assert.ok(seats.every(p => Number.isInteger(p.avatar) && p.avatar >= 0 && p.avatar < 12))
     assert.equal(new Set(seats.map(p=>p.avatar)).size, 4)
   }
 })

@@ -19,6 +19,7 @@ CASES = {
     'normal': (852, 393, '/?mode=ai'),
     'hard': (1180, 820, '/?view=3d&quality=low'),
 }
+AVATARS = {'easy': 9, 'normal': 0, 'hard': 11}
 
 # Seed a synthetic saved seat once. Re-seeding on reload could hide data loss.
 # The real share button still has to supply an image to the in-memory receiver.
@@ -62,6 +63,7 @@ def opening(page, level):
     expect(page.locator('#jade')).to_have_attribute('data-solo', level)
     expect(ui(page, 'resetSwap')).to_be_visible()
     expect(page.locator('.boardFaces .portrait')).to_have_count(4)
+    expect(page.locator(f'.boardFaces .at0.p{AVATARS[level]}')).to_be_visible()
     if level == 'hard':
         check_gl(page)
     check_seat(page)
@@ -69,6 +71,9 @@ def opening(page, level):
 
 def prepare(page, level):
     if level != 'normal':
+        page.locator('.profileTag').tap()
+        ui(page, 'avatar' + str(AVATARS[level])).tap()
+        ui(page, 'saveProfile').tap()
         ui(page, 'ai').tap()
     setup = page.locator('.aiSetup')
     expect(setup).to_be_visible()
@@ -205,12 +210,14 @@ def playback(page, steps):
 
 def finish(page, level, original, slots, exchanged):
     expect(page.locator('.awards .scoreList .guest')).to_have_count(4)
+    expect(page.locator(f'.scoreList [data-seat-index="0"] .p{AVATARS[level]}')).to_be_visible()
     expect(page.locator('.myAward')).to_contain_text('陪练')
     check_seat(page)
     # Read only the completed seat replay. Confirm it spans the reload.
     record, = page.evaluate("""() => Object.keys(localStorage)
         .filter(k => k.startsWith('zhuli-reel-v1-')).map(k => JSON.parse(localStorage[k]))""")
     assert record['solo'] and record['final'] and record['rules']['rounds'] == 1
+    assert record['players'][0]['avatar'] == AVATARS[level]
     assert record['level'] == level and record['notes']
     frames = record['frames']
     assert [f[0] for f in frames[:3]] == ['swap', 'choose', 'play'] and frames[-1][0] == 'end'
@@ -273,6 +280,7 @@ def finish(page, level, original, slots, exchanged):
     ui(coach, 'close').tap()
     expect(archive).to_be_visible()
     ui(row, 'reviewRecord').tap()
+    expect(page.locator(f'.boardFaces .at0.p{AVATARS[level]}')).to_be_visible()
     playback(page, len(frames))
     ui(archive, 'close').tap()
     check_seat(page)

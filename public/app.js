@@ -877,6 +877,14 @@ function score(p, extra, rules = defaultRoom, event = {}) {
   return {name: parts.join("·"), fan, paidFan, points: 2 ** paidFan};
 }
 
+// IDs are persisted in profiles, saved hands and match records. Append only.
+const avatarNames=[
+ '青衣女子','剑客','熊猫','银发姑娘',
+ '橘猫','垂耳兔','小熊猫','雪狐',
+ '柴犬','小老虎','小黄鸭','水獭'
+]
+const validFace=id=>Number.isInteger(id)&&id>=0&&id<avatarNames.length
+
 let audioCtx,master,musicBus,motion='',justDiscarded=false,lastView,fxTimeout,broken=false
 let sound=false,music=false,volume=65
 const stored=key=>{try{return globalThis.localStorage?.getItem(key)}catch{return null}}
@@ -955,7 +963,7 @@ function archiveEntry(key,ts,g,frames){
  }
  check(Array.isArray(g.players)&&g.players.length===4)
  const players=g.players.map(({name,avatar,points,total,won,finish})=>{
-  check(typeof name==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(name)&&seat(avatar)&&number(points))
+  check(typeof name==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(name)&&validFace(avatar)&&number(points))
   const p={name,avatar,points}
   if(total!==undefined){check(number(total));p.total=total}
   if(won!==undefined){check(label(won));p.won=won}
@@ -2062,7 +2070,7 @@ function requireValid(ok){
 function validate(input){
  const {format,id,level,name,avatar,seed,steps,moves,rivals}=input
  requireValid(format===1&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
- requireValid(validName(name)&&Number.isInteger(avatar)&&avatar>=0&&avatar<=3)
+ requireValid(validName(name)&&validFace(avatar))
  requireValid(Array.isArray(seed)&&seed.length===4&&seed.some(n=>n>0)&&
    [...seed].every(n=>Number.isInteger(n)&&n>=0&&n<4294967296))
  requireValid(Array.isArray(rivals)&&rivals.length===3&&new Set([name,...rivals]).size===4&&
@@ -2884,10 +2892,10 @@ function effects(g){
 }
 
 const validNick=s=>typeof s==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(s)
-const validFace=a=>Number.isInteger(a)&&a>=0&&a<4
+const readFace=s=>typeof s==='string'&&validFace(+s)&&String(+s)===s?+s:undefined
 let savedNick=stored('bamboo-nick'),savedAvatar=stored('bamboo-avatar')
 savedNick=validNick(savedNick)?savedNick:''
-savedAvatar=typeof savedAvatar==='string'&&/^[0-3]$/.test(savedAvatar)?+savedAvatar:undefined
+savedAvatar=readFace(savedAvatar)
 let draftFace=0,draftVersion=0,savingProfile=false
 // A generated name is not a profile choice. Keep it separate so a
 // collision may change its number, never a name the player has chosen.
@@ -2917,8 +2925,7 @@ function badge(){
  return portrait(savedAvatar??0)+'<span><b>我的资料</b><small>'+safe(profileName())+'</small></span>'
 }
 function drawChoices(){
- const names=['青衣女子','剑客','熊猫','银发姑娘']
- $('#avatarOptions').innerHTML=names.map((n,i)=>'<button class="avatarChoice" data-ui="avatar'+i+'" aria-label="'+n+'" aria-pressed="'+(draftFace===i)+'">'+portrait(i)+'</button>').join('')
+ $('#avatarOptions').innerHTML=avatarNames.map((n,i)=>'<button class="avatarChoice" data-ui="avatar'+i+'" aria-label="'+n+'" title="'+n+'" aria-pressed="'+(draftFace===i)+'">'+portrait(i)+'</button>').join('')
 }
 function profileDialog(panel){
  const p=state?.players[state.me]
@@ -4534,10 +4541,12 @@ root.addEventListener('click',e=>{
   if(id.startsWith('cfg-'))return setRoomOption(id)
  }
  if(savingProfile&&layer==='profile')return
- if(layer==='profile'&&/^avatar[0-3]$/.test(id)){
-  draftFace=+id.at(-1)
+ if(layer==='profile'&&id.startsWith('avatar')){
+  const face=readFace(id.slice(6))
+  if(face===undefined)return
+  draftFace=face
   const options=$('#avatarOptions')
-  if(options.children?.length===4)Array.from(options.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===draftFace)))
+  if(options.children?.length===avatarNames.length)Array.from(options.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===draftFace)))
   else drawChoices()
   return
  }

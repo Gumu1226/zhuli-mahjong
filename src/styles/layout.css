@@ -53,9 +53,11 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-short] .menu .navrow{margin-top:.6cqw}
 #jade[data-short] .menu h3{font-size:max(15px,2.4cqw);margin-bottom:.7cqw}
 #jade[data-short] .menu .line{padding-block:.35cqw}
-#jade[data-short] .profileBox{width:60%;padding:1.25cqw 2.8cqw}
-#jade[data-short] #avatarOptions{margin-block:.85cqw}
-#jade[data-short] .avatarChoice .portrait{width:max(44px,min(7.4cqw,calc(var(--safe-h)*.245)));height:auto;aspect-ratio:1}
+#jade[data-short] .menu.profileBox{width:min(95%,max(360px,56cqw));padding:1cqw 2.8cqw}
+#jade[data-short] #profileName,#jade[data-short] .menu.profileBox .navrow button{min-height:clamp(36px,var(--safe-h)*.135,5cqw);padding-block:.32cqw}
+#jade[data-short] #avatarOptions{margin-block:.78cqw;row-gap:.65cqw}
+#jade[data-short] #profileHint{display:block;line-height:1.2}
+@media(max-height:278px){#jade .menu.profileBox h3{display:none}}
 #jade[data-short] .qr{width:min(25cqw,calc(var(--safe-h) - 12cqw));height:auto}
 #jade[data-short] .controls{top:.85cqw}
 #jade[data-short] .controls button{font-size:max(12px,1.65cqw);min-height:max(30px,4.5cqw)}
@@ -63,8 +65,8 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-short] .move button:disabled{opacity:.78}
 #jade[data-tight] .menu{width:68%}
 #jade[data-tight] .menu .line button,#jade[data-tight] .menu .navrow button{min-height:max(30px,4.25cqw);padding-block:.3cqw}
-#jade[data-tight] .profileBox .navrow button{min-height:max(33px,4.6cqw)}
 #jade[data-tight] .profileBox h3{display:none}
-#jade[data-tight] .profileBox input{padding-block:.45cqw}
+#jade[data-tight] .menu.profileBox{padding-block:.7cqw}
+#jade[data-tight] #avatarOptions{margin-block:.55cqw;row-gap:.45cqw}
 #jade[data-tight] .stat{font-size:max(11px,1.85cqw)}
 #jade[data-tight] .move button{font-size:max(15px,2.25cqw)}

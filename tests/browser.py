@@ -150,6 +150,7 @@ def game(browser,fixture):
                 expect(solo.locator('.rotate')).to_be_visible()
                 solo.context.close()
             skins=['jade','moon','silk','moon']
+            avatars=[2,10,0,3 if fixture else 1]
             for i,p in enumerate(pages):
                 p.on('pageerror',lambda e: errors.append(str(e)))
                 invitation=a.url.replace('/#','/?from=groupmessage#') if i==1 else a.url
@@ -157,19 +158,31 @@ def game(browser,fixture):
                 p.locator('.foyer [data-ui="look-'+skins[i]+'"]').tap()
                 expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 p.locator('.profileTag').tap()
-                expect(p.locator('.avatarChoice')).to_have_count(4)
+                expect(p.locator('button.avatarChoice')).to_have_count(12)
                 p.locator('#profileName').fill('竹'+str(i))
-                p.locator('.avatarChoice').nth((i+2)%4).tap()
-                expect(p.locator('.avatarChoice[aria-pressed=true]')).to_have_count(1)
+                faces=[*range(12),avatars[i]] if i==0 else [avatars[i]]
+                for face in faces:
+                    choice=p.locator(f'button.avatarChoice[data-ui=avatar{face}]')
+                    expect(choice.locator(f'.portrait.p{face}')).to_be_visible()
+                    choice.tap()
+                    expect(p.locator('.avatarChoice[aria-pressed=true]')).to_have_attribute('data-ui',f'avatar{face}')
                 assert p.evaluate("""() => {
                   const box=document.querySelector('.floor').getBoundingClientRect()
                   const dialog=document.querySelector('.profileBox')
                   const faces=[...dialog.querySelectorAll('.avatarChoice')].map(el=>el.getBoundingClientRect())
                   const save=dialog.querySelector('[data-ui=saveProfile]').getBoundingClientRect()
-                  return dialog.scrollWidth<=dialog.clientWidth+1 && dialog.scrollHeight<=dialog.clientHeight+1 && save.bottom<box.bottom && faces.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=box.left&&r.right<=box.right&&(!i||r.left>faces[i-1].right))
+                  return dialog.scrollWidth<=dialog.clientWidth+1 && dialog.scrollHeight<=dialog.clientHeight+1 &&
+                    save.bottom<box.bottom && faces.every((r,i)=>r.width>=44 && r.height>=44 &&
+                      r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom &&
+                      faces.slice(0,i).every(q=>r.left>=q.right || r.right<=q.left || r.top>=q.bottom || r.bottom<=q.top))
                 }""")
                 click(p,'保存')
                 expect(p.locator('.profileTag small')).to_have_text('竹'+str(i))
+                expect(p.locator(f'.profileTag .portrait.p{avatars[i]}')).to_be_visible()
+                assert p.evaluate("localStorage.getItem('bamboo-avatar')")==str(avatars[i])
+                if i==1:
+                    p.reload()
+                    expect(p.locator('.profileTag .portrait.p10')).to_be_visible()
                 expect(p.locator('#name')).to_have_count(0)
                 if i==2:p.locator('#code').fill(a.url.split('#')[1])
                 if i:
@@ -195,7 +208,7 @@ def game(browser,fixture):
                     expect(p.locator('.roomCard')).to_contain_text('8 局累计 · 5 番封顶 · 自摸加番')
                     expect(p.locator('.roomCard')).to_contain_text('关闭抢杠胡')
                     click(p,'返回')
-                assert state(p)['players'][i]['avatar']==(i+2)%4
+                assert state(p)['players'][i]['avatar']==avatars[i]
                 if i==0:
                     click(p,'邀请好友')
                     expect(p.locator('.invitation')).to_contain_text(a.url.split('#')[1])
@@ -217,11 +230,12 @@ def game(browser,fixture):
                 if i==0:
                     p.locator('.selfEdit').tap()
                     p.locator('#profileName').fill('白露')
-                    p.locator('.avatarChoice').nth(3).tap()
+                    p.locator('button.avatarChoice[data-ui=avatar11]').tap()
                     click(p,'保存')
                     expect(p.locator('.profileBox')).to_have_count(0)
                     expect(b.locator('.seat').first).to_contain_text('白露')
-                    expect(b.locator('.portrait.banker.p3')).to_have_count(1)
+                    expect(b.locator('.portrait.banker.p11')).to_have_count(1)
+                    avatars[0]=11
                     assert state(p)['hand']==s['hand']
                 assert all('offer' not in q and 'hand' not in q for q in s['players'])
                 assert 'error' in state(p,op='act',version=s['version'],action='换0,0,1')
@@ -232,6 +246,7 @@ def game(browser,fixture):
                     expect(p.locator('.seat').nth(i)).to_contain_text('已确认')
                     p.reload()
                     expect(p.locator('.seat').nth(i)).to_contain_text('已确认')
+                    expect(p.locator(f'.boardFaces .at0.portrait.p{avatars[i]}')).to_be_visible()
                     assert state(p)['offer']==ids and state(p)['actions']==[]
                     assert state(d)['offer']==[]
             for i,p in enumerate(pages):
@@ -239,6 +254,7 @@ def game(browser,fixture):
                 expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 expect(p.locator('.handKey')).to_have_count(13+(i==0))
                 s=state(p)
+                assert [q['avatar'] for q in s['players']]==avatars
                 assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round rules'.split())
                 assert all(set(q)<=set('name avatar ready online points total won river n chosen missing meld'.split()) for q in s['players'])
                 assert 'error' in state(p,token='0'*64)

@@ -71,8 +71,13 @@ def reload_entry(page, url, invited=False):
             ui(page, 'toggleScenes').tap()
             ui(page.locator('.scenes'), 'home').tap()
         before = start(page)
+        if invited:
+            edit_profile(page, 11)
         page.reload()
         assert opening(page) == before, f'刷新未恢复原手牌 {url}'
+        if invited:
+            expect(page.locator('.boardFaces .at0.portrait.p11')).to_be_visible()
+            expect(page.locator('.boardInfo .seat').first).to_contain_text('竹林练手')
         quit_game(page, cancel=invited)
         if invited:
             expect(page).to_have_url(url)

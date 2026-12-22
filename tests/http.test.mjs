@@ -188,13 +188,14 @@ test("常规服务器随机牌序完整终局，四人逐轮查看各自视图",
 
 test('资料只可凭本人席位修改，重名、旧版本、篡位和非法头像均不生效',async()=>{
  await serve(async(_,call)=>{
-  const badFaces=[false,null,-1,4,0.5,'2',[],{}]
+  const badFaces=[false,null,-1,12,0.5,'2','11',[],{}]
   for(const avatar of badFaces)assert((await call({op:'create',name:'青',avatar})).error)
-  const a=await call({op:'create',name:'竹',avatar:3}),code=a.code
-  const b=await call({op:'join',name:'竹子',code,avatar:3})
-  assert.deepEqual(b.players.map(p=>p.avatar),[3,3])
+  const a=await call({op:'create',name:'竹',avatar:11}),code=a.code
+  for(const avatar of badFaces)assert((await call({op:'join',name:'青',code,avatar})).error)
+  const b=await call({op:'join',name:'竹子',code,avatar:11})
+  assert.deepEqual(b.players.map(p=>p.avatar),[11,11])
   const read=token=>call({op:'state',code,token})
-  const body={op:'profile',token:b.token,code,name:'春风',avatar:2,profileVersion:0}
+  const body={op:'profile',token:b.token,code,name:'春风',avatar:4,profileVersion:0}
   for(const v of [{token:null},{token:'0'.repeat(64)},{seat:0},{me:0},{i:0},{profileVersion:'0'},{profileVersion:null},{name:'竹'},...['','a b','<img>','01234567890',null].map(name=>({name})),...badFaces.map(avatar=>({avatar}))])assert((await call({...body,...v})).error)
   const before=await read(b.token)
   assert.equal(before.profileVersion,0)
@@ -202,7 +203,7 @@ test('资料只可凭本人席位修改，重名、旧版本、篡位和非法�
   const update=await call(body)
   assert.equal(update.me,1);assert.equal(update.version,before.version);assert.equal(update.profileVersion,1)
   assert.deepEqual(update.players.map(p=>p.name),['竹','春风'])
-  assert.deepEqual(update.players.map(p=>p.avatar),[3,2])
+  assert.deepEqual(update.players.map(p=>p.avatar),[11,4])
   assert((await call({...body,name:'过期资料'})).error)
   const other=await read(a.token)
   assert.equal(other.profileVersion,0);assert.deepEqual(other.players,update.players)
@@ -212,7 +213,7 @@ test('资料只可凭本人席位修改，重名、旧版本、篡位和非法�
   assert((await call({op:'leave',token:a.token,code,version:a.version})).leftRoom)
   assert((await call({...body,token:a.token})).error)
   const back=await read(b.token)
-  assert.equal(back.me,0);assert.equal(back.players[0].avatar,2)
+  assert.equal(back.me,0);assert.equal(back.players[0].avatar,4)
  })
 })
 test('胡后改名，点炮、胡牌记录跟随座位，已胡者仍然只能观战',async()=>{
@@ -267,7 +268,7 @@ test("网站模式限定反向代理、来源、健康检查和独立访客的�
  }finally{svc.closeAllConnections();svc.close()}
 })
 
-test("在线样式只按需请求本站的七张带版本图片，离线包保留原图",async()=>{
+test("在线样式只按需请求本站的八张带版本图片，离线包保留原图",async()=>{
  await serve(async base=>{
   const html=await (await fetch(base+'/')).text()
   assert(html.includes('href="/room.css"'))
@@ -278,7 +279,7 @@ test("在线样式只按需请求本站的七张带版本图片，离线包保�
   assert(!style.includes('data:image/webp'))
   assert(style.length<80000)
   const names=[...style.matchAll(/url\("(\/art\/[a-f0-9]{24}\.webp)"\)/g)].map(x=>x[1])
-  assert.equal(new Set(names).size,7)
+  assert.equal(new Set(names).size,8)
   for(const path of names){
    const response=await fetch(base+path)
    assert.equal(response.status,200)

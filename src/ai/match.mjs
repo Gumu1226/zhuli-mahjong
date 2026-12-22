@@ -1,6 +1,7 @@
 import {act, actions, project, roomRules} from '../../game.mjs'
 import {recordTurn, seatReel} from '../reel.mjs'
 import {botAdvice} from './policy.mjs'
+import {validFace} from '../avatars.mjs'
 
 // The tab can replay a seed and the human's choices instead of serializing
 // anyone's concealed hand. Bump format if a deal or policy change affects replay.
@@ -13,7 +14,7 @@ function requireValid(ok){
 function validate(input){
  const {format,id,level,name,avatar,seed,steps,moves,rivals}=input
  requireValid(format===1&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
- requireValid(validName(name)&&Number.isInteger(avatar)&&avatar>=0&&avatar<=3)
+ requireValid(validName(name)&&validFace(avatar))
  requireValid(Array.isArray(seed)&&seed.length===4&&seed.some(n=>n>0)&&
    [...seed].every(n=>Number.isInteger(n)&&n>=0&&n<4294967296))
  requireValid(Array.isArray(rivals)&&rivals.length===3&&new Set([name,...rivals]).size===4&&

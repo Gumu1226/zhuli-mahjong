@@ -227,6 +227,27 @@ def check_room(p,origin,skin):
     if skin=='moon':
         p.locator('.profileTag').tap()
         expect(p.locator('#profileName')).to_have_value(nickname)
+        # Both sheets must decode, with one distinct crop per choice.
+        assert p.locator('#avatarOptions .portrait').evaluate_all("""async faces=>{
+          const cells=new Set(),images=new Set()
+          for(const el of faces){
+            const {backgroundImage,backgroundPosition}=getComputedStyle(el)
+            cells.add(backgroundImage+backgroundPosition)
+            images.add(backgroundImage.split('"')[1])
+          }
+          for(const src of images){const img=new Image();img.src=src;await img.decode()}
+          return [images.size,cells.size]
+        }""")==[2,12]
+        for dims in [(932,269,59,59,21),(568,235),(852,371)]:
+            frame(p,*dims)
+            p.wait_for_function("""()=>{
+              const d=document.querySelector('.profileBox')
+              return d.scrollHeight<=d.clientHeight+1 && d.scrollWidth<=d.clientWidth+1 &&
+                [...d.querySelectorAll('.avatarChoice,[data-ui=saveProfile]')].every(b=>{
+                  const r=b.getBoundingClientRect()
+                  return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                })
+            }""",timeout=3000)
         p.locator('.avatarChoice').nth(2).tap()
         snap(p,'guest-profile')
         p.locator('#profileName').fill('未保存')

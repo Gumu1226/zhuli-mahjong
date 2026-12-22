@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {project,roomRules} from '../game.mjs'
+import {validFace} from '../src/avatars.mjs'
 
 const source=readFileSync(new URL('../src/client/archive.js',import.meta.url),'utf8')
 const prefix='zhuli-reel-v1-'
@@ -18,7 +19,7 @@ function storage(){
 let now=1800000000000
 function open(localStorage){
  return runInNewContext(source+'\n;({archiveSave,archiveList,archiveGet,archiveDelete,archiveClear,archiveTransient})',
-  {localStorage,defaultRoom:roomRules(),Date:{now:()=>++now}})
+  {localStorage,validFace,defaultRoom:roomRules(),Date:{now:()=>++now}})
 }
 function result(){
  const players=['白露','小满','青竹','半山听雨'].map((name,i)=>({
@@ -130,10 +131,22 @@ test('存储不可用时仍能在本页保存和删除，配额不足不挤掉�
 
 test('脚本读取 localStorage 属性即被拒绝时，仍可打开战绩',()=>{
  const a=runInNewContext(`Object.defineProperty(globalThis,'localStorage',{get(){throw Error('denied')}})\n`+
-  source+'\n;({archiveSave,archiveGet,archiveTransient})',{defaultRoom:roomRules()})
+  source+'\n;({archiveSave,archiveGet,archiveTransient})',{validFace,defaultRoom:roomRules()})
  assert.equal(a.archiveTransient(),true)
  assert.equal(a.archiveSave(result(),tape(1)).key,key(1))
  assert.equal(a.archiveGet(key(1)).round,2)
+})
+
+test('旧头像与动物头像可在同一版战绩中共存，刷新后各座位编号保持不变',()=>{
+ const store=storage(),a=open(store),g=result()
+ const groups=[[0,1,2,3],[4,5,6,7],[8,9,10,11]]
+ for(const [i,avatars] of groups.entries()){
+  g.players.forEach((p,j)=>p.avatar=avatars[j])
+  assert.equal(a.archiveSave(g,tape(i+1)).key,key(i+1))
+ }
+ const reopened=open(store)
+ for(const [i,avatars] of groups.entries())
+  assert.deepEqual(Array.from(reopened.archiveGet(key(i+1)).players,p=>p.avatar),avatars)
 })
 
 test('逐条跳过坏 JSON、非法座位或计分与错误帧，不影响其他战绩',()=>{
@@ -142,6 +155,7 @@ test('逐条跳过坏 JSON、非法座位或计分与错误帧，不影响其他
  const good=store.getItem(prefix+key(1))
  for(const damage of [
   r=>r.me=1,r=>r.players.pop(),r=>r.players[0].points='0',r=>r.players[0].name='<script>',
+  r=>r.players[0].avatar=12,r=>r.players[0].avatar=-1,r=>r.players[0].avatar='11',r=>r.players[0].avatar=4.5,
   r=>r.ledger[0].payers=[4],r=>r.ledger[0].winner=1,r=>r.ledger[0].amount={},
   r=>r.ledger[0].base='<b>',r=>r.rules.self='fake',r=>r.frames=[{}],r=>r.frames=[],
   r=>r.frames=Array(513).fill([0]),r=>r.ts='0',r=>r.key=key(3)

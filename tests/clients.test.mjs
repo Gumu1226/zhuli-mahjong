@@ -211,18 +211,18 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
    for(const pick of ['0','1','2'])await u.trigger({pick})
    if(u===a){
     await u.trigger({ui:'profile'})
-    u.node('#profileName').value='红梅';await u.trigger({ui:'avatar2'})
+    u.node('#profileName').value='红梅';await u.trigger({ui:'avatar11'})
     const refresh=u.sync()
     const updated=await u.trigger({ui:'saveProfile'})
     await refresh
     assert.equal(updated.version,s.version)
     assert.equal(updated.players[0].name,'红梅')
-    assert.equal(updated.players[0].avatar,2)
+    assert.equal(updated.players[0].avatar,11)
     assert.equal(updated.hand.join(','),s.hand.join(','))
     assert.equal((u.node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,3)
     for(const other of [b,c,d]){
      const obs=await other.sync();assert.equal(obs.players[0].name,'红梅')
-     assert(other.node('#desk').innerHTML.includes('p2 at'+(4-obs.me)+' banker'))
+     assert(other.node('#desk').innerHTML.includes('p11 at'+(4-obs.me)+' banker'))
     }
    }
    await u.trigger({a:'换0,1,2'})
@@ -243,7 +243,7 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
  a.offline(false);await a.sync();assert.equal(a.node('.net').textContent,'')
  const restored=open(0,a.location.hash)
  const after=await restored.wait()
- assert.equal(after.players[0].name,'红梅');assert.equal(after.players[0].avatar,2)
+ assert.equal(after.players[0].name,'红梅');assert.equal(after.players[0].avatar,11)
  assert.equal(after.me,0);assert.equal(st.hand.join(','),after.hand.join(','))
  const bad=async payload=>(await (await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:st.code,...payload})})).json()).error
  assert(await bad({op:'state',token:'0'.repeat(64)}))
@@ -339,8 +339,8 @@ test('演示入口自选头像与昵称，切场景和刷新保留，取消和�
  const go=ui=>tap({ui})
  go('profile')
  assert.equal(node('#profileName').value,'阿竹')
- assert.equal((node('#avatarOptions').innerHTML.match(/class="avatarChoice"/g)||[]).length,4)
- for(const i of [3,1,0,2]){
+ assert.equal((node('#avatarOptions').innerHTML.match(/class="avatarChoice"/g)||[]).length,12)
+ for(const i of [3,1,0,4,5,6,7,8,9,10,11,2]){
   go('avatar'+i)
   const options=node('#avatarOptions').innerHTML
   assert.equal((options.match(/aria-pressed="true"/g)||[]).length,1)
@@ -357,8 +357,8 @@ test('演示入口自选头像与昵称，切场景和刷新保留，取消和�
  assert(node('#profileHint').textContent.includes('同桌'))
  go('avatar0');go('close')
  assert.equal(state().players[0].name,'竹影_08');assert.equal(state().players[0].avatar,2)
- go('swap');tap({pick:'11'});go('menu');go('profile');go('avatar3');go('saveProfile')
- assert(node('#desk').innerHTML.includes('portrait p3 at0 banker'))
+ go('swap');tap({pick:'11'});go('menu');go('profile');go('avatar10');go('saveProfile')
+ assert(node('#desk').innerHTML.includes('portrait p10 at0 banker'))
  assert.equal((node('#desk').innerHTML.match(/ banker/g)||[]).length,1)
  assert.equal((node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,1)
  go('ask');tap({a:'胡'});go('profile');node('#profileName').value='观棋';go('saveProfile')
@@ -366,8 +366,8 @@ test('演示入口自选头像与昵称，切场景和刷新保留，取消和�
  go('step');go('step');go('ledger');assert(node('#overlay').innerHTML.includes('观棋'))
  const again=start()
  again.tap({ui:'wait'})
- assert.equal(again.state().players[0].name,'观棋');assert.equal(again.state().players[0].avatar,3)
- prefs.set('bamboo-avatar','4');prefs.set('bamboo-nick','<img>')
+ assert.equal(again.state().players[0].name,'观棋');assert.equal(again.state().players[0].avatar,10)
+ prefs.set('bamboo-avatar','12');prefs.set('bamboo-nick','<img>')
  const reset=start();reset.tap({ui:'play'})
  assert.equal(reset.state().players[0].name,'阿竹');assert.equal(reset.state().players[0].avatar,0)
 })

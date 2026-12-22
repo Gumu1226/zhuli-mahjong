@@ -7,8 +7,9 @@ import {actions,act,roomRules,project} from '../game.mjs'
 
 const decode=runInNewContext(readFileSync('src/client/playback.js','utf8')+'\n;reviewFrame',{document:{}})
 const plain=value=>JSON.parse(JSON.stringify(value))
+const avatars=[0,4,10,11]
 function hand(seed){
- const players=['阿竹','小满','青禾','阿川'].map((name,i)=>({i,name,avatar:i,seen:10,points:0,hand:[],river:[],meld:[]}))
+ const players=['阿竹','小满','青禾','阿川'].map((name,i)=>({i,name,avatar:avatars[i],seen:10,points:0,hand:[],river:[],meld:[]}))
  const g={code:'12345678',rules:roomRules(),phase:'wait',wall:[],log:[],version:1,players}
  const deck=()=>{
   const wall=Array.from({length:108},(_,i)=>i%27)
@@ -50,6 +51,7 @@ test('四个视角回放整手，手牌和暗杠按本人重建，结束得分�
    assert.deepEqual(plain(last.hand),record.hand)
    for(const [i,q] of last.players.entries()){
     const p=record.players[i]
+    assert.equal(q.avatar,avatars[i])
     assert.deepEqual(plain(q.river),p.river)
     assert.deepEqual(plain(q.meld),p.meld)
     assert.equal(q.points,p.points)

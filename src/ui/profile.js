@@ -1,8 +1,8 @@
 const validNick=s=>typeof s==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(s)
-const validFace=a=>Number.isInteger(a)&&a>=0&&a<4
+const readFace=s=>typeof s==='string'&&validFace(+s)&&String(+s)===s?+s:undefined
 let savedNick=stored('bamboo-nick'),savedAvatar=stored('bamboo-avatar')
 savedNick=validNick(savedNick)?savedNick:''
-savedAvatar=typeof savedAvatar==='string'&&/^[0-3]$/.test(savedAvatar)?+savedAvatar:undefined
+savedAvatar=readFace(savedAvatar)
 let draftFace=0,draftVersion=0,savingProfile=false
 // A generated name is not a profile choice. Keep it separate so a
 // collision may change its number, never a name the player has chosen.
@@ -32,8 +32,7 @@ function badge(){
  return portrait(savedAvatar??0)+'<span><b>我的资料</b><small>'+safe(profileName())+'</small></span>'
 }
 function drawChoices(){
- const names=['青衣女子','剑客','熊猫','银发姑娘']
- $('#avatarOptions').innerHTML=names.map((n,i)=>'<button class="avatarChoice" data-ui="avatar'+i+'" aria-label="'+n+'" aria-pressed="'+(draftFace===i)+'">'+portrait(i)+'</button>').join('')
+ $('#avatarOptions').innerHTML=avatarNames.map((n,i)=>'<button class="avatarChoice" data-ui="avatar'+i+'" aria-label="'+n+'" title="'+n+'" aria-pressed="'+(draftFace===i)+'">'+portrait(i)+'</button>').join('')
 }
 function profileDialog(panel){
  const p=state?.players[state.me]

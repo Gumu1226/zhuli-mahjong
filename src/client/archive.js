@@ -71,7 +71,7 @@ function archiveEntry(key,ts,g,frames){
  }
  check(Array.isArray(g.players)&&g.players.length===4)
  const players=g.players.map(({name,avatar,points,total,won,finish})=>{
-  check(typeof name==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(name)&&seat(avatar)&&number(points))
+  check(typeof name==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(name)&&validFace(avatar)&&number(points))
   const p={name,avatar,points}
   if(total!==undefined){check(number(total));p.total=total}
   if(won!==undefined){check(label(won));p.won=won}

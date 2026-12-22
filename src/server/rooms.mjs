@@ -128,7 +128,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       check(op === "create" || !("rules" in body), "房规只能在建房时设置");
       if (fresh || op === "profile") {
         const a = body.avatar;
-        check((fresh && a === undefined) || (Number.isInteger(a) && a >= 0 && a < 4), "请从四个头像中选择");
+        check((fresh && a === undefined) || validFace(a), "请从已有头像中选择");
         check(
           typeof name === "string" && /^[\p{L}\p{N}_-]{1,10}$/u.test(name),
           "昵称限 1–10 个文字、数字、下划线或短横线",

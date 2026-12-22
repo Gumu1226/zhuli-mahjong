@@ -57,10 +57,12 @@ root.addEventListener('click',e=>{
   if(id.startsWith('cfg-'))return setRoomOption(id)
  }
  if(savingProfile&&layer==='profile')return
- if(layer==='profile'&&/^avatar[0-3]$/.test(id)){
-  draftFace=+id.at(-1)
+ if(layer==='profile'&&id.startsWith('avatar')){
+  const face=readFace(id.slice(6))
+  if(face===undefined)return
+  draftFace=face
   const options=$('#avatarOptions')
-  if(options.children?.length===4)Array.from(options.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===draftFace)))
+  if(options.children?.length===avatarNames.length)Array.from(options.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===draftFace)))
   else drawChoices()
   return
  }
