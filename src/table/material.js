@@ -29,11 +29,10 @@ const tileMaps={
 }
 // END TILE MATERIALS
 function tileInks(){
- return grad('lacquerInk','#070f23 #26354b #10162b',false,true)+
-  grad('lacquerVermilion','#8c1014 #d83620 #ac1515',false,true)+
-  grad('lacquerRed','#8e051a #e3372a #ac0a10',false,true)+
-  grad('lacquerBlue','#032460 #1e569d #062c72',false,true)+
-  grad('lacquerGreen','#003c32 #098559 #00503e',false,true)+
+ return grad('lacquerInk','#0c0c16 #282633 #10111a',false,true)+
+  grad('lacquerVermilion','#9f061e #d31735 #ab0625',false,true)+
+  grad('lacquerRed','#a50420 #dc1034 #ae0623',false,true)+
+  grad('lacquerGreen','#12351a #386426 #123e1d',false,true)+
   grad('cutRim','#2517079c #64421529 #fffef5bc #ffffff',false,true)
 }
 function materialDefs(){

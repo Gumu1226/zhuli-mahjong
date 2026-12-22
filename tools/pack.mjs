@@ -107,7 +107,9 @@ export function compile(){
     'public/app.js':client(audio),
     'public/style.css':styles(),
     'demo.js':practice(audio),
-    'server.mjs':'// '+banner+'\n'+sharedModule('avatars')+'\n'+sharedModule('reel')+'\n'+renderArt(group('server',['files','service','management','rooms','start','art'],'mjs')).replace('{{audio:tail}}',()=>audio.last)+'\n'
+    'server.mjs':'// '+banner+'\n'+sharedModule('avatars')+'\n'+sharedModule('reel')+'\n'+
+      'const trustAdvice=(()=>{\n'+sharedModule('ai/policy')+'\nreturn botAdvice})()\n'+
+      renderArt(group('server',['files','service','management','trust','rooms','start','art'],'mjs')).replace('{{audio:tail}}',()=>audio.last)+'\n'
   }
   for(const path of runtime){
     const body=output[path]??source(path)

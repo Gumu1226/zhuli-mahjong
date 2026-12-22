@@ -1585,6 +1585,16 @@ body{width:100%;min-height:100vh;min-height:100dvh}
  #jade .menu.menuBox:has(.networkRow) .looks{margin-block:.53cqw}
 }
 
+#jade .networkRow [data-ui=trust],#jade .networkRow [data-ui=stopTrust]{border-color:var(--gold);color:var(--light)}
+#jade .trustPromptBox .orderText{margin:1.3cqw auto;padding:0;line-height:1.55}
+#jade .trustPromptBox .navrow button{min-width:25cqw}
+#jade .trustLabel{
+ padding:.62em .92em;border-radius:1.1cqw;border:1px solid var(--edge);background:#041824df;color:#ffe5a4;
+ font-size:clamp(12px,1.84cqw,27px);font-weight:610;display:flex;align-items:center;gap:.6em
+}
+#jade .trustLabel:before{content:"";width:.55em;height:.55em;border-radius:50%;background:#8de4be;box-shadow:0 0 .54em #8de4be77}
+#jade .move .takeBack{font-size:clamp(14px,2.14cqw,34px);min-height:clamp(36px,5.4cqw,70px)}
+
 #jade .net:not(:empty){
  display:flex;align-items:center;gap:1.3cqw;white-space:nowrap;
  top:calc(var(--safe-t) + .65cqw);padding:.32cqw .47cqw .32cqw 1.18cqw

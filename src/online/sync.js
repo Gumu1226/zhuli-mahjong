@@ -79,6 +79,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    const reason=r.headers?.get?.('X-Table-Exit')
    if(op==='state'&&/过期|不存在|凭据无效|已解散/.test(data.error))forget(room,credential)
    if(attempt&&/入座请求已过期|房间不存在|昵称已占用|房间已满/.test(data.error))attempt.finish()
+   if(op==='trust')notice=undefined
    if(edit)profileError(data.error)
    else if(op==='join'&&data.error.startsWith('昵称已占用')){
     pop('profile')
@@ -130,6 +131,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   if(state||op==='state'){
    awaiting=room;connection(true)
    if(edit)profileError('网络中断，重连后请检查资料')
+   if(op==='trust')toast('未收到确认，请重连后查看托管状态')
   }else toast('未收到入座确认，请检查网络后重试')
  }finally{
   clearTimeout(timer)
@@ -148,7 +150,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   const n=queued;queued=null
   if(edit)profileBusy(false)
   const sameSeat=n&&state&&n.code===state.code&&n.me===state.me
-  const stillLegal=sameSeat&&!n.cancelled&&n.round===state.round&&n.version===state.version&&
+  const stillLegal=sameSeat&&!n.cancelled&&n.round===state.round&&
+   (n.op==='trust'?n.action.revision===(state.trustRevision??0):n.version===state.version)&&
    (n.op!=='act'||state.actions.includes(n.action))
   if(done&&sameSeat&&(n.op==='profile'||stillLegal&&!document.hidden&&!broken))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}

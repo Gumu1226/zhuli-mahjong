@@ -1,7 +1,7 @@
 let confirmation=null,ballotTimer=null,ballotEnds=0
-const adminOps=['manage','proposal','decision']
-const adminLayers=['manager','confirmManage','confirmProposal','ballot']
-const adminClick=id=>['manageRoom','confirmManage','dissolve','restart','confirmProposal','approveBallot','rejectBallot','retry'].includes(id)||/^(transfer|remove)-[0-3]$/.test(id)
+const adminOps=['manage','proposal','decision','trust']
+const adminLayers=['manager','confirmManage','confirmProposal','ballot','trustPrompt']
+const adminClick=id=>['trust','trustRound','takeBack','stopTrust','manageRoom','confirmManage','dissolve','restart','confirmProposal','approveBallot','rejectBallot','retry'].includes(id)||/^(transfer|remove)-[0-3]$/.test(id)
 function markAdminBusy(lock){
  for(const button of root.querySelectorAll?.('.adminBox [data-ui=close],.adminBox .navrow [data-ui]')||[])button.disabled=lock
 }
@@ -9,6 +9,10 @@ function adminDismiss(){
  if(adminOps.includes(busy))return false
  if(adminOps.includes(queued?.op))queued.cancelled=true
  return true
+}
+function trustSetting(g){
+ const p=g.players[g.me]
+ return p.trust?btn('stopTrust','取消托管'):!p.won&&['swap','choose','play','ask'].includes(g.phase)?btn('trust','托管'):''
 }
 function adminAction(id){
  if(id==='retry'){
@@ -19,6 +23,14 @@ function adminAction(id){
  if(busy&&busy!=='state'||queued)return
  const g=state
  if(!g)return
+ const mine=g.players[g.me]
+ if(id==='trust'&&trustSetting(g)&&!mine.trust){
+  bookOrigin='menu'
+  return pop('trustPrompt')
+ }
+ if((id==='takeBack'||id==='stopTrust')&&mine.trust||id==='trustRound'&&layer==='trustPrompt'&&!mine.trust){
+  return api('trust',{mode:mine.trust?'off':'round',round:g.round,revision:g.trustRevision??0})
+ }
  if(id==='manageRoom'&&g.phase==='wait'&&g.host===g.me)return pop('manager')
  if(layer==='manager'&&/^(transfer|remove)-[0-3]$/.test(id)){
   const [kind,index]=id.split('-'),target=+index
@@ -46,7 +58,13 @@ function adminDialog(panel,k){
  const g=state
  let title,body
  const close=btn('close',k==='manager'?'返回':'取消')
- if(k==='manager'){
+ if(k==='trustPrompt'){
+  if(!g||!trustSetting(g)||g.players[g.me].trust)return pop('')
+  title='开启本局托管？'
+  body='<div class="orderText">由中级 AI 代你换牌、定缺、出牌和碰杠胡，坐庄时也会摇骰子。看到「托管中」后就可以关掉网页。</div>'+
+   '<small>随时回桌接管。本局结束自动解除，下一局等你本人确认。</small>'+
+   '<div class="navrow">'+btn('trustRound','确认托管本局','hot')+'</div>'
+ }else if(k==='manager'){
   if(g?.phase!=='wait'||g.host!==g.me)return pop('')
   title='房间管理'
   const rows=g.players.map((q,i)=>{
@@ -112,6 +130,12 @@ function adminSync(old,g,op,serverNow){
   bookOrigin='';pop('')
  }
  if(old?.code!==g.code)return
+ const was=old.players[old.me].trust,now=g.players[g.me].trust
+ if(was!==now){
+  picks=[];selected=undefined;launched=null
+  if(layer==='trustPrompt'||op==='trust'&&layer==='menu')pop('')
+  if(g.phase!=='end')toast(now?'本局已托管，可以离线':'已恢复手动操作')
+ }
  if(g.roomNotice&&old.roomNotice?.version!==g.roomNotice.version)toast(g.roomNotice.text)
  else if(old.ballot?.kind==='restart'&&g.phase==='swap')toast('已原班重开 · 第 1 局')
  else if(g.phase==='wait'&&g.host===g.me&&old.host!==old.me)toast('你已成为房主')

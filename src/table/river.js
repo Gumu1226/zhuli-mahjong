@@ -15,7 +15,7 @@ function compass(g,d,left,ask=false){
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
- const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':[g.watching?'本家出牌':'轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':[g.watching?'本家出牌':g.players[g.me]?.trust?'托管出牌':'轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?[g.watching?'本家':'我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())

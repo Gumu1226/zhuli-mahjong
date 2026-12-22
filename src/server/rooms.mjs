@@ -1,4 +1,4 @@
-export function server(deal, roll, clock = Date.now, site = false, release, waitMs=3400) {
+export function server(deal, roll, clock = Date.now, site = false, release, waitMs=3400, trustDelay=1000) {
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
@@ -20,7 +20,9 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
     retired.set(p.entryKey, clock());
     if (retired.size > 8192) retired.delete(retired.keys().next().value);
   }
+  const trustees=trustService({rooms,clock,expired,dropRoom,deal,roll,reelId,delay:trustDelay});
   function dropRoom(g) {
+    trustees.cancel(g);
     for (const p of g.players) {
       if(g.closed)markExit(g,p,"dissolved");
       retire(p);
@@ -213,7 +215,9 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
       check(p, "座位凭据无效");
       inspectRoom(g,clock());
       if(g.ballot)check(op!=="act"&&op!=="vote","请先完成桌上投票");
-      if (op === "profile") {
+      if (op === "trust") {
+        changeTrust(g,p,body);
+      } else if (op === "profile") {
         check(!("seat" in body || "me" in body || "i" in body), "只能修改自己的资料");
         check(body.profileVersion === p.profileVersion, "资料已更新，请重新打开");
         check(!g.players.some(q=>q!==p && q.name===name), "同桌昵称已被使用，请换一个");
@@ -251,16 +255,15 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
         res.end(JSON.stringify({leftRoom:true}));return;
       } else if (op === "act") {
         check(version === g.version, "牌局已更新，请重新操作");
-        const phase = g.phase;
-        act(g, p, action, deal, roll);
-        recordTurn(g,reelId,p.i,action);
-        if (phase !== g.phase || phase === "play") g.version++;
+        check(!p.trust,"请先接管");
+        trustees.play(g,p,action);
       } else check(fresh || op === "state", "未知请求");
       const now=clock();
       const back=now-p.seen >= 10000;
       g.active = p.seen = now;
       if((back||fresh)&&g.phase==="wait")inspectRoom(g,now);
       if ((op !== "state" && !replay) || back) changed(g);
+      trustees.schedule(g);
       // Without a sequence header extra tabs use the client's slower polling path.
       const saturated = op === "state" && p.watching >= 3;
       let held=0;
@@ -274,13 +277,14 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
         check(rooms.get(code)===g && !expired(g), "房间不存在或已过期");
         check(g.players[p.i] === p && p.token === token, p.removed?"座位凭据无效，房主已移除该座位":"座位凭据无效");
         inspectRoom(g,clock());
+        trustees.schedule(g);
       }
       res.setHeader("X-Table-Held",String(held));
       if(g.ballot)res.setHeader("X-Table-Now",String(clock()));
       if (!saturated) res.setHeader("X-Table-Seq",String(g.sequence || 0));
       res.end(
         // Only this seat needs to know whether its nickname was generated.
-        JSON.stringify({ ...project(g, p, clock()), host:g.phase==="wait"?g.host:undefined,ballot:g.ballot,roomNotice:g.roomNotice,
+        JSON.stringify({ ...seatView(g, p, clock()), host:g.phase==="wait"?g.host:undefined,ballot:g.ballot,roomNotice:g.roomNotice,
           replay:seatReel(g,p.i,body.seenReplay),
           autoNick: p.autoNick, token: fresh ? token : undefined }),
       );
@@ -288,5 +292,5 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
       res.statusCode = 400;
       res.end(JSON.stringify({ error: e.message }));
     }
-  }).on("close", () => clearInterval(cleanup));
+  }).on("close", () => {clearInterval(cleanup);trustees.close()});
 }

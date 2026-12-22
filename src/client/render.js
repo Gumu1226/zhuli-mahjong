@@ -84,6 +84,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
 }
 
 function render(){
+ const managed=state.players[state.me].trust
  const observing=canWatch(state)
  if(!observing){
   clearWatch()
@@ -95,7 +96,7 @@ function render(){
   stopPlayback()
  }
  // Reuse this frame's waits and geometry for the tips, dialog and hit targets.
- const listen=!observing&&(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
+ const listen=!observing&&!managed&&(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
 
  if(stroke&&!canThrow(stroke.i))cancelStroke()
  if(layer&&layer!=='profile'&&layer!=='ballot'&&(
@@ -113,8 +114,8 @@ function render(){
  if(!swap)picks=[]
  else if(locked)picks=g.offer.slice()
  const roll=swap&&g.actions.includes('摇骰子')
- const title=observing?'已胡 · 观战':roll?'请摇骰子':swap&&g.players.every(q=>q.locked)?'等待庄家摇骰子':swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+(g.rob?' 补杠 ':' 打出 ')+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
- const desc=q=>q?[q.name,q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
+ const title=managed?'本局托管中':observing?'已胡 · 观战':roll?'请摇骰子':swap&&g.players.every(q=>q.locked)?'等待庄家摇骰子':swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+(g.rob?' 补杠 ':' 打出 ')+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
+ const desc=q=>q?[q.name,q.trust?'托管':q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
  const seats=range(4,i=>`<div class="seat">${safe(desc(g.players[i]))}</div>`)
  if(end&&finishMotion(g))return
  if(finale){cancelFinale();root.removeAttribute('data-finishing')}
@@ -125,11 +126,12 @@ function render(){
  const layout=cardLayout(g),art=board(g),faces=cards(g,selected,layout)
  // In browsers the selected state is patched without replacing the hit area.
  const pressed=i=>swap?picks.includes(i):i===selected
- const buttons=layout.map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
+ const buttons=layout.map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${!managed&&(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
  let moves=observing?watchToggle(g):roll?action('摇骰子',diceButton()+'摇骰子','hot rollButton'):swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):actionRow(g)
  if(demo&&!g.solo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
  if(selected!=null&&can)moves=action('打'+g.hand[selected],'打出 '+label(g.hand[selected]),'hot')+btn('undo','重选')
- const absent=g.players.filter(q=>!q.online&&!q.won)
+ if(managed)moves=(observing?watchToggle(g):'<span class="trustLabel">本局托管中</span>')+btn('takeBack','取消托管','hot takeBack')
+ const absent=g.players.filter(q=>!q.online&&!q.won&&!q.trust)
  const shortName=q=>[...q.name].slice(0,4).join('')+([...q.name].length>4?'…':'')
  const who=absent.length?absent.length===1?shortName(absent[0])+' 离线':absent.length+' 人离线':''
  const missing=can&&g.hand.some(t=>suit(t)===p.missing)

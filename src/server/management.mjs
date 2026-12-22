@@ -80,10 +80,11 @@ function restartTable(g,deal,reelId){
   for(const k of ["history","chain","kongRows","rob","direction","dice","last","ballot","roomNotice"])delete g[k];
   Object.assign(g,{round:1,phase:"wait",log:[],ledger:[],afterPung:false,dealer:0,turn:0});
   for(const q of g.players){
-    for(const key of ["finish","missing","reply","again","won","winTile","offer"])delete q[key];
+    for(const key of ["trust","trustRevision","finish","missing","reply","again","won","winTile","offer"])delete q[key];
     Object.assign(q,{bank:0,points:0,ready:false,river:[],meld:[],hand:[]});
   }
   for(const q of g.players)act(g,q,"准备",()=>wall);
   g.version++;
+  g.matchStart=g.version;
   recordTurn(g,reelId);
 }

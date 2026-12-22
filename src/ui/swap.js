@@ -2,7 +2,7 @@ function portraits(g){
  return '<div class="boardFaces">'+range(4,i=>{
   const d=(i-g.me+4)%4,p=g.players[i]
   const turn=i===g.turn&&['play','ask'].includes(g.phase)
-  const status=!p.online?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
+  const status=!p.online&&!p.trust?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
   return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
@@ -29,15 +29,17 @@ function swapBoard(g){
  const ready=g.players.filter(q=>q.locked).length
  const target=['','下家','对家','上家'][g.direction]
  const from=['','上家','对家','下家'][g.direction]
+ const managed=g.players[g.me]?.trust
  const rolled=!waiting&&g.dice
  const rolling=waiting&&ready===4&&!g.review
  const head=rolling?'庄家摇骰':waiting?'换三张':'选定缺门'
  let desc
  if(waiting){
   if(g.review)desc='本局换出的三张牌'
+  else if(managed&&!locked)desc='托管中 · 正在选牌'
   else if(rolling)desc=g.actions.includes('摇骰子')?'您坐庄 · 请摇骰子':'四家已选 · 等待庄家'
   else desc=locked?'已确认 '+ready+'/4 · 等待其他人':'选择同花色的三张牌　'+picks.length+'/3'
- }else if(rolled)desc='金边来自'+from+' · '+(g.review?'换入三张':g.actions.length?'请选择缺门':'已定缺')
+ }else if(rolled)desc='金边来自'+from+' · '+(g.review?'换入三张':g.actions.length?'请选择缺门':managed&&!g.players[g.me].chosen?'正在定缺':'已定缺')
  else desc=g.actions.length||g.review?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
  const {span,mid}=arena(),c=tint()
  const low=span<333,scale=low?Math.min(1,(span-2)/155):Math.min(1.23,(span-25)/335)

@@ -30,7 +30,7 @@ root.addEventListener('click',e=>{
  if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
  if(!demo&&(queued||busy&&busy!=='state')&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave','undo'].includes(b.dataset.ui)))return
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
- if(watchSeat!==null&&(b.dataset.a||b.dataset.pick!=null))return
+ if((watchSeat!==null||state?.players[state.me]?.trust)&&(b.dataset.a||b.dataset.pick!=null))return
  if(b.dataset.pick!=null){clickTile();buzz(6)}
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
  if(b.dataset.a){

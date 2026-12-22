@@ -4,7 +4,7 @@ import { brotliCompressSync, gzipSync, constants as zlib } from "node:zlib";
 import { randomBytes, randomInt, createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { act, project, vote, roomRules, expireConsents, deck } from "./game.mjs";
+import { act, actions, project, vote, roomRules, expireConsents, deck } from "./game.mjs";
 const demoFile=readFileSync(new URL("./demo.js",import.meta.url),"utf8");
 const mediaMarker="\nconst bundledMedia=";
 const offset=demoFile.lastIndexOf(mediaMarker);

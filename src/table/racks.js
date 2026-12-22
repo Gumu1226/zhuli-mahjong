@@ -37,7 +37,7 @@ function winBadge(p,cx,cy,s,h,flip){
 function seat(p,side,i,active,reveal=false){
  const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
  const mini=side%2&&miniPanel()
- const status=p.won?'已胡':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
+ const status=p.won?'已胡':p.trust?'托管':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
  const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
  const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
@@ -60,10 +60,10 @@ function seat(p,side,i,active,reveal=false){
  const badge=show?winBadge(p,cx,tower?(height+r)/2:0,s,tower?height-r-12:height-5,reveal):
    p.total!=null?
    seatName(p,cx-44,first,Math.min(row*.9,17),'start')+
-   txt(cx+44,first,status,Math.min(row*.9,17),p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600,'end')+
+   txt(cx+44,first,status,Math.min(row*.9,17),p.won||p.trust?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600,'end')+
    seatTotals(p,cx,first+row,row):
    txt(cx,cy,safe(name),nm.length>4?19:mini?20:22,'#fffdf7','sans-serif',700)+
-   txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
+   txt(cx-26,statusY,status,size,p.won||p.trust?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
    seatValue(p.points,cx+30,statusY,Math.abs(p.points)>=10?size*.86:size,51)
  const badgeRing=disk(1,2,r+2,'#010816','opacity=".62"')+
    disk(0,0,r+1.8,'url(#instMetal)')+

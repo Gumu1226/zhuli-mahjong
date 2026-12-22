@@ -9,85 +9,105 @@ const path = (d,c,more='')=>`<path d="${d}" fill="${c}" ${more}/>`
 const group = (tf,s,att='')=>`<g transform="${tf}" ${att}>${s}</g>`
 const use = (id,tf,att='')=>`<use href="#${id}" xlink:href="#${id}" transform="${tf}" ${att}/>`
 const edge = (s,w=2)=>`stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`
-const blue='url(#lacquerBlue)',green='url(#lacquerGreen)',red='url(#lacquerRed)'
+const ink='url(#lacquerInk)',green='url(#lacquerGreen)',red='url(#lacquerRed)'
 const serif='KaiTi, STKaiti, Kaiti SC, Noto Serif CJK SC, SimSun, serif'
 const txt=(x,y,s,size,c='#fffbec',font='sans-serif',w=600,anchor='middle',more='')=>`<text x="${x}" y="${y}" font-size="${size}" font-family="${font}" font-weight="${w}" text-anchor="${anchor}" fill="${c}" ${more}>${s}</text>`
 const grad=(id,colors,radial=false,angle=false)=>{
  let tag=radial?'radialGradient':'linearGradient'
  return `<${tag} id="${id}" ${radial?'':angle?'x2="1" y2="1"':'x2="0" y2="1"'}>${colors.split(' ').map((c,i,a)=>`<stop offset="${i/(a.length-1)}" stop-color="${c}"/>`).join('')}</${tag}>`
 }
+// Open channels show the same ivory as the tile. The GL atlas also uses
+// their alpha boundary for the light along the edges of the engraving.
 function pip(x,y,r,c){
- let d=disk(0,0,11,c,edge('url(#cutRim)',.78))+
-  disk(0,0,8.05,'none',edge('#fffbe7',1.15))+
-  disk(0,0,4.1,'none',edge('#fff8dc',1.45))+disk(0,0,1.3,'#fff8df')
- if(r>15)d+=range(12,i=>group('rotate('+i*30+')',disk(0,6.1,.68,'#fff5cb')))
- return group('translate('+x+' '+y+') scale('+(r/11)+')',d)
+ return group('translate('+x+' '+y+') scale('+(r/10)+')',
+  disk(0,0,8.65,'none',edge(c,2.7))+disk(0,0,4.43,'none',edge(c,1.75))+disk(0,0,1.47,c))
 }
 function medallion(){
- const petals=range(12,i=>group('rotate('+i*30+')',
-  path('M0 -28.4 C5 -24.9 5.4 -20.4 0 -16.3 C-5.4 -20.4 -5 -24.9 0 -28.4','#fff0c4')+
-  path('M0 -26 C3 -23.8 3 -21.7 0 -19.1 C-3 -21.7 -3 -23.8 0 -26',blue)))
- return group('translate(40 51)',disk(0,0,34,blue,edge('url(#cutRim)',1.2))+
-  disk(0,0,30.7,'#fff6d8')+disk(0,0,29.4,green)+petals+
-  disk(0,0,16.6,'#fff6d8')+pip(0,0,14.9,red))
+ const petals=range(16,i=>group('rotate('+i*22.5+')',
+  path('M0 -16C-1 -18 -4.1 -19 -3.6 -23Q-3.6 -26 0 -26.5Q3.6 -26 3.6 -23C4.1 -19 1 -18 0 -16Z','#fffdf1')))
+ const heart=range(6,i=>group('rotate('+i*60+')',
+  path('M0 -3Q-6 -8 0 -10Q6 -8 0 -3Z','#fffdf1')))
+ return group('translate(40 51)',disk(0,0,32,'none',edge(green,4.2))+
+  disk(0,0,21.6,'none',edge(green,12.3))+petals+disk(0,0,12.4,red)+heart+disk(0,0,1.7,'#fffdf1'))
 }
 function dotFace(n){
  if(n===1)return medallion()
- if(n===2)return pip(40,29,20,green)+pip(40,74,20,blue)
- if(n===3)return pip(21,21,15,blue)+pip(40,51,15,red)+pip(59,81,15,green)
- if(n<6)return [[21,23],[59,23],[21,79],[59,79]].map(([x,y],i)=>pip(x,y,15.6,i===0||i===3?green:blue)).join('')+(n===5?pip(40,51,15,red):'')
- if(n===7)return pip(16,15,10,green)+pip(40,25,10,green)+pip(64,35,10,green)+range(4,i=>pip(24+32*(i%2),57+27*(i>>1),12.5,red))
- const cols=n===6?2:n===8?2:3
- return range(n,i=>pip(cols===3?16+24*(i%3):24+32*(i%2),n===8?15+24*(i>>1):20+31*Math.floor(i/cols),n===6?14:11,n===8?blue:n===6?(i<2?green:red):[blue,red,green][Math.floor(i/3)]))
+ if(n===2)return pip(40,28,19,green)+pip(40,74,19,ink)
+ if(n===3)return pip(21,21,15.6,ink)+pip(40,51,15.6,red)+pip(59,81,15.6,green)
+ if(n<6)return range(4,i=>pip(21+38*(i%2),23+56*(i>>1),15.6,i===0||i===3?green:ink))+
+  (n===5?pip(40,51,15.6,red):'')
+ if(n===6)return range(6,i=>pip(26+28*(i%2),[19,55,83][i>>1],14.4,i<2?green:red))
+ if(n===7)return range(3,i=>pip(17+23*i,15+9*i,12.6,green))+
+  range(4,i=>pip(27+26*(i%2),58+26*(i>>1),13.4,red))
+ if(n===8)return range(8,i=>pip(28.7+22.6*(i%2),17.1+22.6*(i>>1),11.6,ink))
+ return range(9,i=>pip(17+23*(i%3),21+30*Math.floor(i/3),11.7,[green,red,ink][Math.floor(i/3)]))
 }
-function stem(x,y,z,c,angle=0){
- const cane=path('M-4 -18H4L3 -2L4 18H-4L-3 1Z',c,edge('url(#cutRim)',.82))+
-   [-17,0,17].map(v=>rect(-6,v-2,12,4,1.9,c,edge('url(#cutRim)',.65))).join('')+
-   path('M-1 -13.5V-4 M-1 3.5V13.5','none',edge('#fffcea',1.32))
- return group('translate('+x+' '+y+') rotate('+angle+') scale('+z+')',cane)
+function stem(x,y,c=green,width=1,height=1){
+ const cane=path('M0 -20C-8 -20 -10.9 -13 -6.8 -7Q-10.7 0 -6.8 7C-10.9 13 -8 20 0 20C8 20 10.9 13 6.8 7Q10.7 0 6.8 -7C10.9 -13 8 -20 0 -20Z'+
+  'M-1.85 -15.5A1.85 1.85 0 0 1 1.85 -15.5V15.5A1.85 1.85 0 0 1 -1.85 15.5Z',c,'fill-rule="evenodd"')
+ return group('translate('+x+' '+y+') scale('+width+' '+height+')',cane)
 }
-// One bamboo, a small kingfisher with a long jade and cobalt tail.
+// The one of bamboo is a crested bird on a loop-ended perch.
 function kingfisher(){
- const jade=green,lapis=blue,scarlet=red
- const tail=path('M32 51Q11 77 4 95Q16 91 27 78L17 98Q37 86 47 61Z',lapis)+
-  path('M35 58Q26 76 13 86M39 66L25 87','none',edge('#93d7bb',1.9))
- const claws=path('M32 67L44 84H53M42 68L55 82H66M41 84L36 87M57 82L51 85','none',edge(scarlet,3.1))
- const crown=path('M21 20Q13 13 6 5Q21 5 31 16Q27 9 25 4Q37 6 41 20Z',scarlet)
- const breast=path('M20 34C8 29 14 17 28 15Q42 12 49 26L70 31L48 37Q42 41 53 53Q63 68 45 73Q25 78 15 61Q10 51 20 34',jade)+
-  path('M19 24C25 17 39 17 44 29Q33 32 33 41Q34 52 53 61Q53 73 34 68L25 45Q34 36 26 31Z','#fff6d8')+
-  path('M40 28L76 33L40 37Q45 32 40 28',scarlet)+disk(32,25.5,4.4,'#101b30')+disk(33,24.5,1.35,'white')
- const wing=path('M24 37Q12 45 4 75Q17 71 21 66L15 79C36 73 47 55 24 37Z',jade,edge('#ffefc2',1.35))+
-  path('M28 44Q19 53 13 65M32 50Q30 59 24 66M36 56L33 63','none',edge('#a6efbf',2.3))
- return tail+claws+crown+breast+wing
+ const outline=(d,w)=>path(d,'none',edge(green,w))
+ const plume=path('M12 21Q21 17 28 18C22 6 35 4 42 10Q58 11 72 3Q66 12 50 15L30 24Z',green)+
+  path('M31 16C27 9 34 8 40 13Z','#fffdf1')
+ const tail=path('M21 51Q22 67 29 89Q27 67 31 53Q35 89 42 98Q40 76 47 52Q48 74 54 89Q52 63 58 50Z',green)+
+  path('M34 55L40 60L45 55L40 68ZM36 70L41 74L42 71L40 80Z','#fffdf1')
+ const wing=outline('M32 26C13 27 12 35 19 48Q30 53 47 45Q63 36 55 22Q52 18 46 25',4.1)+
+  path('M29 25Q27 40 10 61Q22 56 31 34Q30 40 24 48Q33 44 36 29Q36 36 31 44Q39 40 42 28Q42 35 39 39Q47 36 48 25Z',green)
+ const head=disk(38,21,11.8,'#fffdf1',edge(green,3.7))+disk(37,21,6.4,red)+disk(37,21,2.4,'#fffdf1')
+ const perch=outline('M16 51Q41 50 65 49M14 57Q24 53 26 48',3.9)+
+  disk(11,51,5,'none',edge(green,3.6))+disk(69,49,5,'none',edge(green,3.6))
+ return tail+wing+plume+head+perch
 }
 function bamboo(n){
  if(n===1)return kingfisher()
- if(n===2)return stem(40,27,1.05,blue)+stem(40,76,1.05,green)
- if(n===3)return stem(40,29,1.15,green)+stem(21,73,1.08,blue)+stem(59,73,1.08,green)
- if(n===8)return range(8,i=>stem(13+i%4*18,i<4?29:74,.94,(i%4===0||i%4===3)?green:blue,[0,-21,21,0,0,21,-21,0][i]))
- if(n===7)return stem(40,18,.7,red)+range(6,i=>stem(18+i%3*22,50+32*(i>2),.75,i%3===1?blue:green))
- if(n===9)return range(9,i=>stem(18+i%3*22,19+32*Math.floor(i/3),.74,i%3===1?red:green))
- const m=n===6?3:2
- return range(2*m,i=>stem(m===3?18+i%3*22:17+i%2*46,i<m?28:75,1.04,i%m===1?blue:green))+(n===5?stem(40,51,1.08,red):'')
+ if(n===2)return stem(40,28,green,1.12,1.07)+stem(40,74,green,1.12,1.07)
+ if(n===3)return stem(40,28)+stem(20,74)+stem(60,74)
+ if(n===8){
+  const bend='M14 13V41L40 18L66 41V13'
+  const half=path(bend,'none',edge(green,15.5))+path(bend,'none',edge('#fffdf1',3.4))
+  return half+group('translate(0 102) scale(1 -1)',half)
+ }
+ if(n===7||n===9)return range(9,i=>n===7&&i<3&&i!==1?'':stem(17+23*(i%3),20+31*Math.floor(i/3),
+  i===1||n===9&&i%3===1?red:green,.98,.68))
+ if(n===6)return range(6,i=>stem(17+23*(i%3),28+46*Math.floor(i/3)))
+ return range(4,i=>stem(18+44*(i%2),28+46*(i>>1)))+(n===5?stem(40,51,red):'')
 }
-// Inked paths keep the markings identical on Windows, iOS and Android.
-// Brush terminals and counters are drawn at the scale of an 80 by 110 tile.
+// Inked paths use the same 80 × 102 face in the SVG table and the atlas.
+// The carved set mixes everyday numerals with 伍 and a running-script 七.
 const blackRanks=[
- 'M12 25Q22 26 55 20Q63 18 68 24Q72 30 62 30Q40 29 22 34Q14 35 11 28Z',
- 'M22 12Q32 13 49 9Q54 8 58 12Q60 16 54 17L31 21Q23 21 22 12M12 35Q30 34 55 30Q66 28 69 36Q70 41 62 40Q39 39 24 43Q15 44 12 35',
- 'M20 9Q30 10 48 6Q55 4 59 9Q61 14 52 14L29 17Q22 17 20 9M23 23Q31 24 47 20Q55 19 57 24Q57 28 50 28L31 31Q24 30 23 23M12 38Q27 38 53 34Q63 32 68 39Q71 45 61 44Q41 42 22 46Q15 46 12 38',
- 'M13 10Q19 9 23 11L56 7Q61 5 67 12L60 40Q58 47 53 43L26 44Q20 49 18 40ZM24 17L27 37L52 35L56 14L47 15L46 25Q47 27 53 26L52 32Q39 36 39 27L40 15L37 16Q37 31 27 34L26 31Q31 26 30 16Z',
- 'M18 10L51 6Q61 5 62 11Q62 14 53 14L42 15L39 21L50 19Q56 18 60 24L55 36L61 35Q67 35 69 41Q68 44 61 43Q37 42 20 46Q13 46 11 39L24 38L28 28L23 29Q17 29 16 23L31 21L33 16L27 17Q20 17 18 10M37 27L33 37L46 36L48 26Z',
- 'M32 5Q41 4 46 10Q48 14 42 18Q36 17 32 5M12 21Q31 21 57 16Q65 16 68 21Q70 25 62 25Q38 25 22 29Q15 30 12 21M28 28Q34 29 36 34Q31 42 15 46Q22 40 28 28M44 29Q56 30 61 37Q64 44 59 45Q53 44 44 29',
- 'M11 24L30 20L29 6Q34 4 39 9L38 18L57 12Q63 11 68 17Q70 21 61 21L38 25L38 34Q39 40 53 37Q58 36 60 26Q61 35 65 39Q66 44 54 45Q30 49 30 36L30 27L20 31Q14 31 11 24',
- 'M25 12Q34 11 37 19Q31 38 11 43Q22 31 25 12M42 8Q50 7 51 14Q56 29 70 38Q67 43 56 42Q47 35 42 8',
- 'M28 5Q34 4 39 9L38 17L49 13Q54 12 59 19Q53 29 53 35Q54 39 61 36L65 26Q65 35 69 40Q66 46 52 45Q39 44 48 22L36 25Q31 41 10 46Q23 37 26 27L18 29Q13 29 11 22L29 19Z'
+ 'M9 18C20 19 37 14 51 12C60 10 66 13 70 21Q72 25 67 24C52 20 41 21 26 24C17 26 12 25 9 20Q8 19 9 18Z',
+ 'M25 13C32 13 38 8 43 7C48 6 53 10 55 14Q56 16 53 16C46 15 41 16 34 18Q27 20 25 13Z'+
+ 'M9 28C21 29 38 24 49 22C58 20 66 23 70 32Q72 37 67 36C50 30 38 30 24 34C17 36 12 34 9 30Q8 29 9 28Z',
+ 'M26 11C33 10 38 5 42 5Q47 5 52 10Q54 12 51 13Q45 13 36 16Q29 18 26 11Z'+
+ 'M27 21C33 21 40 16 45 17Q50 18 51 22Q51 24 48 24Q42 24 35 26Q29 27 27 21Z'+
+ 'M9 32C19 33 37 29 49 27C59 26 65 29 69 37Q71 42 65 40C49 35 39 35 25 39C16 41 11 38 9 34Q8 33 9 32Z',
+ 'M13 16Q18 15 22 16C32 14 45 8 54 9Q64 10 69 19Q70 21 67 21L64 22C61 30 53 37 47 38Q45 38 44 34C38 32 31 33 27 35Q27 39 24 38C19 36 16 28 13 21Q11 17 13 16Z'+
+ 'M23 21Q24 27 27 31Q32 26 30 19Z'+
+ 'M36 18Q37 25 33 29L41 28Q39 24 41 16Z'+
+ 'M49 15C47 19 45 25 48 28Q50 30 53 27C57 21 57 13 49 15Z',
+ 'M26 5Q30 5 34 11Q36 13 32 17L29 20C28 25 31 34 28 40Q27 42 24 40Q19 37 21 25Q16 29 9 32Q6 33 8 30C17 21 23 13 24 7Q24 5 26 5Z'+
+ 'M37 12Q43 11 50 6Q54 4 61 10Q64 14 59 14L49 15L47 19L54 17Q58 16 63 21Q65 23 62 24L58 28Q67 27 72 35Q74 39 69 38C58 34 46 33 34 37Q30 38 31 34L36 32L38 25Q34 24 33 20L40 20L41 16Q38 15 37 12Z'+
+ 'M46 24L44 31L50 29L52 23Z',
+ 'M33 8Q37 4 39 5Q46 8 48 14L44 17L55 15C63 13 69 18 70 22Q70 25 67 24C51 21 38 21 23 25Q14 28 9 21Q8 19 11 19Q23 19 36 17L32 11Q31 10 33 8Z'+
+ 'M29 26Q34 26 39 32C34 36 25 40 17 41Q14 41 16 39Q25 33 29 26Z'+
+ 'M43 26C56 27 61 31 61 38Q60 43 55 40C51 37 48 31 43 26Z',
+ 'M28 9Q33 4 36 5L44 12Q45 14 41 15Q39 17 39 21C46 16 51 10 58 10C63 10 68 15 67 18Q66 19 62 18C55 17 48 22 39 26C39 31 43 32 49 30C55 28 60 29 61 33C63 38 55 40 47 40C39 40 33 38 31 31Q20 39 12 41Q8 42 11 38L30 25C31 17 28 14 27 11Q26 10 28 9Z',
+ 'M25 15Q29 14 36 23Q37 25 34 27C28 32 19 37 10 39Q7 40 9 37C18 30 22 23 25 15Z'+
+ 'M31 11Q37 4 41 7C49 12 53 23 70 27Q75 28 71 32C67 36 58 38 52 35C46 32 44 17 38 14Q35 12 31 13Q29 13 31 11Z',
+ 'M26 5Q33 4 40 10L39 14L50 8Q54 6 62 14Q64 16 61 18C54 22 49 31 56 30Q62 30 65 19Q66 17 67 20Q67 26 70 30C76 37 66 39 55 39C38 39 40 30 47 18L38 22C34 31 23 39 13 41Q10 41 12 39Q23 30 26 23C20 25 15 23 12 18Q11 16 14 16L28 16Q29 11 25 7Q24 5 26 5Z'
 ]
-const redWan='M7 8L20 7L18 2Q23 0 27 4L28 6L38 5L40 0Q48 0 47 4L53 3Q59 3 60 8L45 9L40 14L36 14L37 10L29 11L28 15L23 15L21 12L12 13Q9 13 7 8M13 17L19 16L45 13L52 16L48 33L37 34L37 37L53 35Q56 34 60 38L60 54Q59 61 52 60L45 54L52 54L52 41L37 42L37 47L42 46L40 43Q45 42 49 48Q50 52 46 53L44 51L22 55Q19 55 17 50L29 48L29 43L15 45L16 57Q13 62 9 56L6 39L14 40L29 38L29 35L18 37Q15 37 14 32ZM21 20L21 24L29 23L29 19ZM36 19L36 22L44 21L44 18ZM22 28L22 31L29 30L29 27ZM36 26L36 30L43 29L43 25Z'
+// A narrow 艹 and four open counters sit above the long leftward sweep.
+const redWan=
+ 'M36 43C31 45 29 49 30 54Q31 59 36 56L41 54L40 57Q35 59 28 59Q29 63 34 62L51 59Q53 58 50 56Q48 55 46 56L47 53Q55 54 52 51Q50 49 48 49Q47 44 42 43L42 50L35 52Q37 47 36 43Z'+
+ 'M23 64Q25 63 29 64L47 61Q51 61 56 66Q58 68 55 68Q52 72 49 74L43 74L43 77L57 74Q62 73 71 82Q73 84 67 84C64 90 56 98 49 99Q47 99 47 96Q46 93 42 90Q40 89 43 89L50 92Q56 89 59 80Q54 79 43 81L43 84L47 83L46 81.5Q53 81 53 86Q53 89 49 87L48 86L36 89Q33 89 32 85L37 85L37 82L29 83Q28 89 30 97Q30 100 26 97Q22 95 22 84Q12 87 7 81Q6 79 8 79Q19 80 37 78L37 76L30 77Q26 79 25 74Q24 68 23 65Z'+
+ 'M30 66.5L31 70L37 69L37 65.5Z M43 65L43 68L49 67L49 64Z'+
+ 'M31 72L31.5 75L37 74L37 71Z M43 70.5L43 73L47.5 72L49 69Z'
 function wan(n){
- const carve=(d,fill)=>path(d,fill,edge('url(#cutRim)',1.65)+' fill-rule="evenodd" paint-order="stroke fill"')
- return carve(blackRanks[n-1],'url(#lacquerInk)')+
-   group('translate(9 47) scale(.93 .84)',carve(redWan,'url(#lacquerVermilion)'))
+ const carve=(d,fill)=>path(d,fill,edge('url(#cutRim)',1.6)+' fill-rule="evenodd" paint-order="stroke fill"')
+ return carve(blackRanks[n-1],ink)+carve(redWan,'url(#lacquerVermilion)')
 }
 
 const themes={
@@ -121,11 +141,10 @@ const tileMaps={
 }
 // END TILE MATERIALS
 function tileInks(){
- return grad('lacquerInk','#070f23 #26354b #10162b',false,true)+
-  grad('lacquerVermilion','#8c1014 #d83620 #ac1515',false,true)+
-  grad('lacquerRed','#8e051a #e3372a #ac0a10',false,true)+
-  grad('lacquerBlue','#032460 #1e569d #062c72',false,true)+
-  grad('lacquerGreen','#003c32 #098559 #00503e',false,true)+
+ return grad('lacquerInk','#0c0c16 #282633 #10111a',false,true)+
+  grad('lacquerVermilion','#9f061e #d31735 #ab0625',false,true)+
+  grad('lacquerRed','#a50420 #dc1034 #ae0623',false,true)+
+  grad('lacquerGreen','#12351a #386426 #123e1d',false,true)+
   grad('cutRim','#2517079c #64421529 #fffef5bc #ffffff',false,true)
 }
 function materialDefs(){
@@ -453,7 +472,7 @@ function winBadge(p,cx,cy,s,h,flip){
 function seat(p,side,i,active,reveal=false){
  const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
  const mini=side%2&&miniPanel()
- const status=p.won?'已胡':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
+ const status=p.won?'已胡':p.trust?'托管':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
  const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
  const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
@@ -476,10 +495,10 @@ function seat(p,side,i,active,reveal=false){
  const badge=show?winBadge(p,cx,tower?(height+r)/2:0,s,tower?height-r-12:height-5,reveal):
    p.total!=null?
    seatName(p,cx-44,first,Math.min(row*.9,17),'start')+
-   txt(cx+44,first,status,Math.min(row*.9,17),p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600,'end')+
+   txt(cx+44,first,status,Math.min(row*.9,17),p.won||p.trust?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600,'end')+
    seatTotals(p,cx,first+row,row):
    txt(cx,cy,safe(name),nm.length>4?19:mini?20:22,'#fffdf7','sans-serif',700)+
-   txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
+   txt(cx-26,statusY,status,size,p.won||p.trust?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
    seatValue(p.points,cx+30,statusY,Math.abs(p.points)>=10?size*.86:size,51)
  const badgeRing=disk(1,2,r+2,'#010816','opacity=".62"')+
    disk(0,0,r+1.8,'url(#instMetal)')+
@@ -620,7 +639,7 @@ function compass(g,d,left,ask=false){
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
- const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':[g.watching?'本家出牌':'轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':[g.watching?'本家出牌':g.players[g.me]?.trust?'托管出牌':'轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?[g.watching?'本家':'我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())
@@ -4113,7 +4132,7 @@ function portraits(g){
  return '<div class="boardFaces">'+range(4,i=>{
   const d=(i-g.me+4)%4,p=g.players[i]
   const turn=i===g.turn&&['play','ask'].includes(g.phase)
-  const status=!p.online?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
+  const status=!p.online&&!p.trust?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
   return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
@@ -4140,15 +4159,17 @@ function swapBoard(g){
  const ready=g.players.filter(q=>q.locked).length
  const target=['','下家','对家','上家'][g.direction]
  const from=['','上家','对家','下家'][g.direction]
+ const managed=g.players[g.me]?.trust
  const rolled=!waiting&&g.dice
  const rolling=waiting&&ready===4&&!g.review
  const head=rolling?'庄家摇骰':waiting?'换三张':'选定缺门'
  let desc
  if(waiting){
   if(g.review)desc='本局换出的三张牌'
+  else if(managed&&!locked)desc='托管中 · 正在选牌'
   else if(rolling)desc=g.actions.includes('摇骰子')?'您坐庄 · 请摇骰子':'四家已选 · 等待庄家'
   else desc=locked?'已确认 '+ready+'/4 · 等待其他人':'选择同花色的三张牌　'+picks.length+'/3'
- }else if(rolled)desc='金边来自'+from+' · '+(g.review?'换入三张':g.actions.length?'请选择缺门':'已定缺')
+ }else if(rolled)desc='金边来自'+from+' · '+(g.review?'换入三张':g.actions.length?'请选择缺门':managed&&!g.players[g.me].chosen?'正在定缺':'已定缺')
  else desc=g.actions.length||g.review?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
  const {span,mid}=arena(),c=tint()
  const low=span<333,scale=low?Math.min(1,(span-2)/155):Math.min(1.23,(span-25)/335)
@@ -4271,10 +4292,10 @@ function pop(k,keep=false,listening){
  }
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   '<div class="tableAids">'+line('自动理牌',switchKey('sort',sortOn))+line('听牌提示',switchKey('hint',hints))+'</div>'+
-  (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
+  (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+trustSetting(state)+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
- if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
+ if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.trust?'本局托管':p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
  if(k==='river')body=riverPanel(watchView(state),readerSeat)
  if(k==='watch'){
   names.watch='切换视角'
@@ -4694,6 +4715,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
 }
 
 function render(){
+ const managed=state.players[state.me].trust
  const observing=canWatch(state)
  if(!observing){
   clearWatch()
@@ -4705,7 +4727,7 @@ function render(){
   stopPlayback()
  }
  // Reuse this frame's waits and geometry for the tips, dialog and hit targets.
- const listen=!observing&&(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
+ const listen=!observing&&!managed&&(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
 
  if(stroke&&!canThrow(stroke.i))cancelStroke()
  if(layer&&layer!=='profile'&&layer!=='ballot'&&(
@@ -4723,8 +4745,8 @@ function render(){
  if(!swap)picks=[]
  else if(locked)picks=g.offer.slice()
  const roll=swap&&g.actions.includes('摇骰子')
- const title=observing?'已胡 · 观战':roll?'请摇骰子':swap&&g.players.every(q=>q.locked)?'等待庄家摇骰子':swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+(g.rob?' 补杠 ':' 打出 ')+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
- const desc=q=>q?[q.name,q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
+ const title=managed?'本局托管中':observing?'已胡 · 观战':roll?'请摇骰子':swap&&g.players.every(q=>q.locked)?'等待庄家摇骰子':swap?(locked?'等待其他人换牌':'换三张'):w?'好友房 · '+g.code:end?'本局结算':p.won?'已胡 · 观战':phase==='choose'?g.actions.length?'请选择缺门':'等待定缺':phase==='ask'?g.players[g.turn].name+(g.rob?' 补杠 ':' 打出 ')+label(g.last.t):can?'轮到你出牌':'等待'+g.players[g.turn].name+'出牌'
+ const desc=q=>q?[q.name,q.trust?'托管':q.online?'':'离线',swap?q.locked?'已确认':'换牌中':w?q.ready?'已准备':'未准备':q.missing==null?q.chosen?'已选':'定缺中':'缺'+'万筒条'[q.missing],q.won||''].join(' '):'等待加入'
  const seats=range(4,i=>`<div class="seat">${safe(desc(g.players[i]))}</div>`)
  if(end&&finishMotion(g))return
  if(finale){cancelFinale();root.removeAttribute('data-finishing')}
@@ -4735,11 +4757,12 @@ function render(){
  const layout=cardLayout(g),art=board(g),faces=cards(g,selected,layout)
  // In browsers the selected state is patched without replacing the hit area.
  const pressed=i=>swap?picks.includes(i):i===selected
- const buttons=layout.map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
+ const buttons=layout.map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${!managed&&(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
  let moves=observing?watchToggle(g):roll?action('摇骰子',diceButton()+'摇骰子','hot rollButton'):swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):actionRow(g)
  if(demo&&!g.solo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
  if(selected!=null&&can)moves=action('打'+g.hand[selected],'打出 '+label(g.hand[selected]),'hot')+btn('undo','重选')
- const absent=g.players.filter(q=>!q.online&&!q.won)
+ if(managed)moves=(observing?watchToggle(g):'<span class="trustLabel">本局托管中</span>')+btn('takeBack','取消托管','hot takeBack')
+ const absent=g.players.filter(q=>!q.online&&!q.won&&!q.trust)
  const shortName=q=>[...q.name].slice(0,4).join('')+([...q.name].length>4?'…':'')
  const who=absent.length?absent.length===1?shortName(absent[0])+' 离线':absent.length+' 人离线':''
  const missing=can&&g.hand.some(t=>suit(t)===p.missing)
@@ -4943,7 +4966,7 @@ root.addEventListener('click',e=>{
  if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
  if(!demo&&(queued||busy&&busy!=='state')&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave','undo'].includes(b.dataset.ui)))return
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
- if(watchSeat!==null&&(b.dataset.a||b.dataset.pick!=null))return
+ if((watchSeat!==null||state?.players[state.me]?.trust)&&(b.dataset.a||b.dataset.pick!=null))return
  if(b.dataset.pick!=null){clickTile();buzz(6)}
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
  if(b.dataset.a){
@@ -5036,7 +5059,7 @@ root.addEventListener('keydown',e=>{
  }
 })
 
-const rules="竹里川麻 · 血战到底\n四人纯计分。建房前由房主选定房规，开局后不改。以下为本桌约定，选项以「本桌房规」为准。\n\n开局与行牌\n108 张万筒条，首局首席坐庄。庄家 14 张，其余 13 张，庄家先出牌，按座号轮转。每局先换三张，再定缺。选同花色三张，可选重复牌，确认前可重选。四家确认后，庄家点「摇骰子」掷两颗骰子。点数相加，单数换给对家，4、8、12 点换给上家，2、6、10 点换给下家。定缺齐选后公开，先打完缺门。可碰杠，不吃，不能碰杠缺门。碰后只能打牌。杠从墙尾补牌，墙空仅可胡。\n全员回应后胡牌优先，可一炮多响。过胡不锁。单人胡牌后，从胡家的下家起跳过已胡者摸牌。一炮多响后由点炮者本人摸牌再出。抢杠胡也按此顺序。胡牌后亮出胡的那一张牌，锁分并观战。仅在自己胡牌后，可点「切换视角」查看其他玩家的手牌及暗杠，不能替他人操作。结算时观战结束，四家摊牌，展示手牌、碰杠、胡牌张、牌型与胡法。\n离线保留原座，请用原浏览器回桌。开局前或等候续局时，连续 10 秒未连接会撤回本人的准备或续局确认，回桌后需重新确认。已开局的手牌和分数保留。\n\n算番与收分\n四组顺子或刻杠加一对，或门清七对，不能有缺门。平胡 0 番，碰碰胡 1 番，七对 2 番，清一色加 2 番。房主可选底分 1、5 或 10 分。0 至 5 番分别按底分的 1、2、4、8、16、32 倍计算，按房主选的 3、4 或 5 番封顶。\n点炮者分别付每位胡家。自摸由其余未胡者各付。加底在封顶后每家多付一份底分，加番在封顶前加 1 番。\n\n可选番种\n根与龙七对 · 同张四张计一根，加 1 番。杠也算一根，同张不重算。七对的四张相同牌算两对，有根叫龙七对，按七对加根算，不再重复加番。\n金钩钓 · 碰杠四组后单钓，碰碰胡再加 1 番。\n杠上花、杠上炮 · 补牌自摸或杠后首张点炮各加 1 番。连续杠只加一次事件番。\n海底 · 末张自摸或接最后一张弃牌加 1 番，可与杠上花或杠上炮叠加。\n\n杠与转移\n开刮风下雨时，直杠由点杠者付两份底分，暗杠由其他未胡者各付两份底分，补杠各付一份底分。关杠分不影响根和事件番。\n抢杠胡 · 只能抢补杠，可多人胡。按补杠者点炮加 1 番，保留原碰，不补牌、不收本次杠分、不算杠上炮。\n呼叫转移 · 杠后首张点炮，当次连续杠实收分转给胡家。多响平分，余分从点炮者下家起依次给胡家。\n\n流局与退税\n三家胡即结束。牌墙空且处理完最后一次响应，未满三家胡才查流局，已得分保留。只在未胡者间结算。\n退税 · 未听者把未转移的杠分退给仍未胡的原付款人。\n查花猪 · 手牌仍含缺门者向每个非花猪付封顶分，不重复赔大叫。关闭时按未听处理。\n查大叫 · 未听向每个听牌者付其最高可胡牌型分，不加自摸、海底、抢杠、杠上花或杠上炮。按理论听口计算，排除自己已占四张的牌。\n\n赛程\n可选 1、4、8、16 局。到达局数后结束，另开房间开始新场。中途四人同意续局，原座重新发牌。下局由首胡者坐庄。首批胡牌为一炮多响时，由点炮者坐庄。流局时原庄连庄，即使已有一两家胡牌。\n累计模式在桌面显示本局分和含本局的累计分，单局模式各局独立。结算时可点开各局战绩。房间闲置 1 小时或创建满 6 小时后关闭，记录不跨房间保留。"
+const rules="竹里川麻 · 血战到底\n四人纯计分。建房前由房主选定房规，开局后不改。以下为本桌约定，选项以「本桌房规」为准。\n\n开局与行牌\n108 张万筒条，首局首席坐庄。庄家 14 张，其余 13 张，庄家先出牌，按座号轮转。每局先换三张，再定缺。选同花色三张，可选重复牌，确认前可重选。四家确认后，庄家点「摇骰子」掷两颗骰子。点数相加，单数换给对家，4、8、12 点换给上家，2、6、10 点换给下家。定缺齐选后公开，先打完缺门。可碰杠，不吃，不能碰杠缺门。碰后只能打牌。杠从墙尾补牌，墙空仅可胡。\n全员回应后胡牌优先，可一炮多响。过胡不锁。单人胡牌后，从胡家的下家起跳过已胡者摸牌。一炮多响后由点炮者本人摸牌再出。抢杠胡也按此顺序。胡牌后亮出胡的那一张牌，锁分并观战。仅在自己胡牌后，可点「切换视角」查看其他玩家的手牌及暗杠，不能替他人操作。结算时观战结束，四家摊牌，展示手牌、碰杠、胡牌张、牌型与胡法。\n好友房可在胡牌前通过「设置」开启本局托管。确认开启后，即使关闭网页，中级 AI 也会代打。回桌可点「取消托管」。本局结束自动解除，续局、解散或重开需本人确认。普通掉线不会自动托管。\n离线保留原座，请用原浏览器回桌。开局前或等候续局时，连续 10 秒未连接会撤回本人的准备或续局确认，回桌后需重新确认。已开局的手牌和分数保留。\n\n算番与收分\n四组顺子或刻杠加一对，或门清七对，不能有缺门。平胡 0 番，碰碰胡 1 番，七对 2 番，清一色加 2 番。房主可选底分 1、5 或 10 分。0 至 5 番分别按底分的 1、2、4、8、16、32 倍计算，按房主选的 3、4 或 5 番封顶。\n点炮者分别付每位胡家。自摸由其余未胡者各付。加底在封顶后每家多付一份底分，加番在封顶前加 1 番。\n\n可选番种\n根与龙七对 · 同张四张计一根，加 1 番。杠也算一根，同张不重算。七对的四张相同牌算两对，有根叫龙七对，按七对加根算，不再重复加番。\n金钩钓 · 碰杠四组后单钓，碰碰胡再加 1 番。\n杠上花、杠上炮 · 补牌自摸或杠后首张点炮各加 1 番。连续杠只加一次事件番。\n海底 · 末张自摸或接最后一张弃牌加 1 番，可与杠上花或杠上炮叠加。\n\n杠与转移\n开刮风下雨时，直杠由点杠者付两份底分，暗杠由其他未胡者各付两份底分，补杠各付一份底分。关杠分不影响根和事件番。\n抢杠胡 · 只能抢补杠，可多人胡。按补杠者点炮加 1 番，保留原碰，不补牌、不收本次杠分、不算杠上炮。\n呼叫转移 · 杠后首张点炮，当次连续杠实收分转给胡家。多响平分，余分从点炮者下家起依次给胡家。\n\n流局与退税\n三家胡即结束。牌墙空且处理完最后一次响应，未满三家胡才查流局，已得分保留。只在未胡者间结算。\n退税 · 未听者把未转移的杠分退给仍未胡的原付款人。\n查花猪 · 手牌仍含缺门者向每个非花猪付封顶分，不重复赔大叫。关闭时按未听处理。\n查大叫 · 未听向每个听牌者付其最高可胡牌型分，不加自摸、海底、抢杠、杠上花或杠上炮。按理论听口计算，排除自己已占四张的牌。\n\n赛程\n可选 1、4、8、16 局。到达局数后结束，另开房间开始新场。中途四人同意续局，原座重新发牌。下局由首胡者坐庄。首批胡牌为一炮多响时，由点炮者坐庄。流局时原庄连庄，即使已有一两家胡牌。\n累计模式在桌面显示本局分和含本局的累计分，单局模式各局独立。结算时可点开各局战绩。房间闲置 1 小时或创建满 6 小时后关闭，记录不跨房间保留。"
 
 // BEGIN WEBGL TABLE
 function glTileMesh(w=1,h=1.30,d=.70,corner=.132,bevel=.068,steps=5) {
@@ -7515,9 +7538,9 @@ function paintConnection(down){
 }
 
 let confirmation=null,ballotTimer=null,ballotEnds=0
-const adminOps=['manage','proposal','decision']
-const adminLayers=['manager','confirmManage','confirmProposal','ballot']
-const adminClick=id=>['manageRoom','confirmManage','dissolve','restart','confirmProposal','approveBallot','rejectBallot','retry'].includes(id)||/^(transfer|remove)-[0-3]$/.test(id)
+const adminOps=['manage','proposal','decision','trust']
+const adminLayers=['manager','confirmManage','confirmProposal','ballot','trustPrompt']
+const adminClick=id=>['trust','trustRound','takeBack','stopTrust','manageRoom','confirmManage','dissolve','restart','confirmProposal','approveBallot','rejectBallot','retry'].includes(id)||/^(transfer|remove)-[0-3]$/.test(id)
 function markAdminBusy(lock){
  for(const button of root.querySelectorAll?.('.adminBox [data-ui=close],.adminBox .navrow [data-ui]')||[])button.disabled=lock
 }
@@ -7525,6 +7548,10 @@ function adminDismiss(){
  if(adminOps.includes(busy))return false
  if(adminOps.includes(queued?.op))queued.cancelled=true
  return true
+}
+function trustSetting(g){
+ const p=g.players[g.me]
+ return p.trust?btn('stopTrust','取消托管'):!p.won&&['swap','choose','play','ask'].includes(g.phase)?btn('trust','托管'):''
 }
 function adminAction(id){
  if(id==='retry'){
@@ -7535,6 +7562,14 @@ function adminAction(id){
  if(busy&&busy!=='state'||queued)return
  const g=state
  if(!g)return
+ const mine=g.players[g.me]
+ if(id==='trust'&&trustSetting(g)&&!mine.trust){
+  bookOrigin='menu'
+  return pop('trustPrompt')
+ }
+ if((id==='takeBack'||id==='stopTrust')&&mine.trust||id==='trustRound'&&layer==='trustPrompt'&&!mine.trust){
+  return api('trust',{mode:mine.trust?'off':'round',round:g.round,revision:g.trustRevision??0})
+ }
  if(id==='manageRoom'&&g.phase==='wait'&&g.host===g.me)return pop('manager')
  if(layer==='manager'&&/^(transfer|remove)-[0-3]$/.test(id)){
   const [kind,index]=id.split('-'),target=+index
@@ -7562,7 +7597,13 @@ function adminDialog(panel,k){
  const g=state
  let title,body
  const close=btn('close',k==='manager'?'返回':'取消')
- if(k==='manager'){
+ if(k==='trustPrompt'){
+  if(!g||!trustSetting(g)||g.players[g.me].trust)return pop('')
+  title='开启本局托管？'
+  body='<div class="orderText">由中级 AI 代你换牌、定缺、出牌和碰杠胡，坐庄时也会摇骰子。看到「托管中」后就可以关掉网页。</div>'+
+   '<small>随时回桌接管。本局结束自动解除，下一局等你本人确认。</small>'+
+   '<div class="navrow">'+btn('trustRound','确认托管本局','hot')+'</div>'
+ }else if(k==='manager'){
   if(g?.phase!=='wait'||g.host!==g.me)return pop('')
   title='房间管理'
   const rows=g.players.map((q,i)=>{
@@ -7628,6 +7669,12 @@ function adminSync(old,g,op,serverNow){
   bookOrigin='';pop('')
  }
  if(old?.code!==g.code)return
+ const was=old.players[old.me].trust,now=g.players[g.me].trust
+ if(was!==now){
+  picks=[];selected=undefined;launched=null
+  if(layer==='trustPrompt'||op==='trust'&&layer==='menu')pop('')
+  if(g.phase!=='end')toast(now?'本局已托管，可以离线':'已恢复手动操作')
+ }
  if(g.roomNotice&&old.roomNotice?.version!==g.roomNotice.version)toast(g.roomNotice.text)
  else if(old.ballot?.kind==='restart'&&g.phase==='swap')toast('已原班重开 · 第 1 局')
  else if(g.phase==='wait'&&g.host===g.me&&old.host!==old.me)toast('你已成为房主')
@@ -7715,6 +7762,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    const reason=r.headers?.get?.('X-Table-Exit')
    if(op==='state'&&/过期|不存在|凭据无效|已解散/.test(data.error))forget(room,credential)
    if(attempt&&/入座请求已过期|房间不存在|昵称已占用|房间已满/.test(data.error))attempt.finish()
+   if(op==='trust')notice=undefined
    if(edit)profileError(data.error)
    else if(op==='join'&&data.error.startsWith('昵称已占用')){
     pop('profile')
@@ -7766,6 +7814,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   if(state||op==='state'){
    awaiting=room;connection(true)
    if(edit)profileError('网络中断，重连后请检查资料')
+   if(op==='trust')toast('未收到确认，请重连后查看托管状态')
   }else toast('未收到入座确认，请检查网络后重试')
  }finally{
   clearTimeout(timer)
@@ -7784,7 +7833,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   const n=queued;queued=null
   if(edit)profileBusy(false)
   const sameSeat=n&&state&&n.code===state.code&&n.me===state.me
-  const stillLegal=sameSeat&&!n.cancelled&&n.round===state.round&&n.version===state.version&&
+  const stillLegal=sameSeat&&!n.cancelled&&n.round===state.round&&
+   (n.op==='trust'?n.action.revision===(state.trustRevision??0):n.version===state.version)&&
    (n.op!=='act'||state.actions.includes(n.action))
   if(done&&sameSeat&&(n.op==='profile'||stillLegal&&!document.hidden&&!broken))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
