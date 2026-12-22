@@ -292,7 +292,8 @@ function fitTable(){
  set('hub-w',hubW/16+'cqw')
  set('hub-h',hubH/16+'cqw')
  set('hub-y',mid/16+'cqw')
- if(state&&!['wait','end'].includes(state.phase))render()
+ if(playback)drawPlayback()
+ else if(state&&!['wait','end'].includes(state.phase))render()
 }
 function watchTable(){
  const viewport=globalThis.visualViewport
@@ -547,7 +548,7 @@ function compass(g,d,left,ask=false){
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
- const turn=ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())
@@ -714,7 +715,7 @@ function board(g){
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
  const guide=demo&&$('.scenes')?.hidden
- const badge=demo?group('translate('+bx+' '+by+')',
+ const badge=demo&&!g.review?group('translate('+bx+' '+by+')',
   rect(-9,-27,247,55,skin==='silk'?5:27,tint().dim,'opacity=".89"')+
   path(guide?'M10 -2H38M10 -9H38M13 7L24 15L35 7':'M10 7H38M10 14H38M13 -4L24 -12L35 -4','none',edge(tint().trim,3))+
   txt(51,9,guide?'展开底栏':'收起底栏',25,'#fffbea','sans-serif',630,'start')+
@@ -856,6 +857,380 @@ let audioCtx,master,musicBus,motion='',justDiscarded=false,lastView,fxTimeout,br
 let sound=false,music=false,volume=65
 const stored=key=>{try{return globalThis.localStorage?.getItem(key)}catch{return null}}
 const persist=(key,value)=>{try{globalThis.localStorage?.setItem(key,value)}catch{}}
+
+// One slot per round and viewpoint. Replacing the slot with a timestamp on
+// deletion also suppresses late end-of-round polls, without a shared index.
+const archivePrefix='zhuli-reel-v1-',archiveLimit=1600000
+const archiveMemory=new Map()
+const archiveKey=k=>typeof k==='string'&&/^[a-f0-9]{24}-[0-3]$/.test(k)
+const archiveMarker=s=>typeof s==='string'&&/^-[0-9]{1,16}$/.test(s)
+let archiveFault=false
+
+function archiveStore(){
+ try{
+  const store=globalThis.localStorage
+  return typeof store?.key==='function'&&Number.isInteger(store.length)?store:null
+ }catch{return null}
+}
+function archiveTransient(){
+ return !archiveStore()||archiveFault||archiveMemory.size>0
+}
+function archiveKeys(){
+ const keys=new Set(archiveMemory.keys()),store=archiveStore()
+ try{
+  for(let i=0,n=store?.length;i<n;i++){
+   const slot=store.key(i)
+   if(slot?.startsWith(archivePrefix)){
+    const key=slot.slice(archivePrefix.length)
+    if(archiveKey(key))keys.add(key)
+   }
+  }
+ }catch{archiveFault=true}
+ return keys
+}
+function archiveRaw(key){
+ if(!archiveKey(key))return null
+ const fallback=archiveMemory.get(key)
+ if(archiveMarker(fallback))return fallback
+ try{return archiveStore()?.getItem(archivePrefix+key)??fallback}
+ catch{archiveFault=true;return fallback}
+}
+function archiveWrite(key,raw){
+ const store=archiveStore(),slot=archivePrefix+key
+ if(store){
+  try{
+   store.setItem(slot,raw)
+   archiveMemory.delete(key)
+   return
+  }catch{
+   // Even when writes are blocked, try to erase an explicitly deleted game.
+   if(archiveMarker(raw))try{store.removeItem(slot)}catch{archiveFault=true}
+  }
+ }
+ archiveMemory.set(key,raw)
+}
+
+// Rebuild the same allowlist when loading untrusted browser storage. In
+// particular, only seat numbers can reach the ledger's player lookups.
+function archiveEntry(key,ts,g,frames){
+ const {me,round,final}=g
+ const seat=n=>Number.isInteger(n)&&n>=0&&n<4
+ const number=n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000
+ const label=s=>typeof s==='string'&&s.length<=128&&!/[<>&"']/.test(s)
+ const check=ok=>{if(!ok)throw Error('战绩格式错误')}
+ check(archiveKey(key)&&seat(me)&&key.endsWith('-'+me))
+ check(Number.isSafeInteger(ts)&&ts>=0&&ts<=8640000000000000)
+ check(Number.isInteger(round)&&round>0&&round<=16&&typeof final==='boolean')
+ check(Array.isArray(frames)&&frames.length>0&&frames.length<=512&&
+  frames.every(frame=>Array.isArray(frame)&&frame.length>0&&frame.length<=256))
+ const rules={},options={rounds:[1,4,8,16],cap:[3,4,5],self:['base','fan']}
+ for(const k of Object.keys(defaultRoom)){
+  const value=g.rules[k]
+  check(options[k]?options[k].includes(value):typeof value==='boolean')
+  rules[k]=value
+ }
+ check(Array.isArray(g.players)&&g.players.length===4)
+ const players=g.players.map(({name,avatar,points,total,won,finish})=>{
+  check(typeof name==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(name)&&seat(avatar)&&number(points))
+  const p={name,avatar,points}
+  if(total!==undefined){check(number(total));p.total=total}
+  if(won!==undefined){check(label(won));p.won=won}
+  if(finish!==undefined){check(label(finish));p.finish=finish}
+  return p
+ })
+ check(Array.isArray(g.ledger)&&g.ledger.length<=128)
+ const ledger=g.ledger.map(row=>{
+  const {kind,winner,payers,amount}=row
+  check(['胡牌','直杠','补杠','暗杠','呼叫转移','退税','查花猪','查大叫'].includes(kind))
+  check(seat(winner)&&number(amount)&&amount>0&&Array.isArray(payers)&&payers.length>0&&payers.length<=3)
+  check(payers.every(seat)&&new Set([winner,...payers]).size===payers.length+1)
+  const item={kind,winner,payers:[...payers],amount}
+  for(const k of ['name','source'])if(row[k]!==undefined){check(label(row[k]));item[k]=row[k]}
+  for(const k of ['base','fan','paidFan','add'])if(row[k]!==undefined){check(number(row[k]));item[k]=row[k]}
+  for(const k of ['self','transferred'])if(row[k]!==undefined){check(typeof row[k]==='boolean');item[k]=row[k]}
+  return item
+ })
+ return {key,ts,me,round,final,solo:!!g.solo,rules,players,ledger,frames}
+}
+function archiveParse(key,raw){
+ if(!raw||raw.length>archiveLimit||archiveMarker(raw))return null
+ try{
+  const g=JSON.parse(raw)
+  if(g.key===key&&typeof g.solo==='boolean')return archiveEntry(key,g.ts,g,g.frames)
+ }catch{}
+ return null
+}
+function archiveGet(key){
+ return archiveParse(key,archiveRaw(key))
+}
+function archiveRows(){
+ const rows=[]
+ for(const key of archiveKeys()){
+  const raw=archiveRaw(key),deleted=archiveMarker(raw)
+  const entry=deleted?null:archiveParse(key,raw)
+  if(entry||deleted)rows.push({key,raw,entry,ts:deleted?-Number(raw):entry.ts})
+ }
+ return rows.reverse().sort((a,b)=>b.ts-a.ts)
+}
+function archiveRecent(rows){
+ const recent=[]
+ let size=0
+ for(const row of rows){
+  if(!row.entry)continue
+  size+=row.raw.length+archivePrefix.length+row.key.length
+  if(recent.length===32||size>archiveLimit)break
+  recent.push(row)
+ }
+ return recent
+}
+function archiveList(){
+ return archiveRecent(archiveRows()).map(r=>r.entry)
+}
+function archiveTrim(){
+ const rows=archiveRows()
+ // A quota failure must never evict a durable game to make room in RAM.
+ const keep=new Set([
+  ...archiveRecent(rows.filter(r=>archiveMemory.has(r.key))),
+  ...archiveRecent(rows.filter(r=>!archiveMemory.has(r.key)))
+ ])
+ let deleted=0
+ for(const r of rows){
+  if(r.entry?keep.has(r):++deleted<=96)continue
+  if(archiveMemory.delete(r.key))continue
+  try{
+   const store=archiveStore(),slot=archivePrefix+r.key
+   if(store?.getItem(slot)===r.raw)store.removeItem(slot)
+  }catch{archiveFault=true}
+ }
+}
+function archiveSave(g,tape){
+ if(g?.phase!=='end'||typeof tape?.id!=='string'||!/^[a-f0-9]{24}$/.test(tape.id))return null
+ try{
+  const key=tape.id+'-'+g.me,old=archiveRaw(key)
+  if(archiveMarker(old))return null
+  const saved=archiveParse(key,old)
+  if(saved)return saved
+  const entry=archiveEntry(key,Date.now(),g,tape.frames),raw=JSON.stringify(entry)
+  if(raw.length+key.length+archivePrefix.length>archiveLimit)return null
+  archiveWrite(key,raw)
+  archiveTrim()
+  return JSON.parse(raw)
+ }catch{return null}
+}
+function archiveDelete(key){
+ if(!archiveGet(key))return false
+ archiveWrite(key,'-'+Date.now())
+ archiveTrim()
+ return true
+}
+function archiveClear(){
+ for(const key of archiveKeys())if(!archiveMarker(archiveRaw(key)))archiveWrite(key,'-'+Date.now())
+ archiveTrim()
+}
+
+// Decode by position, never by spreading a saved object into the live game.
+// Rebuild the viewer below the UI only after checking every tile and seat.
+function reviewFrame(record,index){
+ const fail=()=>{throw Error('无法读取这局复盘')}
+ const num=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b?v:fail()
+ function tiles(s,n){
+  if(typeof s!=='string'||s.length>n)return fail()
+  return Array.from(s,c=>num(c.charCodeAt(0)-65,0,26))
+ }
+ const [phase,turn,left,last,flags,direction,event,seats,paid,handText,secret,slots]=record.frames[index]
+ if(!['swap','choose','play','ask','end'].includes(phase)||typeof event!=='string'||event.length>512||
+   !Array.isArray(seats)||seats.length!==4||!Array.isArray(slots)||![0,3].includes(slots.length))fail()
+ const {round,rules,me}=record
+ const hand=tiles(handText,14),privateKongs=tiles(secret,4)
+ const players=seats.map(([n,river,sets,missing,points,won],i)=>{
+  if(!Array.isArray(sets)||sets.length>4)fail()
+  const meld=sets.map(([kind,t])=>{
+   if(!['碰','杠','暗杠','补杠'].includes(kind))fail()
+   if(kind==='暗杠'){
+    if(t!==null)fail()
+    return i===me?{kind,t:num(privateKongs.shift(),0,26)}:{kind}
+   }
+   return {kind,t:num(t,0,26)}
+  })
+  const {name,avatar}=record.players[i]
+  return {name,avatar,n:num(n,0,14),river:tiles(river,108),meld,points:num(points,-100000,100000),
+    missing:missing===-1?null:num(missing,0,2),won:num(won,0,1)?'已胡':'',online:true,
+    ...(phase==='swap'?{locked:i===me}:{})}
+ })
+ if(privateKongs.length||players[me].n!==hand.length)fail()
+ num(last,-1,107);num(flags,0,3);num(direction,0,3)
+ num(paid,0,record.ledger.length)
+ const chosen=slots.map(i=>num(i,0,hand.length-1))
+ const discard=last===-1?null:{i:Math.floor(last/27),t:last%27}
+ const log=phase==='swap'||(index===2&&phase==='play')?[]:[event]
+ return {review:true,code:'复盘',round,rules,me,players,hand,phase,version:index,
+  left:num(left,0,108),turn:num(turn,0,3),last:discard,ledger:record.ledger.slice(0,paid),
+  direction,offer:chosen,actions:[],log,rob:!!(flags&1),afterPung:!!(flags&2),event}
+}
+let playback=null,receivedReplay=null
+function rememberReplay(g){
+ const tape=g.replay
+ delete g.replay
+ if(g.phase!=='end'){receivedReplay=null;return}
+ if(!tape)return
+ try{
+  const local=archiveSave(g,tape)
+  receivedReplay={id:tape.id,key:local?.key}
+ }catch{receivedReplay=null}
+}
+function reviewEntry(){
+ const key=receivedReplay?.key
+ return key?archiveGet(key):null
+}
+function stopPlayback(){
+ const r=playback
+ if(!r)return
+ playback=null
+ clearTimeout(r.timer)
+ root.removeAttribute('data-review')
+ $('.reelBar')?.remove()
+ if($('.scenes'))$('.scenes').hidden=r.hidden
+ picks=[];raised=null;tableEvent=null;drawnTable=null;previousHand=null
+ table3D?.reset()
+ $('#desk').inert=false
+ geometry=''
+ fitTable()
+}
+function leavePlayback(){
+ const r=playback
+ if(!r)return
+ stopPlayback()
+ if(state)render()
+ else lobby()
+ if(r.origin)pop(r.origin)
+}
+function openPlayback(record,origin=''){
+ if(!record)return toast('这局复盘已不在本机')
+ let frames
+ try{frames=record.frames.map((_,i)=>reviewFrame(record,i))}
+ catch{return toast('这局记录不完整，请查看其他牌局')}
+ const hidden=$('.scenes')?.hidden
+ pop('');cancelStroke()
+ if($('.scenes'))$('.scenes').hidden=true
+ selected=undefined;motion='';tableEvent=null;justDiscarded=false
+ root.setAttribute('data-review','')
+ const marked=frames.map((f,i)=>i<=2||f.phase==='end'||f.rob||f.ledger.length!==frames[i-1].ledger.length||
+    f.players.some((p,j)=>p.meld.length!==frames[i-1].players[j].meld.length)||
+    /补杠|杠上/.test(f.event)?i:-1).filter(i=>i>=0)
+ playback={record,frames,position:0,origin,hidden,marked,playing:false,speed:1}
+ const bar=document.createElement('div')
+ bar.className='reelBar'
+ bar.setAttribute('role','region')
+ bar.setAttribute('aria-label','复盘控制')
+ bar.innerHTML=btn('endPlayback','返回')+
+  '<div class="scrub"><div><b></b><span aria-live="polite"></span></div>'+
+  '<input aria-label="复盘进度" type="range" min="0" value="0" max="'+(frames.length-1)+'" step="1"></div>'+
+  btn('rewind','上一步')+btn('runFilm','播放','hot')+btn('advance','下一步')+
+  btn('keyStep','关键步')+btn('filmSpeed','1×')
+ root.append(bar)
+ bar.querySelector('input').addEventListener('input',e=>seekFrame(+e.target.value))
+ $('#desk').inert=true
+ geometry=''
+ fitTable()
+ if(!$('.fieldLayer'))drawPlayback()
+}
+function drawPlayback(){
+ const r=playback
+ if(!r)return
+ const g=r.frames[r.position],count=r.frames.length
+ const bar=$('.reelBar')
+ const title=g.event
+ const next=r.marked.find(i=>i>r.position)
+ bar.querySelector('.scrub b').textContent=(r.position+1)+' / '+count
+ bar.querySelector('.scrub span').textContent=title
+ bar.querySelector('.scrub span').title=title
+ const slider=bar.querySelector('input')
+ slider.value=String(r.position)
+ slider.setAttribute('aria-valuetext','第 '+(r.position+1)+' 步，'+title)
+ bar.querySelector('[data-ui=rewind]').disabled=!r.position
+ bar.querySelector('[data-ui=advance]').disabled=r.position>=count-1
+ bar.querySelector('[data-ui=keyStep]').disabled=next===undefined
+ bar.querySelector('[data-ui=runFilm]').textContent=r.playing?'暂停':r.position>=count-1?'重播':'播放'
+ bar.querySelector('[data-ui=filmSpeed]').textContent=r.speed+'×'
+ picks=g.offer.slice()
+ const layout=cardLayout(g)
+ table3D?.sync()
+ const me=g.players[g.me]
+ const info=g.phase==='end'?'本局结束 · 我 '+signed(me.points)+' 分':g.phase==='play'&&g.turn===g.me&&ordered(g).at(-1)?.drawn?
+   '摸入 '+label(g.hand.at(-1)):g.rob?'补杠 · '+label(g.last.t):''
+ mountTable(g,layout,board(g),cards(g,undefined,layout),'',info?'<div class="stat">'+safe(info)+'</div>':'',
+  '<h2>'+safe(title)+'</h2>')
+}
+function seekFrame(i,playing=false){
+ const r=playback
+ if(!r||!Number.isInteger(i))return
+ clearTimeout(r.timer)
+ r.position=clamp(i,0,r.frames.length-1)
+ r.playing=playing&&r.position<r.frames.length-1&&!document.hidden
+ drawPlayback()
+ if(r.playing)r.timer=setTimeout(()=>{
+  if(r===playback)seekFrame(r.position+1,!document.hidden)
+ },(r.marked.includes(r.position)?1920:1150)/r.speed)
+}
+function playbackCommand(id){
+ const r=playback
+ if(id==='endPlayback')return leavePlayback()
+ if(id==='rewind')return seekFrame(r.position-1)
+ if(id==='advance')return seekFrame(r.position+1)
+ if(id==='keyStep')return seekFrame(r.marked.find(i=>i>r.position))
+ if(id==='filmSpeed'){
+  r.speed=r.speed===1?2:r.speed===2?.5:1
+  return seekFrame(r.position,r.playing)
+ }
+ if(id==='runFilm')return seekFrame(r.position>=r.frames.length-1?0:r.position,!r.playing)
+}
+document.addEventListener?.('visibilitychange',()=>{
+ if(document.hidden&&playback?.playing)seekFrame(playback.position)
+})
+
+// Store the current hand only. A finished hand is delivered from the next
+// regular state response, so a sleeping phone can recover the same sequence.
+// No pending responses, future wall tiles or hidden meld faces in shared rows.
+const reels=new WeakMap()
+const tileText=values=>String.fromCharCode(...values.map(t=>65+t))
+function recordTurn(g,makeId,actor,action){
+ if(g.phase==='wait')return
+ let reel=reels.get(g)
+ if(g.phase==='swap'&&(!reel||reel.round!==g.round)){
+  reel={id:makeId(),round:g.round,logAt:0,public:[],own:[[],[],[],[]],given:[]}
+  reels.set(g,reel)
+ }
+ if(!reel||reel.round!==g.round)return
+ if(typeof action==='string'&&action.startsWith('换')){
+  const slots=action.slice(1).split(',').map(Number)
+  if(slots.length===3)reel.given[actor]=slots
+ }
+ // A partially submitted swap, declaration or response is private. Only
+ // capture the resulting tableau once the declaration has resolved.
+ const previous=reel.public.at(-1)
+ if(previous?.[0]===g.phase&&g.phase!=='play')return
+ const messages=g.log.slice(reel.logAt)
+ reel.logAt=g.log.length
+ const event=g.phase==='swap'?'开局发牌':g.phase==='choose'?'换给'+['','下家','对家','上家'][g.direction]:
+   previous?.[0]==='choose'?'四家定缺':g.rob?g.players[g.turn].name+' 尝试补杠':
+   messages.join('　')||(g.phase==='end'?'牌局结束':'无人接牌')
+ const seats=g.players.map(p=>{
+  const shown=p.meld.map(m=>[m.kind,m.kind==='暗杠'?null:m.t])
+  const concealed=p.meld.filter(m=>m.kind==='暗杠').map(m=>m.t)
+  reel.own[p.i].push([tileText(p.hand),tileText(concealed)])
+  return [p.hand.length,tileText(p.river),shown,g.phase==='choose'?-1:p.missing??-1,p.points,+!!p.won]
+ })
+ const last=g.last?g.last.i*27+g.last.t:-1
+ reel.public.push([g.phase,g.turn,g.wall.length,last,(g.rob?1:0)+(g.phase==='play'&&g.afterPung?2:0),
+    g.phase==='choose'?g.direction:0,event,seats,g.ledger?.length||0])
+}
+function seatReel(g,me,seen){
+ const reel=reels.get(g)
+ if(g.phase!=='end'||!reel||reel.round!==g.round||!reel.own[me])return
+ if(seen===reel.id)return
+ return {id:reel.id,frames:reel.public.map((row,i)=>[
+   ...row,...reel.own[me][i],i===0?reel.given[me]||[]:[]])}
+}
 
 const voiceAtlas={"sichuan":{"path":"/voice/c9c4526345d23c55d2bd1cdc.mp3","clips":{"start":[0,0.7965],"swap":[0.7965,0.6865],"choose":[1.483,0.9815],"peng":[2.4645,0.5715],"gang":[3.036,0.6915],"hidden":[3.7275,0.5365],"added":[4.264,0.5565],"hu":[4.8205,0.6115],"self":[5.432,0.7815],"two":[6.2135,1.114833],"three":[7.328333,1.02425],"draw":[8.352583,0.8465],"tile0":[9.199083,0.6215],"tile1":[9.820583,0.708375],"tile2":[10.528958,0.8615],"tile3":[11.390458,0.7365],"tile4":[12.126958,0.628167],"tile5":[12.755125,0.790792],"tile6":[13.545917,0.7565],"tile7":[14.302417,0.71725],"tile8":[15.019667,0.8415],"tile9":[15.861167,0.5515],"tile10":[16.412667,0.6115],"tile11":[17.024167,0.5565],"tile12":[17.580667,0.86975],"tile13":[18.450417,0.632167],"tile14":[19.082583,0.7065],"tile15":[19.789083,0.9415],"tile16":[20.730583,0.7765],"tile17":[21.507083,0.5165],"tile18":[22.023583,0.550667],"tile19":[22.57425,0.4915],"tile20":[23.06575,0.5465],"tile21":[23.61225,0.6865],"tile22":[24.29875,0.5415],"tile23":[24.84025,0.6665],"tile24":[25.50675,0.793],"tile25":[26.29975,0.708167],"tile26":[27.007917,0.4785]},"end":27.486417},"mandarin":{"path":"/voice/286f1781ae1b59e2814cc163.mp3","clips":{"start":[0,0.7265],"swap":[0.7265,0.6565],"choose":[1.383,0.543],"peng":[1.926,0.3465],"gang":[2.2725,0.4415],"hidden":[2.714,0.4865],"added":[3.2005,0.4465],"hu":[3.647,0.6215],"self":[4.2685,0.7465],"two":[5.015,1.4215],"three":[6.4365,0.9015],"draw":[7.338,0.7465],"tile0":[8.0845,0.4365],"tile1":[8.521,0.5215],"tile2":[9.0425,0.5465],"tile3":[9.589,0.4715],"tile4":[10.0605,0.4165],"tile5":[10.477,0.4665],"tile6":[10.9435,0.5165],"tile7":[11.46,0.5365],"tile8":[11.9965,0.5115],"tile9":[12.508,0.5265],"tile10":[13.0345,0.5765],"tile11":[13.611,0.9415],"tile12":[14.5525,0.6965],"tile13":[15.249,0.6515],"tile14":[15.9005,0.7015],"tile15":[16.602,0.6815],"tile16":[17.2835,0.8015],"tile17":[18.085,0.6315],"tile18":[18.7165,0.793],"tile19":[19.5095,0.5865],"tile20":[20.096,0.6115],"tile21":[20.7075,0.7515],"tile22":[21.459,0.6865],"tile23":[22.1455,0.5465],"tile24":[22.692,0.7365],"tile25":[23.4285,0.678],"tile26":[24.1065,0.6735]},"end":24.78}}
 
@@ -1796,13 +2171,15 @@ function salonLight(){
  return '<div class="courtyard" aria-hidden="true">'+range(5,()=>'<i></i>')+'</div>'
 }
 function lobby(){
+ if(playback)stopPlayback()
+ receivedReplay=null
  if(finale){cancelFinale();root.removeAttribute('data-finishing')}
  table3D?.reset()
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
   btn('wait',symbol(lobbyIcons.practice)+'入座试一局','hot mainChoice')+
-  '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+'</div>':
-  `<button class="hot" id="create">${symbol(lobbyIcons.create)}创建房间</button><div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}<div id="resume"></div></div>`
+  '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+btn('archive','战绩')+'</div>':
+  `<button class="hot" id="create">${symbol(lobbyIcons.create)}创建房间</button><div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}${btn('archive',symbol('M4 19V12H8V19M10 19V5H14V19M16 19V9H20V19M2 19H22')+'战绩','smallBtn')}<div id="resume"></div></div>`
  $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}　·　血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')
@@ -1844,6 +2221,66 @@ function lobby(){
  }
 }
 
+let archiveKind='all',pendingDelete='',archiveScroll=0
+function archiveDialog(panel){
+ const entries=archiveList()
+ const rows=entries.filter(g=>archiveKind==='all'||(archiveKind==='solo')===g.solo)
+ const count=rows.length,wins=rows.filter(g=>g.players[g.me].won).length
+ const sum=rows.reduce((n,g)=>n+g.players[g.me].points,0)
+ const tabs=[['all','全部'],['room','好友房'],['solo','AI 陪练']].map(([id,text])=>
+  '<button data-ui="archive-'+id+'" aria-pressed="'+(archiveKind===id)+'">'+text+'</button>').join('')
+ const summary=count?count+' 局　胡牌 '+Math.round(100*wins/count)+'%　净分 '+signed(sum):'暂无战绩'
+ const items=rows.map(g=>{
+  const q=g.players[g.me],date=new Date(g.ts),digits=n=>String(n).padStart(2,'0')
+  const time=[date.getMonth()+1,date.getDate()].map(digits).join('/')+' '+digits(date.getHours())+':'+digits(date.getMinutes())
+  const players=g.players.map((p,i)=>'<span>'+safe(p.name)+(g.me===i?'（我）':'')+' '+signed(p.points)+'</span>').join('')
+  const detail=g.rules.rounds===1?'单局':'第 '+g.round+' / '+g.rules.rounds+' 局'
+  return '<section class="matchRow" data-record="'+g.key+'"><div class="recordHead">'+
+   '<div><b>'+(g.solo?'AI 陪练':'好友房')+' · '+detail+'</b><small>'+time+'　'+(g.frames.length)+' 步</small></div>'+
+   '<div><b class="recordScore'+(q.points<0?' neg':'')+'">'+signed(q.points)+'</b><small>'+safe(q.won||q.finish||'未胡')+'</small></div>'+
+   btn('reviewRecord','复盘','hot')+btn('deleteRecord','删除')+'</div>'+
+   '<details><summary>'+safe(roomSummary(g.rules))+'　·　查看得分</summary><div class="stampSeats">'+players+'</div>'+
+    profitBreakdown(g)+bills(g,g.ledger)+'</details></section>'
+ }).join('')
+ const note=archiveTransient()?'存储受限，部分记录仅本页有效':'战绩仅存本浏览器，最多保留最近 32 局'
+ panel.innerHTML='<div class="menu archiveBox" role="dialog" aria-label="本机战绩" aria-modal="true">'+
+   '<div class="menuCap"><h3>本机战绩</h3>'+(entries.length?btn('deleteAll','清空'):'')+btn('close','返回','hot')+'</div>'+
+   '<div class="recordTabs">'+tabs+'<small>'+summary+'</small></div>'+
+   '<div class="read">'+(items||'<div class="blankShelf">'+symbol(signs.book)+'<b>还没有这类战绩</b><span>完成一局好友房或 AI 陪练后，来这里逐手回看。</span></div>')+
+   '</div><small class="recordNote">'+note+'</small></div>'
+ if(archiveScroll)panel.querySelector('.read').scrollTop=archiveScroll
+}
+function archiveCommand(id,b){
+ if(id==='archive'){
+  archiveScroll=0
+  archiveKind='all'
+  return pop('archive')
+ }
+ if(id==='currentReplay')return openPlayback(reviewEntry())
+ if(layer==='archive'){
+  if(id.startsWith('archive-')){
+   archiveKind=id.slice(8)
+   archiveScroll=0
+   return pop('archive')
+  }
+  if(['reviewRecord','deleteRecord','deleteAll'].includes(id)){
+   archiveScroll=$('.archiveBox .read').scrollTop
+   const key=b.closest('.matchRow')?.dataset.record
+   if(id==='reviewRecord')return openPlayback(archiveGet(key),'archive')
+   pendingDelete=id==='deleteAll'?'*':key
+   bookOrigin='archive'
+   return pop('erase')
+  }
+ }
+ if(layer==='erase'&&id==='confirmDelete'){
+  if(pendingDelete==='*')archiveClear()
+  else archiveDelete(pendingDelete)
+  pendingDelete='';bookOrigin=''
+  pop('archive')
+  return toast(archiveTransient()?'已移除，请检查浏览器的存储权限':'战绩已删除')
+ }
+}
+
 // The image only receives a score sheet. A public win description may include
 // the discarder by name, so reconstruct it from the ledger even in a replay.
 function awardSheet(g,showNames=false){
@@ -1882,6 +2319,7 @@ function myResult(g,card){
  return '<section class="myAward" aria-label="我的结算"><div class="awardLabel">'+
   (badge?'<span>'+badge+'</span>':'')+scope+'</div><div class="awardPoints'+(value<0?' debt':'')+'">'+signed(value)+'<small> 分</small></div>'+
   '<div class="awardCaption">'+safe(lead)+'</div><div class="awardTools">'+
+   (receivedReplay?.key?btn('currentReplay','复盘'):'')+
    btn('postcard',symbol('M6 10H4Q3 10 3 12V20H21V12Q21 10 20 10H18M12 15V2M7 7L12 2L17 7')+'分享战报','printAction')+'</div></section>'
 }
 function profitBreakdown(g){
@@ -2291,7 +2729,7 @@ function swapBoard(g){
  const target=['','下家','对家','上家'][g.direction]
  const from=['','上家','对家','下家'][g.direction]
  const head=waiting?'换三张':'选定缺门'
- const desc=waiting?(locked?'已确认 · 等待其他人 '+ready+'/4':'选择同花色的三张牌　'+picks.length+'/3'):g.actions.length?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
+ const desc=waiting?(g.review?'本局换出的三张牌':locked?'已确认 · 等待其他人 '+ready+'/4':'选择同花色的三张牌　'+picks.length+'/3'):g.actions.length||g.review?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
  const {span,mid}=arena(),c=tint()
  const low=span<333,scale=low?Math.min(1,(span-2)/155):Math.min(1.23,(span-25)/335)
  const cx=low&&!waiting?Math.min(800,857-padR):800
@@ -2380,6 +2818,14 @@ function pop(k,keep=false,listening){
  $('#desk').inert=!!k
  if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='archive')return archiveDialog(panel)
+ if(k==='erase'){
+  const all=pendingDelete==='*'
+  panel.innerHTML='<div class="menu eraseBox" role="dialog" aria-modal="true" aria-label="删除确认"><h3>'+
+   (all?'清空本机战绩？':'删除这局战绩？')+'</h3><div class="read">'+(all?'全部战绩和复盘':'本局得分和复盘')+
+   '将从本浏览器移除，无法撤销。</div><div class="navrow">'+btn('close','取消')+btn('confirmDelete','确认删除','win')+'</div></div>'
+  return
+ }
  if(k==='postcard')return printPanel(panel,keep,keep&&!!reportJob?.show)
  if(k==='setup')return roomEditor(panel)
  if(k==='profile'){
@@ -2458,7 +2904,7 @@ function bridgeHand(g,layout){
 // Retain the tablecloth, vector tile library and stable touch targets between
 // actions. Replacing a pressed button between taps can lose the second tap on iOS.
 function mountTable(g,layout,art,pieces,buttons,ui,announce){
- const key=geometry+skin
+ const key=geometry+skin+(g.review?'review':'')
  const faces=pieces.join('')
  const field=$('.fieldLayer')
  const layers=[['.fieldLayer',art],['.handLayer',faces],['.portraitLayer',portraits(g)],
@@ -2468,7 +2914,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+(use3D?group('',bg,'class="matArt"'):bg)+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
   const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
-  const controls=toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
+  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -2499,6 +2945,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
  }
  if(table3D?.hasMotion())releasedIndex=-1
  else bridgeHand(g,layout)
+ if(g.review)return
  for(const {x,i} of layout){
   const key=$('[data-pick="'+i+'"]')
   const left=(x-step/2)/16+'%'
@@ -2510,6 +2957,10 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
 
 function render(){
  const g=state,p=g.players[g.me],phase=g.phase
+ if(playback){
+  if(phase==='end')return
+  stopPlayback()
+ }
  // Reuse this frame's waits and geometry for the tips, dialog and hit targets.
  const listen=(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
 
@@ -2723,6 +3174,7 @@ root.addEventListener('click',e=>{
   return
  }
  if(b.disabled)return
+ if(playback)return playbackCommand(b.dataset.ui)
  if(['sound','music','ambient','haptic','softer','louder','sayTiles','voiceTry'].includes(b.dataset.ui)||
     b.dataset.ui?.startsWith('voice-'))return toggle(b.dataset.ui)
  if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
@@ -2737,6 +3189,8 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||
+    ['reviewRecord','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
  if(id==='postcard'&&state?.phase==='end')return pop('postcard')
  if(id==='showNames'&&layer==='postcard')return printPanel($('#overlay'),false,!reportJob?.show)
  if(id==='sharePrint'&&layer==='postcard')return sharePrint()
@@ -2789,6 +3243,13 @@ root.addEventListener('click',e=>{
 })
 
 root.addEventListener('keydown',e=>{
+ if(playback){
+  if(e.key==='Escape')leavePlayback()
+  else if(e.target?.tagName!=='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();playbackCommand(e.key==='ArrowLeft'?'rewind':'advance')
+  }
+  return
+ }
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
  if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';return pop('')}
  if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}
@@ -5248,7 +5709,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({op,rules,requestId:attempt?.id,waitFor:watch&&state&&!broken?notice:undefined,
     code:op==='create'?undefined:room,name:profile.name,avatar:profile.avatar,autoNick:profile.autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(room),
-    action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version}),
+    action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version,
+    seenReplay:state?.code===room?receivedReplay?.id:undefined}),
    signal:controller.signal||globalThis.AbortSignal?.timeout?.(6500)
   })
   let profile=attempt?.candidates.shift()||{name,avatar,autoNick}
@@ -5294,6 +5756,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    }else rememberProfile(me.name,me.avatar,data.autoNick)
   }
   if(edit){pop('');toast('资料已保存')}
+  rememberReplay(data)
   if(JSON.stringify(state)!==JSON.stringify(data)){
    if(state?.version!==data.version)selected=undefined
    if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]

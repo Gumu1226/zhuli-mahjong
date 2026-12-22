@@ -15,7 +15,7 @@ function compass(g,d,left,ask=false){
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
- const turn=ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
  const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())
@@ -182,7 +182,7 @@ function board(g){
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
  const guide=demo&&$('.scenes')?.hidden
- const badge=demo?group('translate('+bx+' '+by+')',
+ const badge=demo&&!g.review?group('translate('+bx+' '+by+')',
   rect(-9,-27,247,55,skin==='silk'?5:27,tint().dim,'opacity=".89"')+
   path(guide?'M10 -2H38M10 -9H38M13 7L24 15L35 7':'M10 7H38M10 14H38M13 -4L24 -12L35 -4','none',edge(tint().trim,3))+
   txt(51,9,guide?'展开底栏':'收起底栏',25,'#fffbea','sans-serif',630,'start')+

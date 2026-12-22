@@ -31,7 +31,7 @@ function bridgeHand(g,layout){
 // Retain the tablecloth, vector tile library and stable touch targets between
 // actions. Replacing a pressed button between taps can lose the second tap on iOS.
 function mountTable(g,layout,art,pieces,buttons,ui,announce){
- const key=geometry+skin
+ const key=geometry+skin+(g.review?'review':'')
  const faces=pieces.join('')
  const field=$('.fieldLayer')
  const layers=[['.fieldLayer',art],['.handLayer',faces],['.portraitLayer',portraits(g)],
@@ -41,7 +41,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+(use3D?group('',bg,'class="matArt"'):bg)+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
   const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
-  const controls=toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
+  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -72,6 +72,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
  }
  if(table3D?.hasMotion())releasedIndex=-1
  else bridgeHand(g,layout)
+ if(g.review)return
  for(const {x,i} of layout){
   const key=$('[data-pick="'+i+'"]')
   const left=(x-step/2)/16+'%'
@@ -83,6 +84,10 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
 
 function render(){
  const g=state,p=g.players[g.me],phase=g.phase
+ if(playback){
+  if(phase==='end')return
+  stopPlayback()
+ }
  // Reuse this frame's waits and geometry for the tips, dialog and hit targets.
  const listen=(hints||layer==='waiting')&&!p.won&&(phase==='play'||phase==='ask')?waits(g,selected):[]
 

@@ -7,6 +7,7 @@ root.addEventListener('click',e=>{
   return
  }
  if(b.disabled)return
+ if(playback)return playbackCommand(b.dataset.ui)
  if(['sound','music','ambient','haptic','softer','louder','sayTiles','voiceTry'].includes(b.dataset.ui)||
     b.dataset.ui?.startsWith('voice-'))return toggle(b.dataset.ui)
  if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
@@ -21,6 +22,8 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||
+    ['reviewRecord','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
  if(id==='postcard'&&state?.phase==='end')return pop('postcard')
  if(id==='showNames'&&layer==='postcard')return printPanel($('#overlay'),false,!reportJob?.show)
  if(id==='sharePrint'&&layer==='postcard')return sharePrint()
@@ -73,6 +76,13 @@ root.addEventListener('click',e=>{
 })
 
 root.addEventListener('keydown',e=>{
+ if(playback){
+  if(e.key==='Escape')leavePlayback()
+  else if(e.target?.tagName!=='INPUT'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();playbackCommand(e.key==='ArrowLeft'?'rewind':'advance')
+  }
+  return
+ }
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
  if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';return pop('')}
  if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}

@@ -30,7 +30,7 @@ function swapBoard(g){
  const target=['','下家','对家','上家'][g.direction]
  const from=['','上家','对家','下家'][g.direction]
  const head=waiting?'换三张':'选定缺门'
- const desc=waiting?(locked?'已确认 · 等待其他人 '+ready+'/4':'选择同花色的三张牌　'+picks.length+'/3'):g.actions.length?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
+ const desc=waiting?(g.review?'本局换出的三张牌':locked?'已确认 · 等待其他人 '+ready+'/4':'选择同花色的三张牌　'+picks.length+'/3'):g.actions.length||g.review?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
  const {span,mid}=arena(),c=tint()
  const low=span<333,scale=low?Math.min(1,(span-2)/155):Math.min(1.23,(span-25)/335)
  const cx=low&&!waiting?Math.min(800,857-padR):800

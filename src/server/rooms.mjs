@@ -2,6 +2,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
+  const reelId=()=>randomBytes(12).toString("hex");
   // Request IDs authorize seat recovery. Keep only digests, and retain a bounded
   // record of retired IDs so a delayed retry cannot create a replacement seat.
   const entries = new Map(), retired = new Map();
@@ -206,7 +207,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       } else if (op === "vote") {
         check(version === g.version, "牌局已更新，请重新确认");
         vote(g,p,body.yes,deal);
-        if(g.phase==="swap")g.version++;
+        if(g.phase==="swap"){g.version++;recordTurn(g,reelId)}
       } else if(op === "leave") {
         check(g.phase==="wait" && version===g.version,"开局后保留座位");
         retire(p);
@@ -218,6 +219,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
         check(version === g.version, "牌局已更新，请重新操作");
         const phase = g.phase;
         act(g, p, action, deal, direction);
+        recordTurn(g,reelId,p.i,action);
         if (phase !== g.phase || phase === "play") g.version++;
       } else check(fresh || op === "state", "未知请求");
       const now=clock();
@@ -235,7 +237,8 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       if (!saturated) res.setHeader("X-Table-Seq",String(g.sequence || 0));
       res.end(
         // Only this seat needs to know whether its nickname was generated.
-        JSON.stringify({ ...project(g, p, clock()), autoNick: p.autoNick, token: fresh ? token : undefined }),
+        JSON.stringify({ ...project(g, p, clock()), replay:seatReel(g,p.i,body.seenReplay),
+          autoNick: p.autoNick, token: fresh ? token : undefined }),
       );
     } catch (e) {
       res.statusCode = 400;

@@ -47,7 +47,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({op,rules,requestId:attempt?.id,waitFor:watch&&state&&!broken?notice:undefined,
     code:op==='create'?undefined:room,name:profile.name,avatar:profile.avatar,autoNick:profile.autoNick||undefined,profileVersion:edit?action.profileVersion:undefined,token:fresh?undefined:token(room),
-    action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version}),
+    action:op==='act'?action:undefined,yes:op==='vote'?action:undefined,version:state?.version,
+    seenReplay:state?.code===room?receivedReplay?.id:undefined}),
    signal:controller.signal||globalThis.AbortSignal?.timeout?.(6500)
   })
   let profile=attempt?.candidates.shift()||{name,avatar,autoNick}
@@ -93,6 +94,7 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
    }else rememberProfile(me.name,me.avatar,data.autoNick)
   }
   if(edit){pop('');toast('资料已保存')}
+  rememberReplay(data)
   if(JSON.stringify(state)!==JSON.stringify(data)){
    if(state?.version!==data.version)selected=undefined
    if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]

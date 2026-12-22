@@ -91,7 +91,8 @@ function fitTable(){
  set('hub-w',hubW/16+'cqw')
  set('hub-h',hubH/16+'cqw')
  set('hub-y',mid/16+'cqw')
- if(state&&!['wait','end'].includes(state.phase))render()
+ if(playback)drawPlayback()
+ else if(state&&!['wait','end'].includes(state.phase))render()
 }
 function watchTable(){
  const viewport=globalThis.visualViewport

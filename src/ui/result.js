@@ -36,6 +36,7 @@ function myResult(g,card){
  return '<section class="myAward" aria-label="我的结算"><div class="awardLabel">'+
   (badge?'<span>'+badge+'</span>':'')+scope+'</div><div class="awardPoints'+(value<0?' debt':'')+'">'+signed(value)+'<small> 分</small></div>'+
   '<div class="awardCaption">'+safe(lead)+'</div><div class="awardTools">'+
+   (receivedReplay?.key?btn('currentReplay','复盘'):'')+
    btn('postcard',symbol('M6 10H4Q3 10 3 12V20H21V12Q21 10 20 10H18M12 15V2M7 7L12 2L17 7')+'分享战报','printAction')+'</div></section>'
 }
 function profitBreakdown(g){

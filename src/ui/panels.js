@@ -58,6 +58,14 @@ function pop(k,keep=false,listening){
  $('#desk').inert=!!k
  if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='archive')return archiveDialog(panel)
+ if(k==='erase'){
+  const all=pendingDelete==='*'
+  panel.innerHTML='<div class="menu eraseBox" role="dialog" aria-modal="true" aria-label="删除确认"><h3>'+
+   (all?'清空本机战绩？':'删除这局战绩？')+'</h3><div class="read">'+(all?'全部战绩和复盘':'本局得分和复盘')+
+   '将从本浏览器移除，无法撤销。</div><div class="navrow">'+btn('close','取消')+btn('confirmDelete','确认删除','win')+'</div></div>'
+  return
+ }
  if(k==='postcard')return printPanel(panel,keep,keep&&!!reportJob?.show)
  if(k==='setup')return roomEditor(panel)
  if(k==='profile'){
