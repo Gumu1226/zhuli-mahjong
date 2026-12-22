@@ -12,7 +12,7 @@
 #jade .panel .setupBox button{padding:.25em .5em;font:600 clamp(12px,1.84cqw,25px)/1.18 system-ui;min-height:0;min-width:0;white-space:nowrap;letter-spacing:0;box-shadow:none;border-radius:min(var(--curve),1.22cqw)}
 #jade .panel .setupTop button{padding-inline:2cqw;min-height:clamp(36px,5.1cqw,67px);border-radius:var(--curve)}
 #jade .setupBody{display:grid;grid-template-columns:20% 1fr;grid-template-rows:minmax(0,1fr);gap:2cqw;padding-top:var(--space);flex:1;min-height:145px}
-#jade .setupBody :is(.categories,.options){display:grid;gap:var(--space);grid-template-rows:repeat(4,minmax(0,1fr))}
+#jade .setupBody :is(.categories,.options){display:grid;gap:var(--space);grid-auto-rows:minmax(0,1fr)}
 #jade .setupBody .categories{border-right:1px solid var(--edge);padding-right:1.6cqw}
 #jade .panel .setupBody .categories button{border-color:transparent;background:transparent;color:var(--muted)}
 #jade .panel .setupBody .categories button:last-child{font-size:clamp(11px,1.55cqw,22px);font-weight:400;text-decoration:underline;text-underline-offset:.3em}
@@ -21,7 +21,7 @@
 #jade .optionRow b{align-self:center;color:var(--paper);font-size:clamp(12px,1.9cqw,25px);letter-spacing:.12em}
 #jade .optionRow>div{display:flex;gap:.78cqw}
 #jade .optionRow button{flex:1}
-#jade .setupBody .options.checks{grid-template-rows:repeat(3,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr))}
+#jade .setupBody .options.checks{grid-template-columns:repeat(2,minmax(0,1fr))}
 #jade .panel .setupBox .flag{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.65cqw;padding-inline:1.12cqw;white-space:normal}
 #jade .panel .setupBox .flag[aria-pressed=true]{border-color:var(--tint);background:var(--surf)}
 #jade .flag small,#jade .fixedFans{display:block;font-size:clamp(10px,1.38cqw,19px);font-weight:450;line-height:1.32;color:var(--muted);margin-top:.25cqw}

@@ -47,6 +47,10 @@ function finishMotion(g){
  // physical push before swapping the desk for the result sheet.
  const layout=cardLayout(g)
  if(!table3D.update(g,layout))return false
+ // The normal mount is skipped during the last push. Show the same public
+ // win faces and settled portraits here before the results replace the desk.
+ $('.fieldLayer').innerHTML=board(g)
+ $('.portraitLayer').innerHTML=portraits(g)
  $('.moveLayer')?.replaceChildren?.()
  root.setAttribute('data-finishing','')
  const timer=setTimeout(()=>{

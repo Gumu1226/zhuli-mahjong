@@ -1,4 +1,4 @@
-export function server(deal, direction, clock = Date.now, site = false, release, waitMs=3400) {
+export function server(deal, roll, clock = Date.now, site = false, release, waitMs=3400) {
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
@@ -252,7 +252,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       } else if (op === "act") {
         check(version === g.version, "牌局已更新，请重新操作");
         const phase = g.phase;
-        act(g, p, action, deal, direction);
+        act(g, p, action, deal, roll);
         recordTurn(g,reelId,p.i,action);
         if (phase !== g.phase || phase === "play") g.version++;
       } else check(fresh || op === "state", "未知请求");

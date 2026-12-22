@@ -25,6 +25,11 @@ def play(pages, origin):
         for i in range(3):
             page.locator(f'[data-pick="{i}"]').tap()
         page.get_by_role('button', name='确认换牌').tap()
+    roll = dealer.locator('[data-a="摇骰子"]')
+    expect(roll).to_be_enabled()
+    for page in pages[1:]:
+        expect(page.locator('[data-a="摇骰子"]:enabled')).to_have_count(0)
+    roll.tap()
     for page in pages:
         page.get_by_role('button', name='缺筒' if page == dealer else '缺条').tap()
     expect(viewer.locator('.turnIndicator')).to_be_visible()
@@ -117,6 +122,11 @@ def playback(page, original, exchanged, before):
             advance.tap()
         expect(slider).to_have_value(str(i))
         expect(bar.locator('.scrub span')).to_contain_text(event)
+        if i == 1:
+            assert before['replay']['frames'][i][12] == [2, 4]
+            expect(page.locator('.swapTray .diceResult[data-dice="2,4"]')).to_be_visible()
+        else:
+            expect(page.locator('.swapTray .diceResult')).to_have_count(0)
         expect(page.locator('#desk[inert]')).to_have_count(1)
         expect(page.locator('#desk .handKey:enabled, #desk [data-a]:enabled')).to_have_count(0)
         expect(page.locator('.discardTile')).to_have_count(int(i >= 3))

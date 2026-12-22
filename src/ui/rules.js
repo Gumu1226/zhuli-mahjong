@@ -2,12 +2,13 @@
 const roomOptions = [
  ['rounds','局数',[[1,'1 局'],[4,'4 局'],[8,'8 局'],[16,'16 局']]],
  ['cumulative','计分',[[true,'整场累计'],[false,'每局独立']]],
+ ['basePoints','底分',[[1,'1 分'],[5,'5 分'],[10,'10 分']]],
  ['cap','封顶',[[3,'3 番'],[4,'4 番'],[5,'5 番']]],
- ['self','自摸',[['base','加底 · 每家 +1 分'],['fan','加番 · 封顶前 +1 番']]]
+ ['self','自摸',[['base',n=>'加底 · 每家 +'+n+' 分'],['fan','加番 · 封顶前 +1 番']]]
 ]
 const roomExtras = [
  [
-  ['kong','刮风下雨','直杠 2，暗杠各 2，补杠各 1'],
+  ['kong','刮风下雨',n=>'直杠 '+2*n+'，暗杠各 '+2*n+'，补杠各 '+n],
   ['rob','抢杠胡','可抢补杠，胡牌加 1 番'],
   ['transfer','呼叫转移','杠后点炮，连杠分给胡家'],
   ['refund','退税','流局未听，退回未转移杠分'],
@@ -39,11 +40,13 @@ function chosenRules(r){
  return out
 }
 function roomSummary(r){
- return r.rounds+' 局'+(r.cumulative?'累计':'独立')+' · '+r.cap+' 番封顶 · 自摸'+(r.self==='fan'?'加番':'加底')
+ return r.rounds+' 局'+(r.cumulative?'累计':'独立')+' · '+r.cap+' 番封顶 · 自摸'+(r.self==='fan'?'加番':'加底')+' · 底分 '+(r.basePoints??1)+' 分'
 }
 function roomCard(r){
  const list=roomExtras.flat()
- return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div><em>固定</em>换三张 · 定缺 · 一炮多响</div>'+
+ return '<div class="roomCard"><b>'+roomSummary(r)+'</b><div><em>固定</em>换三张由庄家摇骰定向 · 定缺 · 一炮多响</div>'+
+  '<div><em>观战</em>自己胡牌后可切换视角，查看其他玩家的手牌</div>'+
+  (r.rounds>1?'<div><em>下局</em>首胡坐庄，首批多响由点炮者坐庄，流局连庄</div>':'')+
   [true,false].map(on=>{
     const names=list.filter(([k])=>r[k]===on).map(([,n])=>n)
     return names.length?'<div><em>'+(on?'开启':'关闭')+'</em><span>'+names.join('、')+'</span></div>':''
@@ -58,17 +61,18 @@ function roomGuide(text){
 }
 function roomEditor(panel){
  const r=chosenRules(draftRoom)
+ const captionFor=t=>typeof t==='function'?t(r.basePoints):t
  const choice=(key,label,on,disabled=false,cls='')=>'<button type="button" class="'+cls+'" data-ui="cfg-'+key+'" aria-pressed="'+on+'"'+(disabled?' disabled':'')+'>'+label+'</button>'
  const tabs=['基本设置','杠与流局','番种加成']
  const nav=tabs.map((name,i)=>choice('page-'+i,name,i===roomTab)).join('')
  let body
  if(roomTab===0){
   body=roomOptions.map(([key,label,options])=>'<div class="optionRow" role="group" aria-label="'+label+'"><b>'+label+'</b><div>'+
-   options.map(([v,t],i)=>choice(key+'-'+i,t,r[key]===v,blockedRule(r,key))).join('')+'</div></div>').join('')
+   options.map(([v,t],i)=>choice(key+'-'+i,captionFor(t),r[key]===v,blockedRule(r,key))).join('')+'</div></div>').join('')
  }else{
   body=roomExtras[roomTab-1].map(([key,label,note])=>{
    const locked=blockedRule(r,key)
-   return choice(key,'<span><b>'+label+'</b><small>'+(locked?'需先开启刮风下雨':note)+'</small></span><i aria-hidden="true"></i>',r[key],locked,'flag')
+   return choice(key,'<span><b>'+label+'</b><small>'+(locked?'需先开启刮风下雨':captionFor(note))+'</small></span><i aria-hidden="true"></i>',r[key],locked,'flag')
   }).join('')
   if(roomTab===2)body+='<div class="fixedFans">平胡 0 番 · 碰碰胡 1 番<br>七对 2 番 · 清一色加 2 番</div>'
  }

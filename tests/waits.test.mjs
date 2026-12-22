@@ -15,7 +15,9 @@ function beforeKong(){
  const g={phase:'wait',rules:roomRules(),wall:[],log:[],players:Array.from('甲乙丙丁',
   (name,i)=>({name,i,hand:[],river:[],meld:[],points:0}))}
  const move=(i,a)=>act(g,g.players[i],a,robFixture,()=>1)
- for(const a of ['准备','换0,1,2','缺2'])for(const {i} of g.players)move(i,!i&&a==='缺2'?'缺1':a)
+ for(const a of ['准备','换0,1,2'])for(const {i} of g.players)move(i,a)
+ move(0,'摇骰子')
+ for(const {i} of g.players)move(i,i?'缺2':'缺1')
  for(const [i,a] of [[0,'打0'],[1,'碰'],[2,'过'],[3,'过'],[1,'打14'],[2,'打26'],[3,'打25'],[0,'打15']])move(i,a)
  return {move,view:i=>project(g,g.players[i])}
 }
@@ -37,16 +39,11 @@ for(const reply of ['过','胡'])test('抢杠待决及末家选择'+reply+'后�
  assert(!result.rob)
  if(reply==='胡'){
   assert.equal(owner.river.at(-1),0)
-  assert.equal(result.hand.length,14)
-  // 牌墙剩余部分随机。丙若恰好摸到听张，即使预览打掉它，
-  // 这张牌也已经公开给自己，剩余可摸数要减一。
-  const drawn=result.hand[13]
-  const name=(drawn%9+1)+'万筒条'[Math.floor(drawn/9)]
-  const remaining=after.map(mark=>{
-   const [face,n]=mark.split('×')
-   return face===name?face+'×'+(Number(n)-1):mark
-  }).filter(mark=>!mark.endsWith('×0'))
-  assert.deepEqual(waits(result,13),remaining)
+  // 丁单独抢杠胡，丁的下家甲摸牌，丙的听牌不变。
+  assert.equal(result.turn,0)
+  assert.equal(view(0).hand.at(-1),18)
+  assert.equal(result.hand.length,13)
+  assert.deepEqual(waits(result),after)
  }else{
   assert.equal(owner.meld[0].kind,'补杠')
   assert.deepEqual(waits(result),after)
@@ -61,6 +58,32 @@ test('已有一家抢杠胡，另一家待回应时仍扣除第四张',()=>{
  assert.deepEqual(waits(view(2)),['4万×3','7万×3'])
  assert(view(3).actions.includes('胡'))
  assert(!waits(view(3)).includes('1万×1'))
+ assert(!view(2).watchHands)
+ const left=view(1).left
+ move(3,'胡')
+ const owner=view(1)
+ assert.equal(owner.turn,1)
+ assert.equal(owner.left,left-1)
+ assert.equal(owner.hand.at(-1),18)
+ assert.deepEqual(owner.actions,['打18'])
+ assert.deepEqual(owner.players.map(p=>p.winTile),[undefined,undefined,0,0])
+ for(const i of [0,1,2,3]){
+  const s=view(i)
+  assert(s.players.every(p=>!('hand' in p)))
+  if(i>=2)assert.deepEqual(s.watchHands[1].hand,owner.hand)
+  else assert(!s.watchHands)
+ }
+ move(1,'打18')
+ move(0,'胡')
+ for(const i of [0,1,2,3]){
+  const s=view(i)
+  assert.equal(s.phase,'end')
+  assert.equal(s.left,left-1)
+  assert.equal(s.nextDealer,1)
+  assert(!s.watchHands)
+  assert.deepEqual(s.players.map(p=>p.hand),[0,1,2,3].map(j=>view(j).hand))
+  assert.deepEqual(s.players[1].meld,[{kind:'碰',t:0}])
+ }
 })
 
 test('选牌预览仍扣除拟打的牌，普通出牌只扣一次，其他人的暗牌不计',()=>{

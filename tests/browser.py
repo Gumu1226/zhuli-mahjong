@@ -101,6 +101,45 @@ def lost_entry(browser,origin):
     finally:
         for p in pages:p.context.close()
 
+def check_deal(page, seat, rnd, dealer):
+    counts=[14 if i==dealer else 13 for i in range(4)]
+    expect(page.locator('.handKey')).to_have_count(counts[seat])
+    expect(page.locator('.boardFaces .portrait.banker')).to_have_count(1)
+    expect(page.locator(f'.boardFaces .portrait.banker.at{(dealer-seat)%4}')).to_be_visible()
+    s=state(page)
+    assert s['me']==seat and s['round']==rnd and s['phase']=='swap'
+    assert s['dealer']==s['turn']==dealer
+    assert 'watchHands' not in s and all('hand' not in q for q in s['players'])
+    assert len(s['hand'])==counts[seat] and [q['n'] for q in s['players']]==counts
+    return s
+
+
+def roll_dice(pages, dealer, reload=False):
+    button='[data-a="摇骰子"]'
+    opener=pages[dealer]
+    expect(opener.locator(button)).to_be_visible()
+    if reload:
+        opener.reload()
+        expect(opener.locator(button)).to_be_visible()
+    for i,p in enumerate(pages):
+        s=state(p)
+        assert s['phase']=='swap' and s['dealer']==dealer and len(s['offer'])==3
+        assert 'direction' not in s and 'dice' not in s
+        assert s['actions']==(['摇骰子'] if i==dealer else [])
+        if i!=dealer:
+            expect(p.locator(button)).to_have_count(0)
+            assert 'error' in state(p,op='act',version=s['version'],action='摇骰子')
+    opener.locator(button).tap()
+    expect(opener.locator('.suitChoice').first).to_be_visible()
+
+
+def first_winner(page, expected):
+    s=state(page)
+    first=next(row for row in s['ledger'] if row['kind']=='胡牌')
+    assert first['winner']==expected==s['nextDealer']
+    return first['winner']
+
+
 def game(browser,fixture):
     errors=[]
     with subprocess.Popen(['node','tests/fixture.mjs' if fixture else 'server.mjs'],env=dict(os.environ,HOST='127.0.0.1',PORT='18788'),stdout=subprocess.PIPE,text=True) as proc:
@@ -120,6 +159,7 @@ def game(browser,fixture):
                 for k in [11,12,13]:
                     solo.locator('[data-pick="'+str(k)+'"]').tap()
                 click(solo,'确认换牌')
+                solo.locator('[data-a="摇骰子"]').tap()
                 click(solo,'缺条')
                 solo.locator('[data-pick="10"]').tap()
                 click(solo,'打出 8筒')
@@ -219,14 +259,14 @@ def game(browser,fixture):
                 click(p,'准备')
                 expect(p.locator('.seat').nth(i)).to_contain_text('已准备' if i<3 else '换牌中')
             for i,p in enumerate(pages):
-                expect(p.locator('.handKey')).to_have_count(13+(i==0))
+                s=check_deal(p,i,1,0)
                 assert p.evaluate("""() => {
                   const f=document.querySelector('.floor').getBoundingClientRect()
                   const keys=[...document.querySelectorAll('.handKey')].map(v=>v.getBoundingClientRect()).sort((a,b)=>a.left-b.left)
                   return f.left>=-1 && f.right<=innerWidth+1 && f.bottom<=innerHeight+1 && keys.every((v,i)=>v.width>=28 && v.height>=40 && v.bottom<=f.bottom+1 && (!i || v.left>=keys[i-1].right-0.2))
                 }""")
-                s=state(p)
-                assert s['phase']=='swap' and s['offer']==[]
+                assert s['offer']==[]
+                assert 'dice' not in s and 'direction' not in s
                 if i==0:
                     p.locator('.selfEdit').tap()
                     p.locator('#profileName').fill('白露')
@@ -249,13 +289,22 @@ def game(browser,fixture):
                     expect(p.locator(f'.boardFaces .at0.portrait.p{avatars[i]}')).to_be_visible()
                     assert state(p)['offer']==ids and state(p)['actions']==[]
                     assert state(d)['offer']==[]
+            roll_dice(pages,0,reload=True)
             for i,p in enumerate(pages):
                 expect(p.locator('.seat').nth(i)).to_contain_text('定缺中')
                 expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 expect(p.locator('.handKey')).to_have_count(13+(i==0))
                 s=state(p)
                 assert [q['avatar'] for q in s['players']]==avatars
-                assert set(s)==set('code phase version profileVersion turn left log me hand actions players direction ledger round rules'.split())
+                assert set(s)==set('code phase version profileVersion dealer turn left log me hand actions players direction dice ledger round rules'.split())
+                if i==0:
+                    dice=s['dice']
+                    assert len(dice)==2 and all(type(n) is int and 1<=n<=6 for n in dice)
+                    if fixture: assert dice==[2,4]
+                    p.reload()
+                    expect(p.locator('.seat').nth(i)).to_contain_text('定缺中')
+                    s=state(p)
+                assert s['dice']==dice and s['direction']==(2 if sum(dice)%2 else 3 if sum(dice)%4==0 else 1)
                 assert all(set(q)<=set('name avatar ready online points total won river n chosen missing meld'.split()) for q in s['players'])
                 assert 'error' in state(p,token='0'*64)
                 assert 'error' in state(p,op='join',name='竹0')
@@ -263,6 +312,7 @@ def game(browser,fixture):
                 click(p,'缺筒' if not i else '缺条')
                 expect(p.locator('.seat').nth(i)).to_contain_text('缺筒' if not i else '缺条')
             s=state(b)
+            assert 'dice' not in s and 'direction' not in s
             # Local presentation preferences may change while a live hand is in progress.
             click(b,'设置')
             b.locator('.choices [data-ui="look-silk"]').tap()
@@ -335,6 +385,7 @@ def game(browser,fixture):
                     expect(p.locator('h2')).to_contain_text('本局结算')
                     assert [q['points'] for q in state(p)['players']]==[-11,1,10,0]
                 local_frame(d,'result')
+                dealer=first_winner(d,1)
                 for p in pages:
                     click(p,'得分明细')
                     expect(p.locator('.bill')).to_have_count(3)
@@ -347,45 +398,54 @@ def game(browser,fixture):
                         click(p,'返回')
                     click(p,'返回')
                     click(p,'再来一局')
-                for i,p in enumerate(pages):
-                    expect(p.locator('.handKey')).to_have_count(14 if i==0 else 13)
-                    assert state(p)['round']==2
-                    assert [q['total'] for q in state(p)['players']]==[-11,1,10,0]
-                # Three further real rounds with deterministic hands. Exercise all
-                # four seat tokens, the end-of-match stop and history after reload.
+                # The fixture is dealt in dealer order. Scores stay with each seat.
+                totals=[-11,1,10,0]
                 for rnd in (2,3,4):
-                    for p in pages:
-                        expect(p.locator('.handKey')).to_have_count(14 if p==a else 13)
+                    opener,second,third,fourth=pages[dealer:]+pages[:dealer]
+                    for i,p in enumerate(pages):
+                        s=check_deal(p,i,rnd,dealer)
+                        assert [q['total'] for q in s['players']]==totals
                         for k in (0,1,2):p.locator('[data-pick="'+str(k)+'"]').tap()
                         click(p,'确认换牌')
-                    for p in pages:click(p,'缺筒' if p==a else '缺条')
-                    tile=a.locator('.handKey:enabled').first
-                    tile.tap()
-                    a.locator('[data-a="打0"]').tap()
-                    click(b,'胡')
-                    click(c,'自摸')
-                    click(d,'自摸')
+                    roll_dice(pages,dealer)
+                    for p in pages:click(p,'缺筒' if p==opener else '缺条')
+                    expect(opener.locator('.handKey:enabled').first).to_be_visible()
+                    for i,p in enumerate(pages):
+                        s=state(p)
+                        assert s['phase']=='play' and s['turn']==s['dealer']==dealer
+                        assert ('打0' in s['actions'] if i==dealer else s['actions']==[])
+                    opener.locator('.handKey:enabled').first.tap()
+                    opener.locator('[data-a="打0"]').tap()
+                    expect(second.locator('[data-a="胡"]')).to_be_visible()
+                    assert state(second)['last']=={'i':dealer,'t':0}
+                    click(second,'胡')
+                    click(third,'自摸')
+                    click(fourth,'自摸')
+                    for offset,points in enumerate((-11,1,10,0)):
+                        totals[(dealer+offset)%4]+=points
+                    expect(fourth.locator('[data-ui=ledger]')).to_be_visible()
+                    if rnd<4:dealer=first_winner(fourth,pages.index(second))
                     for p in pages:
                         expect(p.locator('[data-ui=ledger]')).to_be_visible()
-                        assert [q['total'] for q in state(p)['players']]==[-11*rnd,rnd,10*rnd,0]
+                        assert [q['total'] for q in state(p)['players']]==totals
                         if rnd<4:click(p,'再来一局')
                 b.reload()
                 expect(b.locator('.cap h2')).to_contain_text('本场结算')
                 expect(b.locator('[data-ui=vote]')).to_have_count(0)
-                expect(b.locator('.scoreList .guest').first).to_contain_text('竹2')
+                expect(b.locator('.scoreList .guest .place')).to_have_text(['1']*4)
                 local_frame(b,'final')
                 click(b,'各局战绩')
                 expect(b.locator('details')).to_have_count(4)
-                expect(b.locator('.overall')).to_contain_text('-44')
+                expect(b.locator('.overall b')).to_have_text(['累计','0','0','0','0'])
                 local_frame(b,'finalScore')
                 b.locator('summary.scoreGrid').first.tap()
                 expect(b.locator('details[open] .bill')).to_have_count(3)
                 expect(b.locator('details[open] .bill').first).to_contain_text('白露 点炮付 1 分')
-                a.locator('.soundspot [data-ui=profile]').tap()
+                a.locator('.scoreList .guestFace[data-ui=profile]').tap()
                 a.locator('#profileName').fill('青露')
                 click(a,'保存')
                 expect(b.locator('details[open] .bill').first).to_contain_text('青露 点炮付 1 分')
-                expect(b.locator('.overall')).to_contain_text('-44')
+                expect(b.locator('.overall b')).to_have_text(['累计','0','0','0','0'])
                 assert 'error' in state(b,op='vote',yes=True,version=state(b)['version'])
                 print('PASS match of four hands, reconnect, ranking, ledger and hard stop',flush=True)
             for p in pages:
@@ -419,6 +479,7 @@ def rob_match(browser):
             for p in pages:
                 for i in range(3):p.locator('[data-pick="'+str(i)+'"]').tap()
                 click(p,'确认换牌')
+            roll_dice(pages,0)
             for p in pages:click(p,'缺筒' if p==a else '缺条')
             def play(p,face):
                 p.locator('.handKey:enabled[aria-label="'+face+'"]').first.tap()
@@ -441,6 +502,8 @@ def rob_match(browser):
             local_frame(c,'rob')
             click(c,'抢杠胡')
             expect(c.locator('.stat')).to_contain_text('已回应')
+            pending=state(c)
+            assert 'watchHands' not in pending
             c.locator('[data-ui=waiting]').tap()
             expect(c.locator('.waitingBox .waitTile')).to_have_count(2)
             expect(c.locator('.waitingBox [aria-label="1万"]')).to_have_count(0)
@@ -452,9 +515,37 @@ def rob_match(browser):
             q=state(c)
             assert [p['points'] for p in q['players']]==[0,-4,2,2]
             assert q['players'][1]['meld']==[dict(kind='碰',t=0)]
-            assert q['turn']==0 and q['actions']==[] and not q['rules']['cumulative']
+            assert q['turn']==1 and q['actions']==[] and not q['rules']['cumulative']
+            assert q['left']==pending['left']-1
+            views=[state(p) for p in pages]
+            assert views[1]['actions']==['打18'] and views[1]['hand'][-1]==18
+            assert views[0]['actions']==[]
+            for i,p in enumerate(pages):
+                expect(p.locator('.winTile[data-kind="0"]')).to_have_count(2)
+                s=views[i]
+                assert all('hand' not in player for player in s['players'])
+                if i in (2,3):
+                    assert [w['hand'] for w in s['watchHands']]==[v['hand'] for v in views]
+                else:
+                    assert 'watchHands' not in s
+            play(b,'1条')
+            click(a,'胡')
+            for p in pages:
+                expect(p.locator('.scoreList .huFace')).to_have_count(3)
+                expect(p.locator('.scoreList .openedTiles')).to_have_count(4)
+                expect(p.locator('.scoreList [data-seat-index="1"] .openTile[data-tile="0"]')).to_have_count(3)
+                for i in (2,3):
+                    row=p.locator(f'.scoreList [data-seat-index="{i}"]')
+                    expect(row.locator('.huFace[data-tile="0"]')).to_be_visible()
+                    expect(row.locator('.winExplain')).to_contain_text('抢杠胡')
+            ends=[state(p) for p in pages]
+            for s in ends:
+                assert s['phase']=='end' and s['left']==q['left'] and 'watchHands' not in s
+                assert [player['hand'] for player in s['players']]==[v['hand'] for v in ends]
+                assert s['players'][1]['meld']==[dict(kind='碰',t=0)]
+                assert [player.get('winTile') for player in s['players']]==[18,None,0,0]
             assert not errors,errors
-            print('PASS rules robbing a kong, two wins, midway reconnect and intact pung',flush=True)
+            print('PASS 双人抢杠后补杠者摸打，胡家观战，第三家胡后四家亮牌',flush=True)
         finally:
             for p in pages:p.context.close()
             proc.terminate()

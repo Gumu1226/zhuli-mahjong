@@ -126,14 +126,24 @@ def opening(page, frames):
 def exchange(page, direction, reduced=False):
     for index in (11, 12, 13):
         page.locator(f'.handKey[data-pick="{index}"]').tap()
-    # The practice timer uses Math.random to choose a direction. Restore it
-    # after the decision so it cannot influence subsequent practice examples.
-    page.evaluate("""d => {window.originalRandom=Math.random; Math.random=()=>(d-.5)/3}""", direction)
     page.get_by_role('button', name='确认换牌').tap()
+    # Drive both practice dice, leaving later samples random.
+    dice = {1: [2, 4], 2: [3, 4], 3: [2, 6]}[direction]
+    page.evaluate("""pair => {
+        window.originalRandom=Math.random
+        Math.random=()=>pair.length?(pair.shift()-.5)/6:originalRandom()
+    }""", dice)
     expect(page.locator('.handKey:enabled')).to_have_count(0)
-    page.clock.fast_forward(520)
     page.evaluate('samples.length=0')
-    page.clock.fast_forward(180)
+    page.locator('[data-a="摇骰子"]').tap()
+    if not reduced:
+        expect(page.locator('.diceRoll')).to_have_attribute('data-dice', ','.join(map(str, dice)))
+        page.clock.fast_forward(800)
+        expect(page.locator('.diceRoll[data-landed]')).to_be_visible()
+        page.evaluate('samples.length=0')
+        page.clock.fast_forward(500)
+    expect(page.locator('.diceRoll')).to_have_count(0)
+    expect(page.locator('.diceResult')).to_have_attribute('data-dice', ','.join(map(str, dice)))
     expect(page.locator('[data-a="缺2"]')).to_be_visible()
     page.evaluate('Math.random=originalRandom')
     assert page.evaluate('fixture.game.direction') == direction

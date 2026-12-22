@@ -27,7 +27,7 @@ function groups(h) {
   return groups(seq);
 }
 const defaultRoom = Object.freeze({
-  rounds: 4, cumulative: true, cap: 3, self: "base",
+  rounds: 4, cumulative: true, basePoints: 1, cap: 3, self: "base",
   kong: true, transfer: true, refund: true, rob: true,
   pig: true, ready: true, roots: true, hook: true,
   bloom: true, cannon: true, sea: true
@@ -36,7 +36,7 @@ export function roomRules(input = {}) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("房规格式错误");
   const rules = { ...defaultRoom };
   for (const [key, value] of Object.entries(input)) {
-    const allowed = { rounds:[1,4,8,16], cap:[3,4,5], self:["base","fan"] };
+    const allowed = { rounds:[1,4,8,16], basePoints:[1,5,10], cap:[3,4,5], self:["base","fan"] };
     if (!Object.hasOwn(defaultRoom, key) ||
         !(Object.hasOwn(allowed,key) ? allowed[key].includes(value) : typeof value === "boolean"))
       throw Error("房规选项无效");
@@ -92,6 +92,15 @@ export function score(p, extra, rules = defaultRoom, event = {}) {
   const paidFan = Math.min(rules.cap, fan);
   return {name: parts.join("·"), fan, paidFan, points: 2 ** paidFan};
 }
+// Each action in the exchange is locked before the shared roll.
+export function diceDirection(dice) {
+  const valid = n => Number.isInteger(n) && n >= 1 && n <= 6;
+  if (!Array.isArray(dice) || dice.length !== 2 || !valid(dice[0]) || !valid(dice[1]))
+    throw Error("换牌骰子点数错误");
+  const sum = dice[0] + dice[1];
+  if (sum % 2) return 2; // 单数换对家
+  return sum % 4 === 0 ? 3 : 1; // 4 的倍数换上家，其余偶数换下家
+}
 // Each action names three distinct positions in the player's unsorted hand.
 // Validation uses only the server hand. Equal faces still have distinct slots.
 function triples(hand) {
@@ -105,28 +114,30 @@ function triples(hand) {
   }
   return choices;
 }
-function exchange(g, p, a, direction) {
-  const ids = a.slice(1).split(",").map(Number);
-  if (g.players.some(q=>q!==p && !q.offer)) {
-    p.offer=ids;
-    return;
-  }
-  const step=direction();
-  if (![1,2,3].includes(step)) throw Error("换牌方向错误");
-  const slots=g.players.map(q=>q===p?ids:q.offer);
+function exchange(g, roll) {
+  // Older saved games supply just the direction. Never invent dice for them.
+  const result=roll();
+  const step=[1,2,3].includes(result) ? result : diceDirection(result);
+  const slots=g.players.map(q=>q.offer);
   const packets=g.players.map((q,i)=>slots[i].map(k=>q.hand[k]));
   // All hands are read before mutating any hand.
   const hands=g.players.map((q,i)=>q.hand.filter((_,k)=>!slots[i].includes(k))
     .concat(packets[(i+4-step)%4]));
   g.players.forEach((q,i)=>{q.hand=hands[i];delete q.offer});
   g.direction=step;
-  g.log.push("换三张 · 换给"+["","下家","对家","上家"][step]);
+  if (Array.isArray(result)) g.dice=result.slice();
+  else delete g.dice;
+  const detail=g.dice ? ` · 骰子 ${g.dice[0]} + ${g.dice[1]} = ${g.dice[0]+g.dice[1]}` : "";
+  g.log.push("换三张 · 换给"+["","下家","对家","上家"][step]+detail);
   g.phase="choose";
 }
 export function actions(g, p) {
   if (p.won) return [];
   if (g.phase === "wait") return p.ready ? ["取消准备"] : ["准备"];
-  if (g.phase === "swap") return p.offer ? [] : triples(p.hand);
+  if (g.phase === "swap") {
+    if (!p.offer) return triples(p.hand);
+    return p.i === (g.dealer ?? 0) && g.players.every(q=>q.offer) ? ["摇骰子"] : [];
+  }
   if (g.phase === "choose")
     return p.missing == null ? ["缺0", "缺1", "缺2"] : [];
   const h = p.hand,
@@ -166,6 +177,9 @@ function draw(g, p, kong = false) {
 // A ledger row always means each payer paid exactly amount to winner.
 // No tile values or private hands are kept in this public accounting data.
 const settings = g => g.rules || defaultRoom;
+// Only new charges convert units to points. Transfers and refunds reuse
+// actual ledger amounts, including in older games with a one-point base.
+const stake = g => settings(g).basePoints ?? defaultRoom.basePoints;
 const activeOthers = (g,p) => g.players.filter(q => q !== p && !q.won);
 function post(g, kind, winner, payers, amount, detail = {}) {
   if (!amount || !payers.length) return;
@@ -180,7 +194,7 @@ function post(g, kind, winner, payers, amount, detail = {}) {
 
 function awardKong(g,p,kind,source) {
   const payers = source ? [source] : activeOthers(g,p);
-  const amount = kind === "补杠" ? 1 : 2;
+  const amount = (kind === "补杠" ? 1 : 2) * stake(g);
   const row = settings(g).kong && post(g,kind,p,payers,amount);
   // Preserve the chain even at a table without kong payments: bloom and
   // cannon are independent scoring options.
@@ -231,16 +245,16 @@ function settleDraw(g) {
     }
   }
   if (rules.pig) {
-    for (const q of live) if (!pigs.has(q)) post(g,"查花猪",q,[...pigs],2**rules.cap);
+    for (const q of live) if (!pigs.has(q)) post(g,"查花猪",q,[...pigs],2**rules.cap * stake(g));
   }
   if (rules.ready) {
     // A flower pig already penalized does not also pay for not listening.
     const owing = live.filter(q=>!waits.get(q) && !(rules.pig && pigs.has(q)));
-    for (const q of live) if (waits.get(q)) post(g,"查大叫",q,owing,waits.get(q));
+    for (const q of live) if (waits.get(q)) post(g,"查大叫",q,owing,waits.get(q) * stake(g));
   }
 }
 
-function advance(g) {
+function advance(g, next = (g.turn + 1) % 4) {
   delete g.chain;
   const three = g.players.filter(p=>p.won).length >= 3;
   if (three || !g.wall.length) {
@@ -248,20 +262,22 @@ function advance(g) {
     g.phase = "end";
     return;
   }
-  do {
-    g.turn = (g.turn + 1) % 4;
-  } while (g.players[g.turn].won);
-  draw(g, g.players[g.turn]);
+  while (g.players[next].won) next = (next + 1) % 4;
+  draw(g, g.players[next]);
 }
-function win(g, p, self) {
+function win(g, p, self, candidate = p.i) {
+  // Record the first resolved win, independent of the order of replies.
+  g.firstDealer ??= candidate;
+  p.winTile = self ? p.hand.at(-1) : g.last.t;
   const rules = settings(g);
   const s = score(p, self ? undefined : g.last.t, rules, {
     self, last: !g.wall.length, kong: !!g.chain?.length, rob: !!g.rob,
   });
-  const add = self && rules.self === "base" ? 1 : 0;
-  const cost = s.points + add;
+  const base = s.points * stake(g);
+  const add = self && rules.self === "base" ? stake(g) : 0;
+  const cost = base + add;
   const payers = self ? activeOthers(g,p) : [g.players[g.turn]];
-  post(g,"胡牌",p,payers,cost,{self, name:s.name, base:s.points, fan:s.fan, paidFan:s.paidFan, add});
+  post(g,"胡牌",p,payers,cost,{self, ...(g.rob ? {rob:true} : {}), name:s.name, base, fan:s.fan, paidFan:s.paidFan, add});
   p.won = (self ? "自摸" : g.players[g.turn].name + "点炮") +
     " · " + s.name + " +" + cost * payers.length;
   g.log.push(p.name + " 胡了 · " + p.won);
@@ -291,9 +307,13 @@ function resolve(g) {
     g.log.push(owner.name+" 补杠被抢 "+label(t));
   }
   if (winners.length) {
-    for (const p of winners) win(g,p,false);
+    for (const p of winners) win(g,p,false,winners.length > 1 ? owner.i : p.i);
     transfer(g,winners);
     delete g.rob;
+    // A single win passes play to the winner's next seat. On multiple wins
+    // the discarder (also for a robbed kong) draws from the front again.
+    if (g.legacyDiscardOrder !== true)
+      return advance(g, winners.length === 1 ? (winners[0].i + 1) % 4 : owner.i);
   } else if (caller) {
     delete g.chain;
     const kind = caller.reply;
@@ -312,19 +332,34 @@ function resolve(g) {
 function label(t) {
   return (t % 9) + 1 + "万筒条"[suit(t)];
 }
-export function act(g, p, a, deal = deck, direction = () => randomInt(1,4)) {
+function nextDealer(g) {
+  // A draw overrides even one or two earlier wins. Older games used seat 0.
+  const current = g.dealer ?? 0;
+  return g.players.filter(p=>p.won).length >= 3 ? g.firstDealer ?? current : current;
+}
+function startRound(g, wall, dealer) {
+  // Deal from the dealer in seat order. The seats and their scores stay put.
+  delete g.firstDealer;
+  g.dealer = dealer;
+  g.turn = dealer;
+  for (let offset = 0; offset < 4; offset++) {
+    const q = g.players[(dealer + offset) % 4];
+    q.hand = wall.splice(0, offset === 0 ? 14 : 13);
+  }
+  g.wall = wall;
+  g.phase = "swap";
+}
+export function act(g, p, a, deal = deck, roll = () => [randomInt(1,7),randomInt(1,7)]) {
   if (!actions(g, p).includes(a)) throw Error("不能这样操作，请刷新牌局");
   if (g.phase === "wait") {
     p.ready = a === "准备";
     if (g.players.length === 4 && g.players.every((q) => q.ready)) {
       g.round = g.round || 1;
-      g.wall = deal();
-      for (const q of g.players) q.hand = g.wall.splice(0, q.i === 0 ? 14 : 13);
-      g.phase = "swap";
-      g.turn = 0;
+      startRound(g, deal(), g.dealer ?? 0);
     }
   } else if (g.phase === "swap") {
-    exchange(g,p,a,direction);
+    if (a === "摇骰子") exchange(g,roll);
+    else p.offer = a.slice(1).split(",").map(Number);
   } else if (g.phase === "choose") {
     p.missing = Number(a[1]);
     if (g.players.every((q) => q.missing != null)) g.phase = "play";
@@ -390,11 +425,13 @@ export function project(g, p, now=Date.now()) {
   // A long poll can cross the deadline after the last request was processed.
   const field = pendingConsent(g);
   const visible = q => expiredConsent(q, field, now) ? { ...q, [field]: false } : q;
+  const canWatch = p.won && g.players[p.i] === p && (g.phase === "play" || g.phase === "ask");
   return {
     code: g.code,
     phase: g.phase,
     version: g.version,
     profileVersion: p.profileVersion ?? 0,
+    dealer: g.dealer ?? 0,
     turn: g.turn,
     left: g.wall.length,
     round: g.round || 1,
@@ -402,6 +439,7 @@ export function project(g, p, now=Date.now()) {
     ...(g.rob ? {rob:true} : {}),
     ...(g.phase==="end" ? {
       final: (g.round || 1) >= settings(g).rounds,
+      ...(field === "again" ? {nextDealer:nextDealer(g)} : {}),
       history: g.history || [],
     } : {}),
     ledger: g.ledger || [],
@@ -412,8 +450,15 @@ export function project(g, p, now=Date.now()) {
     me: p.i,
     hand: p.hand,
     actions: actions(g, visible(p)),
+    ...(canWatch ? {
+      watchHands: g.players.map(q => ({
+        hand: [...q.hand],
+        concealed: q.meld.filter(m => m.kind === "暗杠").map(m => m.t),
+      })),
+    } : {}),
     ...(g.phase==="swap" ? {offer:p.offer||[]} : {}),
     ...(g.phase==="choose" ? {direction:g.direction} : {}),
+    ...(g.phase==="choose" && g.dice ? {dice:g.dice.slice()} : {}),
     players: g.players.map((q) => ({
       name: q.name,
       avatar: q.avatar ?? q.i,
@@ -422,15 +467,16 @@ export function project(g, p, now=Date.now()) {
       points: q.points,
       ...(settings(g).cumulative ? {total:(q.bank || 0)+q.points} : {}),
       ...(q.finish ? {finish:q.finish} : {}),
-      ...(g.phase==="end" ? {again:!!visible(q).again} : {}),
+      ...(g.phase==="end" ? {again:!!visible(q).again, hand:[...q.hand]} : {}),
       won: q.won,
+      ...(q.won && q.winTile != null ? {winTile:q.winTile} : {}),
       river: q.river,
       n: q.hand.length,
       ...(g.phase==="swap" ? {locked:!!q.offer} : {}),
       chosen: q.missing != null,
       missing: g.phase === "choose" && p !== q ? undefined : q.missing,
       meld: q.meld.map((m) =>
-        m.kind === "暗杠" && q !== p ? { kind: m.kind } : m,
+        m.kind === "暗杠" && q !== p && g.phase !== "end" ? { kind: m.kind } : m,
       ),
     })),
   };
@@ -443,17 +489,18 @@ export function vote(g,p,yes,deal=deck) {
   p.again=yes;
   if(!g.players.every(q=>q.again))return;
   // Keep seat identities. All private and public tiles belong to one round only.
+  const dealer=nextDealer(g);
   const wall=deal();
   (g.history ??= []).push({round:g.round||1, scores:g.players.map(q=>q.points), ledger:g.ledger||[]});
   g.round=(g.round||1)+1;
   delete g.chain;delete g.kongRows;delete g.rob;
-  g.log=[];g.ledger=[];g.turn=0;g.afterPung=false;
-  delete g.direction;delete g.last;
+  g.log=[];g.ledger=[];g.afterPung=false;
+  delete g.direction;delete g.dice;delete g.last;
   g.players.forEach(q=>{
     if (settings(g).cumulative) q.bank=(q.bank||0)+q.points;
     delete q.finish;
-    delete q.missing;delete q.reply;delete q.again;delete q.won;delete q.offer;
-    q.ready=true;q.river=[];q.meld=[];q.points=0;q.hand=wall.splice(0,q.i===0?14:13);
+    delete q.missing;delete q.reply;delete q.again;delete q.won;delete q.winTile;delete q.offer;
+    q.ready=true;q.river=[];q.meld=[];q.points=0;
   });
-  g.wall=wall;g.phase='swap';
+  startRound(g, wall, dealer);
 }

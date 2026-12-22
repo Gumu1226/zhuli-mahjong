@@ -6,7 +6,7 @@ function trainingRail(g){
 }
 function paintTraining(){
  const hint=$('.aiRail [data-ui=advice]'),speed=$('.aiRail [data-ui=pace]')
- if(hint)hint.disabled=!state?.actions.length
+ if(hint)hint.disabled=!state?.actions.length||state.actions.includes('摇骰子')
  if(speed){
   speed.textContent=pace+'×'
   speed.setAttribute('aria-label','陪练速度 '+pace+' 倍，轻触切换')

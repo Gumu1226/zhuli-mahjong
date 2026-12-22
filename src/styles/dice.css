@@ -1,0 +1,25 @@
+#jade[data-rolling] #desk :is(.swapTray,.keyLayer,.moveLayer){visibility:hidden}
+#jade .move .rollButton{display:inline-flex;align-items:center;gap:.65cqw}
+#jade .rollButton svg{width:1.16em;height:1.16em}
+#jade .diceRoll{
+ position:absolute;z-index:3;left:50%;width:min(44cqw,88vh);aspect-ratio:2;
+ transform:translate(-50%,-50%);pointer-events:none;isolation:isolate;
+ display:flex;align-items:end;justify-content:center
+}
+#jade .diceRoll:before{
+ content:"";position:absolute;z-index:-1;inset:-8% -4% -18%;
+ background:radial-gradient(ellipse,#0718168c,transparent 70%)
+}
+#jade .diceRoll canvas{position:absolute;width:100%;height:auto;top:-3%;left:0}
+#jade .diceRoll b{
+ position:relative;display:flex;gap:.68em;align-items:center;white-space:nowrap;
+ color:#ffefbd;text-shadow:0 2px 4px #000,0 0 .5em #071713;
+ font:bold clamp(16px,min(3.2cqw,6vh),44px)/1.4 STKaiti,KaiTi,"Songti SC",serif;opacity:0
+}
+#jade .diceRoll b:before,#jade .diceRoll b:after{content:"";height:1px;width:1.6em;background:linear-gradient(to right,transparent,#ffe7ab)}
+#jade .diceRoll b:after{transform:scaleX(-1)}
+#jade .diceRoll[data-landed] b{opacity:1;transition:opacity .11s ease-out}
+#jade .scoreList .huFace{width:clamp(16px,2.65cqw,40px);max-height:90%;flex:none;filter:drop-shadow(0 2px 2px #001510a1)}
+#jade .scoreList .nextDealer{font-size:clamp(9px,1.28cqw,18px);font-weight:550;display:block;color:var(--gold);line-height:1.2}
+#jade .scoreList .guest:has(.huFace) small{min-width:0;flex:0 1 auto}
+#jade .scoreList .guest:has(.huFace)>span{min-width:min(3.8em,19%)}

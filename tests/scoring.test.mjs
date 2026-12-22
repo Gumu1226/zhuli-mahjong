@@ -10,6 +10,7 @@ function table(options={}){
 }
 const form=(hand,meld=[])=>({hand,meld,missing:2})
 const seq=[1,2,3,4,5,6,7,8,9,10,11,12,12]
+const bases=[1,5,10]
 function check(g,expected){
  const tally=[0,0,0,0]
  for(const e of g.ledger){
@@ -30,6 +31,22 @@ test('房规为白名单，严查类型和关联系统；牌型代码与本地�
  assert(app.includes(engine.slice(engine.indexOf('export function score')+7,engine.indexOf('// Each action')).trim()))
  assert(app.includes('const rules='+JSON.stringify(readFileSync('public/rules.txt','utf8').trim())))
 })
+test('底分只接受数字 1、5、10，默认及旧桌按 1 计，牌型底数和番数不变',()=>{
+ assert.equal(roomRules().basePoints,1)
+ for(const basePoints of [0,-1,2,1.5,20,'5',null,true,{},[1],undefined])
+  assert.throws(()=>roomRules({basePoints}),/房规选项无效/)
+ const hand=form([0,...seq])
+ for(const basePoints of bases){
+  const g=table({basePoints})
+  assert.equal(project(g,g.players[0]).rules.basePoints,basePoints)
+  assert.deepEqual(score(hand,undefined,g.rules),score(hand))
+ }
+ const g=table()
+ g.rules={...g.rules};delete g.rules.basePoints
+ g.players[0].hand=hand.hand
+ act(g,g.players[0],'自摸')
+ check(g,[6,-2,-2,-2])
+})
 test('七对加根仅计一次；清龙七对、双龙、金钩钓、碰后自用第四张与杠根',()=>{
  const full=roomRules({cap:5})
  const dragon=form([0,0,0,0,1,1,2,2,3,3,4,4,5,5])
@@ -47,12 +64,15 @@ test('七对加根仅计一次；清龙七对、双龙、金钩钓、碰后自�
  assert.equal(score(form([0,1,2,3,4,5,6,7,8,9,9],[{kind:'碰',t:0}])).fan,1)
 })
 test('自摸加底在封顶之后、加番在封顶之前；杠花与海底叠加，各选项独立',()=>{
- for(const self of ['base','fan']){
-  const g=table({self}),[a,b,c,d]=g.players
+ for(const basePoints of bases)for(const self of ['base','fan']){
+  const g=table({self,basePoints}),[a,b,c,d]=g.players
   a.hand=[0,0,1,1,2,2,3,3,4,4,5,5,6,6];d.won='已胡'
   act(g,a,'自摸')
-  const n=self==='base'?9:8
-  check(g,[n*2,-n,-n,0]);assert.equal(g.ledger[0].fan,self==='base'?4:5)
+  const n=(self==='base'?9:8)*basePoints
+  check(g,[n*2,-n,-n,0])
+  const {base,add,fan,paidFan,amount}=g.ledger[0]
+  assert.deepEqual([base,add,fan,paidFan,amount],[8*basePoints,self==='base'?basePoints:0,self==='base'?4:5,3,n])
+  assert(a.won.endsWith('+'+2*n)&&g.log.at(-1).endsWith(a.won))
  }
  for(const enabled of [true,false]){
   const g=table({sea:enabled,bloom:enabled,cap:5,kong:false}),[a]=g.players
@@ -64,36 +84,36 @@ test('自摸加底在封顶之后、加番在封顶之前；杠花与海底叠�
   if(enabled)assert.match(a.won,/杠上花·海底捞月/)
  }
 })
-test('直杠只收来源 2；暗杠不泄牌，补杠仅未胡者付款，补摸从尾部取',()=>{
- const g=table(),[a,b,c,d]=g.players
+for(const basePoints of bases)test('底分 '+basePoints+'：直杠只收来源 2 底；暗杠不泄牌，补杠仅未胡者付款，补摸从尾部取',()=>{
+ const g=table({basePoints}),[a,b,c,d]=g.players
  a.hand=[0];b.hand=[0,0,0,1,1,1,1];d.won='已胡'
  act(g,a,'打0');act(g,b,'杠')
- assert.equal(b.hand.at(-1),9);check(g,[-2,2,0,0])
+ assert.equal(b.hand.at(-1),9);check(g,[-2,2,0,0].map(n=>n*basePoints))
  act(g,b,'暗杠1')
  assert.deepEqual(project(g,c).players[1].meld[1],{kind:'暗杠'})
  assert(!JSON.stringify(g.ledger).includes('"t":'))
- check(g,[-4,6,-2,0])
+ check(g,[-4,6,-2,0].map(n=>n*basePoints))
  b.meld.push({kind:'碰',t:8})
  act(g,b,'补杠8')
- check(g,[-5,8,-3,0]);assert.equal(b.hand.at(-1),7)
+ check(g,[-5,8,-3,0].map(n=>n*basePoints));assert.equal(b.hand.at(-1),7)
 })
-function robTable(rob=true){
- const g=table({rob}),[a,b,c,d]=g.players
+function robTable(rob=true,basePoints=1){
+ const g=table({rob,basePoints}),[a,b,c,d]=g.players
  a.hand=[0,1,2,3,4,5,6,9,10,11,13];a.meld=[{kind:'碰',t:0}]
  b.hand=seq.slice();c.hand=seq.slice()
  act(g,a,'补杠0')
  return g
 }
-test('抢杠胡可多响且只移走一次。原碰保留、补杠未成立、无抢杠分和补牌',()=>{
- const g=robTable(),[a,b,c,d]=g.players
+for(const basePoints of bases)test('底分 '+basePoints+' 的抢杠胡可多响且只移走一次。原碰保留、补杠未成立、无抢杠分和补牌',()=>{
+ const g=robTable(true,basePoints),[a,b,c,d]=g.players
  assert.equal(g.phase,'ask');assert.deepEqual(actions(g,b),['胡','过'])
  assert.equal(project(g,c).rob,true);assert.deepEqual(actions(g,a),[]);assert.deepEqual(actions(g,d),[])
  assert.equal(a.meld[0].kind,'碰');assert.equal(g.ledger.length,0)
  act(g,c,'胡');assert.throws(()=>act(g,c,'胡'));act(g,b,'胡')
  assert.equal(a.meld[0].kind,'碰');assert.deepEqual(a.river,[0])
- assert.equal(a.hand.length,10);assert.equal(d.hand.at(-1),6)
+ assert.equal(g.turn,a.i);assert.equal(a.hand.length,11);assert.equal(a.hand.at(-1),6)
  assert(g.ledger.every(e=>e.name.endsWith('抢杠胡')))
- check(g,[-4,2,2,0]);assert(!project(g,b).rob)
+ check(g,[-4,2,2,0].map(n=>n*basePoints));assert(!project(g,b).rob)
 })
 test('抢杠全过或关闭，恰好完成一次补杠，不能碰杠补杠牌',()=>{
  for(const enabled of [true,false]){
@@ -104,26 +124,31 @@ test('抢杠全过或关闭，恰好完成一次补杠，不能碰杠补杠牌',
  }
 })
 
-test('连续杠后点炮，按座次平分 9 分，回应次序不影响余分，转出后不再退税',()=>{
- for(const transfer of [true,false]){
-  const g=table({transfer,ready:false,pig:false}),[a,b,c,d]=g.players
+test('连续杠后点炮，按座次平分实收的 9 底，回应次序不影响余分，转出后不再退税',()=>{
+ for(const [basePoints,first,second] of [[1,5,4],[5,23,22],[10,45,45]])for(const transfer of [true,false]){
+  const g=table({basePoints,transfer,ready:false,pig:false}),[a,b,c,d]=g.players
   a.hand=[17,17,17,17,1,3,5,7,9,11,13];a.meld=[{kind:'碰',t:8}]
   b.hand=c.hand=[1,2,3,4,5,9,10,11,12,13,14,15,15]
   g.wall=[6,0,8]
   act(g,a,'暗杠17');act(g,a,'补杠8');act(g,a,'打0')
   act(g,c,'胡');act(g,b,'胡')
   assert.match(b.won,/杠上炮/)
-  check(g,transfer?[-4,4,3,-3]:[5,-1,-1,-3])
-  assert.deepEqual(g.ledger.filter(e=>e.kind==='呼叫转移').map(e=>e.amount),transfer?[5,4]:[])
-  act(g,d,'打6')
+  const split=[-4*basePoints,first-basePoints,second-basePoints,-3*basePoints]
+  check(g,transfer?split:[5,-1,-1,-3].map(n=>n*basePoints))
+  assert.deepEqual(g.ledger.filter(e=>e.kind==='呼叫转移').map(e=>e.amount),transfer?[first,second]:[])
+  assert.deepEqual(g.ledger.filter(e=>e.kind==='胡牌').map(e=>[e.base,e.add,e.amount,e.fan]),
+    Array(2).fill([2*basePoints,0,2*basePoints,1]))
+  assert.equal(g.turn,a.i)
+  act(g,a,'打6')
   assert.equal(g.phase,'end')
-  if(transfer){check(g,[-4,4,3,-3]);assert(!g.ledger.some(e=>e.kind==='退税'))}
-  else check(g,[2,-1,-1,0])
+  if(transfer)check(g,split)
+  else check(g,[2,-1,-1,0].map(n=>n*basePoints))
+  assert.deepEqual(g.ledger.filter(e=>e.kind==='退税').map(e=>e.amount),transfer?[]:[2*basePoints,basePoints])
  }
 })
 test('流局先退税，花猪不双罚，未听按听家理论最高分支付，胡家锁分',()=>{
- for(const options of [{},{pig:false},{refund:false},{ready:false},{kong:false,pig:false,ready:false}]){
-  const g=table(options),[a,b,c,d]=g.players
+ for(const basePoints of bases)for(const options of [{},{pig:false},{refund:false},{ready:false},{kong:false,pig:false,ready:false}]){
+  const g=table({basePoints,...options}),[a,b,c,d]=g.players
   g.wall=[26];a.hand=[17,17,17,17,0,1,3,5,7,9,10,12,14,16]
   b.hand=[0,0,1,1,2,2,3,3,4,4,5,5,6]
   c.hand=[18,19,20,21,22,23,24,25,9,10,11,12,13];d.won='先胡'
@@ -132,7 +157,8 @@ test('流局先退税，花猪不双罚，未听按听家理论最高分支付�
   assert.deepEqual([a.finish,b.finish,c.finish],['未听','听牌','花猪'])
   const k=g.rules.kong&&!g.rules.refund?2:0
   const pig=g.rules.pig?8:0, due=g.rules.ready?8:0, extra=pig?0:due
-  check(g,[2*k+pig-due,-k+pig+due+extra,0-k-2*pig-extra,0])
+  check(g,[2*k+pig-due,-k+pig+due+extra,0-k-2*pig-extra,0].map(n=>n*basePoints))
+  for(const row of g.ledger)assert.equal(row.amount,basePoints*({'暗杠':2,'退税':2,'查花猪':8,'查大叫':8}[row.kind]))
   assert(g.ledger.every(e=>!e.payers.includes(3)&&e.winner!==3))
  }
 })
@@ -151,20 +177,21 @@ test('自己的杠不能再听第五张；海底炮可关闭；不借用他人�
  check(h,[-1,1,0,0])
 })
 test('1 / 4 / 8 / 16 局结算、累计开关、逐局账单、再次投票及末局锁定',()=>{
- for(const rounds of [1,4,8,16])for(const cumulative of [true,false]){
-  const g=table({rounds,cumulative,sea:false})
+ for(const basePoints of bases)for(const rounds of [1,4,8,16])for(const cumulative of [true,false]){
+  const g=table({basePoints,rounds,cumulative,sea:false})
+  const expected=[6,-2,-2,-2].map(n=>n*basePoints)
   for(let n=1;n<=rounds;n++){
    const a=g.players[0]
    g.phase='play';g.turn=0;g.wall=[]
    a.hand=[0,...seq]
    for(const p of g.players.slice(1))p.hand=[]
    act(g,a,'自摸')
-   check(g,[6,-2,-2,-2])
+   check(g,expected)
    const s=project(g,a)
    assert.equal(s.history.length,n-1);assert.equal(s.round,n)
    assert.equal(s.final,n===rounds)
-   assert.equal(s.players[0].total,g.rules.cumulative?n*6:undefined)
-   assert(s.history.every(r=>r.ledger.length===1 && r.scores.join(',')==='6,-2,-2,-2'))
+   assert.equal(s.players[0].total,g.rules.cumulative?n*expected[0]:undefined)
+   assert(s.history.every(r=>r.ledger.length===1 && r.ledger[0].amount===2*basePoints && r.scores.join(',')===expected.join(',')))
    if(s.final){assert.throws(()=>vote(g,a,true));continue}
    for(const p of [...g.players].reverse())vote(g,p,true)
    assert.equal(g.phase,'swap');assert(!project(g,a).history)

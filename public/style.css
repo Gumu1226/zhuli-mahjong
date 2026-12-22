@@ -629,7 +629,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .panel .setupBox button{padding:.25em .5em;font:600 clamp(12px,1.84cqw,25px)/1.18 system-ui;min-height:0;min-width:0;white-space:nowrap;letter-spacing:0;box-shadow:none;border-radius:min(var(--curve),1.22cqw)}
 #jade .panel .setupTop button{padding-inline:2cqw;min-height:clamp(36px,5.1cqw,67px);border-radius:var(--curve)}
 #jade .setupBody{display:grid;grid-template-columns:20% 1fr;grid-template-rows:minmax(0,1fr);gap:2cqw;padding-top:var(--space);flex:1;min-height:145px}
-#jade .setupBody :is(.categories,.options){display:grid;gap:var(--space);grid-template-rows:repeat(4,minmax(0,1fr))}
+#jade .setupBody :is(.categories,.options){display:grid;gap:var(--space);grid-auto-rows:minmax(0,1fr)}
 #jade .setupBody .categories{border-right:1px solid var(--edge);padding-right:1.6cqw}
 #jade .panel .setupBody .categories button{border-color:transparent;background:transparent;color:var(--muted)}
 #jade .panel .setupBody .categories button:last-child{font-size:clamp(11px,1.55cqw,22px);font-weight:400;text-decoration:underline;text-underline-offset:.3em}
@@ -638,7 +638,7 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .optionRow b{align-self:center;color:var(--paper);font-size:clamp(12px,1.9cqw,25px);letter-spacing:.12em}
 #jade .optionRow>div{display:flex;gap:.78cqw}
 #jade .optionRow button{flex:1}
-#jade .setupBody .options.checks{grid-template-rows:repeat(3,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr))}
+#jade .setupBody .options.checks{grid-template-columns:repeat(2,minmax(0,1fr))}
 #jade .panel .setupBox .flag{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.65cqw;padding-inline:1.12cqw;white-space:normal}
 #jade .panel .setupBox .flag[aria-pressed=true]{border-color:var(--tint);background:var(--surf)}
 #jade .flag small,#jade .fixedFans{display:block;font-size:clamp(10px,1.38cqw,19px);font-weight:450;line-height:1.32;color:var(--muted);margin-top:.25cqw}
@@ -1207,10 +1207,10 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .rulesBox .read p{margin:0 0 .56em}
 /* Preserve the touch area on small phones. Reduce the outer spacing
    first when Safari shows both bars. */
-#jade[data-tight] .panel .menu.setupBox{--space:max(3px,calc(var(--safe-h)*.015));height:96%}
+#jade[data-short] .panel .menu.setupBox{--space:max(3px,calc(var(--safe-h)*.013));height:96%;padding-block:var(--space)}
 #jade[data-tight] .panel .setupTop h3{font-size:clamp(16px,2.16cqw,25px)}
 #jade[data-tight] .panel .setupTop button{min-height:clamp(34px,4.3cqw,50px)}
-#jade[data-tight] .panel .setupBody .optionRow>div{padding-block:1px}
+#jade[data-short] .panel .setupBox .setupBody .optionRow>div{padding-block:1px}
 #jade[data-tight] .panel .setupBody button{padding-block:.12em}
 #jade[data-tight] .panel .setupBody .flag small{margin-top:.12em;font-size:max(10px,1.31cqw)}
 @container(max-width:700px){
@@ -1853,4 +1853,119 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 }
 @media(prefers-reduced-motion:no-preference){
  #jade .menu :is(.optionRow,.aiLevels,.recordTabs,.categories) button{transition:color .12s,border-color .12s}
+}
+
+#jade[data-rolling] #desk :is(.swapTray,.keyLayer,.moveLayer){visibility:hidden}
+#jade .move .rollButton{display:inline-flex;align-items:center;gap:.65cqw}
+#jade .rollButton svg{width:1.16em;height:1.16em}
+#jade .diceRoll{
+ position:absolute;z-index:3;left:50%;width:min(44cqw,88vh);aspect-ratio:2;
+ transform:translate(-50%,-50%);pointer-events:none;isolation:isolate;
+ display:flex;align-items:end;justify-content:center
+}
+#jade .diceRoll:before{
+ content:"";position:absolute;z-index:-1;inset:-8% -4% -18%;
+ background:radial-gradient(ellipse,#0718168c,transparent 70%)
+}
+#jade .diceRoll canvas{position:absolute;width:100%;height:auto;top:-3%;left:0}
+#jade .diceRoll b{
+ position:relative;display:flex;gap:.68em;align-items:center;white-space:nowrap;
+ color:#ffefbd;text-shadow:0 2px 4px #000,0 0 .5em #071713;
+ font:bold clamp(16px,min(3.2cqw,6vh),44px)/1.4 STKaiti,KaiTi,"Songti SC",serif;opacity:0
+}
+#jade .diceRoll b:before,#jade .diceRoll b:after{content:"";height:1px;width:1.6em;background:linear-gradient(to right,transparent,#ffe7ab)}
+#jade .diceRoll b:after{transform:scaleX(-1)}
+#jade .diceRoll[data-landed] b{opacity:1;transition:opacity .11s ease-out}
+#jade .scoreList .huFace{width:clamp(16px,2.65cqw,40px);max-height:90%;flex:none;filter:drop-shadow(0 2px 2px #001510a1)}
+#jade .scoreList .nextDealer{font-size:clamp(9px,1.28cqw,18px);font-weight:550;display:block;color:var(--gold);line-height:1.2}
+#jade .scoreList .guest:has(.huFace) small{min-width:0;flex:0 1 auto}
+#jade .scoreList .guest:has(.huFace)>span{min-width:min(3.8em,19%)}
+
+#jade .winBack{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #jade .winFlip :is(.winBack,.winFront){
+  transform-box:fill-box;transform-origin:center;
+  animation:winTileFront .43s cubic-bezier(.32,0,.24,1) both
+ }
+ #jade .winFlip .winBack{animation-name:winTileBack}
+ @keyframes winTileBack{
+  0%{opacity:1;transform:translateY(-1px) scale(.96)}
+  36%{opacity:1;transform:translateY(-3px) scale(.08,1.02)}
+  37%,100%{opacity:0}
+ }
+ @keyframes winTileFront{
+  0%,35%{opacity:0;transform:translateY(-3px) scale(.08,1.02)}
+  36%{opacity:1;transform:translateY(-3px) scale(.08,1.02)}
+  76%{transform:translateY(-1px) scale(1.03,1.02)}
+  100%{opacity:1;transform:none}
+ }
+}
+
+#jade .move .watchToggle{display:flex;gap:1cqw;align-items:center;border-radius:1.4cqw;background:#041218db;padding-left:1.25cqw;border:1px solid var(--edge);box-shadow:0 .25cqw .8cqw #0004}
+#jade .watchToggle>span{font-weight:570;font-size:clamp(12px,1.78cqw,27px);color:var(--light);max-width:13cqw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#jade .move .switchSeat{display:flex;align-items:center;gap:.55cqw;min-height:clamp(36px,5.25cqw,70px);padding:0 1.15cqw;font-size:clamp(13px,1.92cqw,28px);box-shadow:none}
+#jade .watchBox{width:min(64cqw,740px)}
+#jade .watchSeats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1cqw;margin:1cqw 0 1.6cqw}
+#jade .watchSeats button{padding:1.15cqw;display:flex;align-items:center;justify-content:start;gap:1.1cqw;text-align:left;min-width:0;background:#0617174d;box-shadow:none;border:1px solid var(--edge);font-size:clamp(13px,2cqw,27px);color:var(--light)}
+#jade .watchSeats span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+#jade .watchSeats small{font-size:.82em;font-weight:500;color:var(--muted)}
+#jade .watchSeats button[aria-pressed=true]{background:linear-gradient(120deg,#ffe6a22b,#f8d2880c);border-color:var(--gold)}
+#jade .watchSeats .tiny{margin-left:auto;flex:none;color:var(--gold)}
+#jade .watchBox>small{text-align:center}
+#jade[data-watching] .boardFaces .selfEdit{display:none}
+
+#jade .salon.summary.openHands{
+ display:grid;place-items:center;padding:.8cqw max(1.6cqw,var(--safe-r)) .8cqw max(1.6cqw,var(--safe-l));
+ background:linear-gradient(120deg,#03101877,#030818ad);overflow:auto
+}
+#jade .showdown{
+ width:100%;max-width:1550px;height:min(100%,58cqw,880px);min-width:0;min-height:0;
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.6cqw;
+ padding:.9cqw 1.45cqw;border:1px solid var(--edge);border-radius:1.6cqw;
+ background:linear-gradient(118deg,var(--well),var(--window)),#061721eb;
+ box-shadow:0 .75cqw 3cqw #02081175;color:var(--paper);font-size:clamp(12px,1.86cqw,29px)
+}
+#jade .showdown :is(header,footer,.cap,.rosterActions){display:flex;gap:.75cqw;align-items:center}
+#jade .showdown .cap{flex:1;justify-content:center;min-width:0;border:0;padding:0;white-space:nowrap}
+#jade .showdown .cap h2{font-size:clamp(14px,2.4cqw,36px);margin:0;letter-spacing:.04em}
+#jade .showdown .cap small{font-size:.84em;color:var(--muted)}
+#jade .showdown :is(header,footer) button{
+ min-height:clamp(32px,min(5.1cqw,var(--safe-h)*.16),74px);
+ font:600 clamp(12px,1.82cqw,27px)/1.25 system-ui;letter-spacing:0;padding:.28em .78em;white-space:nowrap
+}
+#jade .showdown .scoreList{display:grid;grid-template-rows:repeat(4,minmax(0,1fr));min-height:0;border-block:1px solid var(--edge)}
+#jade .showdown .scoreList .guest{width:100%;height:100%;min-width:0;min-height:0;border-color:var(--edge);font-size:inherit;gap:.75cqw;padding-inline:.35cqw}
+#jade .showdown .guest:last-child{border:0}
+#jade .showdown .guest .portrait{width:min(4.6cqw,68px);height:min(4.6cqw,68px)}
+#jade .showdown .openName{width:11%;line-height:1.26}
+#jade .openName b,#jade .winExplain>*{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#jade .showdown .nextDealer{color:var(--gold)}
+#jade .showdown .winExplain{width:17%;line-height:1.4;font-size:.94em;color:var(--light)}
+#jade .showdown em{font-size:.92em;font-style:normal;color:var(--muted)}
+#jade .showdown .openCards{
+ flex:1;min-height:0;min-width:0;align-self:stretch;padding:0;margin:0;background:none;box-shadow:none;border:0;
+ display:flex;align-items:center;justify-content:center
+}
+#jade .openedTiles{display:block;width:100%;height:100%;min-height:0;pointer-events:none}
+#jade .showdown footer{justify-content:space-between}
+#jade .showdown .myAward{
+ position:static;transform:none;width:auto;padding:0 .4em;display:block;white-space:nowrap;
+ font-size:.95em;font-weight:700;color:var(--light)
+}
+#jade .showdown .myAward:before{display:none}
+#jade .showdown .rosterActions{flex:1;justify-content:end;flex-wrap:nowrap;margin:0;min-width:0}
+#jade .showdown .rosterActions button{flex:0 1 15cqw}
+#jade .panel .menu:has(.inspectCards){width:94%}
+#jade .inspectCards{text-align:center;line-height:1.75}
+#jade .inspectCards .openedTiles{height:12cqw;margin-block:1cqw}
+@container(max-width:720px){
+ #jade .showdown .cap small{display:none}
+ #jade .showdown .scoreList .guest{gap:.57cqw}
+ #jade .showdown :is(header,footer) button{padding-inline:.58em}
+ #jade .showdown .winExplain{font-size:11px}
+}
+@container(max-width:580px){
+ #jade .showdown .cap h2{font-size:12px}
+ #jade .showdown .myAward{font-size:10px}
+ #jade .showdown :is(header,footer) button{padding-inline:.44em;font-size:11px}
 }

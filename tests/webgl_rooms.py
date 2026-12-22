@@ -34,6 +34,19 @@ def state(page):
     }""")
 
 
+def check_exchange(page, seat, dice, packets, animated):
+    expect(page.locator('.suitChoice').first).to_be_visible(timeout=10000)
+    expect(page.locator('.diceRoll')).to_have_count(0)
+    assert page.evaluate('window.sawRoll') == animated, f'座位 {seat} 掷骰动画异常'
+    current = state(page)
+    total = sum(dice)
+    direction = 2 if total % 2 else 3 if total % 4 == 0 else 1
+    assert current['phase'] == 'choose' and current['me'] == seat
+    assert current['dice'] == dice and current['direction'] == direction
+    assert current['hand'][-3:] == packets[(seat - direction) % 4]
+    expect(page.locator('.swapTray .diceResult')).to_have_attribute('data-dice', ','.join(map(str, dice)))
+
+
 def check_river(page, seat, face):
     page.locator('.readRiver').click()
     row = page.locator('.publicRow').nth((-seat) % 4)
@@ -49,6 +62,13 @@ def play(browser, origin):
              for i in range(4)]
     dealer = pages[0]
     for seat, page in enumerate(pages):
+        # Record even short animations, resetting the observation on reload.
+        page.add_init_script("""
+            window.sawRoll = false
+            new MutationObserver(() => {
+                if (document.querySelector('.diceRoll')) window.sawRoll = true
+            }).observe(document, {childList:true, subtree:true})
+        """)
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.set_default_timeout(10000)
         if seat == 0:
@@ -66,16 +86,52 @@ def play(browser, origin):
         expect(page.locator('.guest:not(.empty)')).to_have_count(4)
         page.get_by_role('button', name='准备', exact=True).click()
 
+    packets = []
     for seat, page in enumerate(pages):
         expect(page.locator('.handKey')).to_have_count(14 if seat == 0 else 13)
         if seat < 2:
             check_gl(page)
         # Let the server pick a legal triple for this randomly dealt hand.
-        triple = state(page)['actions'][0]
+        initial = state(page)
+        assert 'dice' not in initial and 'direction' not in initial
+        triple = initial['actions'][0]
         assert triple.startswith('换')
-        for index in triple[1:].split(','):
+        indices = triple[1:].split(',')
+        packets.append([initial['hand'][int(index)] for index in indices])
+        for index in indices:
             page.locator(f'.handKey[data-pick="{index}"]').click()
         page.get_by_role('button', name='确认换牌').click()
+
+    roll = 'button[data-a="摇骰子"]'
+    for seat, page in enumerate(pages):
+        expect(page.locator('.boardFaces .confirmed')).to_have_count(4, timeout=10000)
+        locked = state(page)
+        assert locked['phase'] == 'swap' and 'dice' not in locked and 'direction' not in locked
+        assert locked['actions'] == (['摇骰子'] if seat == 0 else [])
+        assert not page.evaluate('window.sawRoll')
+        if seat == 0:
+            expect(page.locator(roll)).to_be_enabled()
+            dealer_offer = locked['offer']
+        else:
+            expect(page.locator(roll)).to_have_count(0)
+    dealer.reload()
+    expect(dealer.locator(roll)).to_be_visible(timeout=10000)
+    restored = state(dealer)
+    assert restored['me'] == 0 and restored['phase'] == 'swap'
+    assert restored['offer'] == dealer_offer and restored['actions'] == ['摇骰子']
+    assert 'dice' not in restored and 'direction' not in restored and not dealer.evaluate('window.sawRoll')
+    dealer.locator(roll).click()
+    print('PASS 四家确认后仅庄家可摇骰，刷新保留已选牌和摇骰权限')
+
+    expect(dealer.locator('.suitChoice').first).to_be_visible(timeout=10000)
+    dice = state(dealer)['dice']
+    assert len(dice) == 2 and all(value in range(1, 7) for value in dice)
+    for seat, page in enumerate(pages):
+        check_exchange(page, seat, dice, packets, animated=seat < 2)
+    dealer.reload()
+    check_exchange(dealer, 0, dice, packets, animated=False)
+    print('PASS 四席骰点、方向及换入牌一致，减弱动画和定缺刷新均不播骰子')
+
     # All seats lack the same suit so no one can claim the first discard.
     expect(dealer.locator('.seat').first).to_contain_text('定缺中')
     suit = dealer.locator('.handKey').first.get_attribute('aria-label')[-1]

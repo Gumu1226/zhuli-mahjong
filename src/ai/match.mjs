@@ -13,7 +13,7 @@ function requireValid(ok){
 }
 function validate(input){
  const {format,id,level,name,avatar,seed,steps,moves,rivals}=input
- requireValid(format===1&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
+ requireValid((format===1||format===2)&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
  requireValid(validName(name)&&validFace(avatar))
  requireValid(Array.isArray(seed)&&seed.length===4&&seed.some(n=>n>0)&&
    [...seed].every(n=>Number.isInteger(n)&&n>=0&&n<4294967296))
@@ -30,11 +30,11 @@ export function newSession(level,name,avatar){
  if(!seed.some(Boolean))seed[0]=1
  const id=Array.from(words.slice(4),x=>x.toString(16).padStart(8,'0')).join('')
  const rivals=rivalsPool.filter(n=>n!==name).slice(0,3)
- return validate({format:1,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
+ return validate({format:2,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
 }
 
 // Local games only. xorshift128 drives a reproducible Fisher–Yates shuffle
-// and a separately drawn swap direction. It never runs in a network room.
+// and the subsequent exchange roll. It never runs in a network room.
 function seeded(seed){
  let [a,b,c,d]=seed
  return max=>{
@@ -77,25 +77,35 @@ function rebuild(input){
  const data=validate(input)
  const {level,avatar,name,rivals,id,seed}=data
  const next=seeded(seed)
+ // V1 drew the direction directly. Keep its original hands on restore.
+ const exchangeRoll=data.format===1?()=>1+next(3):()=>[1+next(6),1+next(6)]
  const g={phase:'wait',code:'AI · '+['初级','中级','高级'][levels.indexOf(level)],
   rules:roomRules({rounds:1}),wall:[],turn:0,version:0,log:[],ledger:[],
   players:[name,...rivals].map((n,i)=>({i,name:n,avatar:i===0?avatar:i===avatar?0:i,points:0,
     hand:[],river:[],meld:[],seen:0}))}
+ // V1 always advanced from the discarder after a win.
+ if(data.format===1)g.legacyDiscardOrder=true
  let frame
  const notes=[]
  const play=(p,action)=>{
-  act(g,p,action,()=>dealWith(next),()=>1+next(3))
+  act(g,p,action,()=>dealWith(next),exchangeRoll)
+  // V1 resolved the exchange within the fourth offer, with no extra move.
+  if(data.format===1&&g.phase==='swap'&&g.players.every(q=>q.offer))
+   act(g,g.players[g.dealer],'摇骰子',undefined,exchangeRoll)
   g.version++
   frame=recordTurn(g,()=>id,p.i,action)
  }
  for(const p of g.players)play(p,'准备')
  const me=g.players[0]
  const clone=value=>JSON.parse(JSON.stringify(value))
- // The policy sees exactly the JSON one seat would receive over HTTP. It
- // cannot reach the local engine, upcoming draws or another player's reply.
- const visible=p=>clone(project(g,p,0))
+ // Keep spectator hands out of bot decisions, hints and lesson generation.
+ function decisionView(p){
+  const seat=project(g,p,0)
+  delete seat.watchHands
+  return clone(seat)
+ }
  function view(){
-  const out=visible(me)
+  const out=clone(project(g,me,0))
   out.solo=true;out.level=level
   if(g.phase==='end'){
    out.replay=clone(seatReel(g,0))
@@ -103,12 +113,12 @@ function rebuild(input){
   }
   return out
  }
- function advice(){return botAdvice(visible(me),'hard')}
+ function advice(){return me.won?null:botAdvice(decisionView(me),'hard')}
  function step(action){
   if(g.phase==='end')throw Error('本局已结束')
   if(actions(g,me).length){
    if(typeof action!=='string')throw Error('等你选择')
-   const before=visible(me)
+   const before=decisionView(me)
    requireValid(before.actions.includes(action))
    const note=before.actions.length>1?lessonFor(before,action,frame):null
    play(me,action)
@@ -118,7 +128,7 @@ function rebuild(input){
    if(action!==undefined)throw Error('尚未轮到你操作')
    const bot=g.players.find(p=>p.i!==0&&actions(g,p).length)
    if(!bot)throw Error('当前没有可行动的席位')
-   const suggestion=botAdvice(visible(bot),level)
+   const suggestion=botAdvice(decisionView(bot),level)
    play(bot,suggestion.action)
   }
   data.steps++

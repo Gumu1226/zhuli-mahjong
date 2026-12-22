@@ -12,7 +12,7 @@ PHONE = dict(width=568, height=320)
 # Reuse the reproducible opening from solo.test.mjs in a fresh browser context.
 DEAL = """
 sessionStorage.setItem('zhuli-solo-v1', JSON.stringify({
-    format: 1, level: 'normal', name: '竹影', avatar: 3, id: 'a'.repeat(24),
+    format: 2, level: 'normal', name: '竹影', avatar: 3, id: 'a'.repeat(24),
     rivals: ['青禾', '阿满', '子墨'], seed: [20261222, 12345678, 87654321, 31415926],
     steps: 0, moves: []
 }))
@@ -73,8 +73,14 @@ def exercise(page, origin):
     expect(page.locator('#desk')).to_be_visible()
     page.clock.run_for(1200)
     check_gl(page)
+    roll = page.locator('[data-a="摇骰子"]')
+    expect(roll).to_be_visible()
+    expect(ui(page, 'advice')).to_be_disabled()
+    paused(page, 4)
+    roll.tap()
+    page.clock.run_for(2000)
     expect(page.locator('.suitChoice')).to_have_count(3)
-    assert steps(page) == 4
+    assert steps(page) == 5
     pace = ui(page, 'pace')
     expect(pace).to_have_text('1×')
     pace.tap()
@@ -85,10 +91,10 @@ def exercise(page, origin):
     ui(page, 'menu').tap()
     menu = page.locator('.menuBox')
     expect(menu).to_be_visible()
-    paused(page, 5)
+    paused(page, 6)
     ui(menu, 'close').tap()
     page.clock.run_for(1000)
-    assert steps(page) == 8
+    assert steps(page) == 9
 
     ui(page, 'advice').tap()
     suggestion = page.locator('.suggestion b').inner_text()
@@ -96,7 +102,7 @@ def exercise(page, origin):
     page.clock.run_for(1000)
     expect(selected).to_have_count(1)
     assert suggestion == '打出 ' + selected.get_attribute('aria-label')
-    assert steps(page) == 8 and hand(page) == cards, '选中建议后自动出牌'
+    assert steps(page) == 9 and hand(page) == cards, '选中建议后自动出牌'
     kind = page.locator('.move [data-a^="打"]').get_attribute('data-a')[1:]
     rect = selected.bounding_box()
     x, y = rect['x'] + rect['width']/2, rect['y'] + rect['height']/2
@@ -107,7 +113,7 @@ def exercise(page, origin):
     page.mouse.up()
     expect(page.locator('.handKey')).to_have_count(13)
     expect(page.locator('.riverCard[data-side="0"] .discardTile')).to_have_attribute('data-kind', kind)
-    assert steps(page) == 9
+    assert steps(page) == 10
     assert not errors, errors
 
 

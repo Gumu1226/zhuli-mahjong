@@ -5,6 +5,7 @@ import { score } from "../game.mjs"
 
 const json = value => JSON.parse(JSON.stringify(value))
 const tiles = hand => String.fromCharCode(...hand.map(t => 65 + t))
+const isTile = t => Number.isInteger(t) && t >= 0 && t < 27
 
 function opening(level) {
   const progress = newSession(level, "竹影", 3)
@@ -12,7 +13,7 @@ function opening(level) {
   assert.match(progress.id, /^[a-f0-9]{24}$/)
   assert.deepEqual(Object.keys(progress).sort(),
     ["avatar", "format", "id", "level", "moves", "name", "rivals", "seed", "steps"])
-  assert.equal(progress.format, 1)
+  assert.equal(progress.format, 2)
   assert.equal(progress.level, level)
   assert.equal(progress.name, "竹影")
   assert.equal(progress.avatar, 3)
@@ -32,10 +33,41 @@ function checkSeat(s, initial) {
   assert.equal(s.players[0].avatar, initial.avatar)
   assert.deepEqual(s.players.map(p => p.name), [initial.name, ...initial.rivals])
   assert.equal(s.players.reduce((sum, p) => sum + p.points, 0), 0)
-  for (const key of ["wall", "seed", "moves", "token", "entryKey", "requestId"]) assert.ok(!(key in s))
+  for (const key of ["wall", "seed", "moves", "token", "entryKey", "requestId", "legacyDiscardOrder"]) assert.ok(!(key in s))
   if (s.phase !== "end") assert.ok(!("replay" in s))
+  const watching = !!s.players[s.me].won && ["play","ask"].includes(s.phase)
+  assert.equal("watchHands" in s, watching)
+  if (watching) {
+    assert.deepEqual(s.actions, [])
+    assert.equal(s.watchHands.length, 4)
+    assert.deepEqual(s.watchHands[s.me].hand, s.hand)
+    for (const [i, seat] of s.watchHands.entries()) {
+      assert.deepEqual(Object.keys(seat).sort(), ["concealed", "hand"])
+      assert.equal(seat.hand.length, s.players[i].n)
+      assert.equal(seat.concealed.length, s.players[i].meld.filter(m => m.kind === "暗杠").length)
+      assert.ok([...seat.hand, ...seat.concealed].every(isTile))
+    }
+  }
   for (const [i, p] of s.players.entries()) {
-    for (const key of ["hand", "offer", "reply", "token", "entryKey", "requestId"]) assert.ok(!(key in p))
+    for (const key of ["offer", "reply", "token", "entryKey", "requestId"]) assert.ok(!(key in p))
+    assert.equal("hand" in p, s.phase === "end")
+    if (s.phase === "end") {
+      assert.equal(p.hand.length, p.n)
+      assert.ok(p.hand.every(isTile))
+      assert.ok(p.meld.every(m => isTile(m.t)))
+      if (i === s.me) assert.deepEqual(p.hand, s.hand)
+      const win = s.ledger.find(row => row.kind === "胡牌" && row.winner === i)
+      assert.equal(!!p.won, !!win)
+      if (win) {
+        assert.ok(isTile(p.winTile))
+        assert.ok(p.won.includes(win.name))
+        assert.ok(p.won.startsWith(win.self ? "自摸" : s.players[win.payers[0]].name + "点炮"))
+        // A discard remains in the payer's river. Never count it again in the winner's hand.
+        assert.equal(p.n + 3 * p.meld.length, win.self ? 14 : 13)
+        if (win.self) assert.equal(p.hand.at(-1), p.winTile)
+      } else assert.ok(!("winTile" in p))
+      continue
+    }
     if (!i) continue
     if (s.phase === "choose") assert.ok(!("missing" in p))
     for (const m of p.meld) if (m.kind === "暗杠") assert.deepEqual(m, {kind: "暗杠"})
@@ -53,13 +85,13 @@ function frame(s, previous, slots) {
     : messages.join("　") || (s.phase === "end" ? "牌局结束" : "无人接牌")
   const seats = s.players.map(p => [
     p.n, tiles(p.river), p.meld.map(m => [m.kind, m.kind === "暗杠" ? null : m.t]),
-    p.missing ?? -1, p.points, +!!p.won,
+    p.missing ?? -1, p.points, +!!p.won, ...(p.won && p.winTile != null ? [p.winTile] : []),
   ])
   const hidden = s.players[0].meld.filter(m => m.kind === "暗杠").map(m => m.t)
   return [
     s.phase, s.turn, s.left, s.last ? 27 * s.last.i + s.last.t : -1,
     +!!s.rob + 2 * !!s.afterPung, s.direction ?? 0, event, seats, s.ledger.length,
-    tiles(s.hand), tiles(hidden), slots,
+    tiles(s.hand), tiles(hidden), slots, ...(s.dice ? [s.dice] : []),
   ]
 }
 
@@ -78,6 +110,8 @@ for (const level of ["easy", "normal", "hard"]) {
       assert.ok(steps < 500, "单局未能结束")
       const s = session.view(), saved = session.save()
       checkSeat(s, initial)
+      if (s.phase === "choose") assert.deepEqual(s.dice, [4, 3])
+      else assert.ok(!("dice" in s))
       assert.deepEqual(saved, {...initial, steps, moves})
       const human = !!s.actions.length
       const advice = session.advice()
@@ -114,6 +148,7 @@ for (const level of ["easy", "normal", "hard"]) {
         copy.notes.pop()
         copy.replay.frames[0][7][1][0] = 99
         copy.replay.frames[0][11].pop()
+        copy.replay.frames[1][12].pop()
         copy.ledger.push({})
         assert.deepEqual(session.view(), s)
         break
@@ -128,6 +163,122 @@ for (const level of ["easy", "normal", "hard"]) {
       assert.ok(resumed.has(point), "缺少恢复场景 " + point)
   })
 }
+
+test("本人胡后可看三家手牌和暗杠，修改观战视图不影响陪练、恢复或战绩", () => {
+  const input = {...opening("normal"), seed: [29, 12345678, 87654321, 31415926]}
+  const game = openSession(input), watched = new Set()
+  let restored
+  for (let i = 0; i < 384; i++) {
+    const s = game.view()
+    checkSeat(s, input)
+    if (s.phase === "end") break
+    if (s.watchHands) {
+      assert.equal(game.advice(), null)
+      assert.ok(!("watchHands" in game.save()))
+      const kong = s.watchHands.find((q, j) => j !== s.me && q.concealed.length)
+      if (kong) {
+        watched.add(s.phase)
+        restored ??= openSession(json(game.save()))
+        kong.hand.length = 0
+        kong.concealed[0] = -1
+        assert.deepEqual(game.view(), restored.view())
+      }
+    }
+    game.step(game.advice()?.action)
+    restored?.step()
+  }
+  assert.deepEqual(watched, new Set(["play", "ask"]))
+  const end = game.view()
+  assert.equal(end.phase, "end")
+  assert.deepEqual(end, restored.view())
+  assert.deepEqual(end.players.map(p => p.points), [-1, 5, -3, -1])
+  assert.doesNotMatch(JSON.stringify(end), /watchHands|concealed/)
+})
+
+test("牌墙摸完才公开其他三家的手牌和暗杠，个人复盘仍保留本人的视角", () => {
+  const input = {...opening("normal"), seed: [39, 12345678, 87654321, 31415926]}
+  const game = openSession(input)
+  let previous
+  for (let i = 0; i < 384; i++) {
+    const s = game.view()
+    checkSeat(s, input)
+    if (s.phase === "end") break
+    previous = s
+    game.step(game.advice()?.action)
+  }
+  const end = game.view()
+  assert.equal(end.phase, "end")
+  assert.equal(end.left, 0)
+  assert.ok(!end.players[0].won && end.players.filter(p => p.won).length < 3)
+  const seat = end.players.findIndex((p,i) => i && p.meld.some(m => m.kind === "暗杠"))
+  assert.ok(seat > 0)
+  const row = end.replay.frames.at(-1)
+  assert.deepEqual(row, frame(end, previous, []))
+  assert.ok(row[7][seat][2].some(([kind, t]) => kind === "暗杠" && t === null))
+  end.players[seat].hand.pop()
+  assert.deepEqual(game.view(), openSession(game.save()).view())
+})
+
+test("旧进度沿用原换牌方向和手牌，新进度分叉保留两骰和局面", () => {
+  const input = {...opening("normal"), steps: 4, moves: ["换4,5,12"]}
+  const old = openSession({...input, format: 1})
+  assert.equal(old.view().direction, 1)
+  assert.ok(!("dice" in old.view()))
+  assert.deepEqual(old.view().hand, [1,23,25,11,8,26,18,20,11,22,23,26,19,22])
+  const snapshot = {...old.save(), steps: 13, moves: [...input.moves, "缺0", "打1", "碰", "打8"]}
+  const restored = openSession(snapshot)
+  assert.equal(restored.save().format, 1)
+  assert.deepEqual(restored.view().hand, [23,25,11,26,18,20,11,23,26,19])
+  while (restored.view().phase !== "end") restored.step(restored.advice()?.action)
+  const legacyFrame = restored.view().replay.frames[1]
+  assert.equal(legacyFrame[6], "换给下家")
+  assert.equal(legacyFrame.length, 12)
+
+  const current = openSession(input)
+  assert.equal(current.view().phase, "swap")
+  assert.ok(current.view().players.every(p => p.locked))
+  assert.ok(!("dice" in current.view()))
+  assert.deepEqual(current.view().actions, ["摇骰子"])
+  assert.equal(current.advice().action, "摇骰子")
+  assert.throws(() => current.step())
+  assert.throws(() => current.step("缺0"))
+  assert.deepEqual(current.save(), input)
+  current.step("摇骰子")
+  assert.throws(() => current.step("摇骰子"))
+  assert.deepEqual(current.save(), {...input, steps: 5, moves: [...input.moves, "摇骰子"]})
+  assert.deepEqual(current.view().dice, [4, 3])
+  assert.equal(current.view().direction, 2)
+  const fork = openSession({...current.save(), id: newSession("normal", "竹影", 3).id})
+  assert.notEqual(fork.save().id, current.save().id)
+  assert.deepEqual(fork.view(), current.view())
+})
+
+test("单胡从胡家下家摸牌，多响由点炮者本人摸牌，旧存档保留原顺序", () => {
+  // Each fixture has the same deal and exchange direction in both formats.
+  // Seat 2 discarded. V1 moves clockwise past any winners from that seat.
+  for (const [seed, steps, moves, winners, legacyTurn] of [
+    [17, 41, "换2,3,13 缺0 打5 碰 打5 打14 打0 打11 打26 打6 胡", [0], 3],
+    [154, 72, "换3,4,5 缺0 打5 打8 打7 打5 打7 打6 打17 打0 打26 打6 打16 打3 打23 胡", [0, 3], 1],
+  ]) {
+    const input = {...opening("normal"), seed: [seed,12345678,87654321,31415926],
+      steps, moves: moves.split(" "), format: 1}
+    const old = openSession(input)
+    assert.deepEqual(old.save(), input)
+    assert.equal(old.view().turn, legacyTurn)
+    const [swap, ...rest] = input.moves
+    const current = openSession({...input, format: 2, legacyDiscardOrder: true,
+      steps: steps + 1, moves: [swap, "摇骰子", ...rest]})
+    const s = current.view()
+    assert.deepEqual(s.ledger, old.view().ledger)
+    const wins = s.ledger.filter(row => row.kind === "胡牌")
+    assert.deepEqual(wins.map(row => row.winner), winners)
+    assert.ok(wins.every(row => !row.self && row.payers[0] === 2))
+    assert.equal(s.turn, winners.length === 1 ? 1 : 2)
+    assert.equal(s.players[s.turn].n + s.players[s.turn].meld.length * 3, 14)
+    assert.ok(!("legacyDiscardOrder" in current.save()))
+    assert.deepEqual(openSession(current.save()).view(), s)
+  }
+})
 
 test("进度、视图与内部牌局相互隔离，错误操作不能跳过本人或替陪练作答", () => {
   const input = opening("normal"), original = json(input)
@@ -163,6 +314,7 @@ test("自选动作可恢复，改名更新日志和复盘，重名与非法资�
   const alternative = session.view().actions.find(a => a !== suggestion)
   session.step(alternative)
   for (let i = 0; i < 3; i++) session.step()
+  session.step("摇骰子")
   session.step(session.advice().action)
   for (let i = 0; i < 3; i++) session.step()
   session.step(session.view().actions.find(a => a.startsWith("打")))
@@ -210,7 +362,7 @@ test("拒绝非法进度、伪造指令、漏记和多记的真人操作", () =>
   const action = openSession(p).view().actions[0]
   for (const bad of [null, [], {}, ""]) assert.throws(() => openSession(bad))
   for (const patch of [
-    {format: 2}, {level: "other"}, {id: "z".repeat(24)}, {id: "0".repeat(23)},
+    {format: 3}, {format: "2"}, {level: "other"}, {id: "z".repeat(24)}, {id: "0".repeat(23)},
     {name: p.rivals[1]}, {name: "过长的昵称超过十个汉字"}, {avatar: "0"}, {avatar: 12}, {avatar: -1},
     {rivals: [p.rivals[0], ...p.rivals.slice(0, 2)]}, {rivals: []},
     {seed: [0, 0, 0, 0]}, {seed: [1, 2, 3]}, {seed: [1, 2, 3, 2 ** 32]},

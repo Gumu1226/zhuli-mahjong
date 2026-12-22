@@ -162,7 +162,7 @@ def dissolve(seats, origin):
         expect(page.locator('.ballotBox')).to_be_hidden()
     after = state(dealer)
     assert not after.get('ballot')
-    for key in ('code', 'me', 'phase', 'round', 'hand', 'offer', 'ledger', 'actions'):
+    for key in ('code', 'me', 'phase', 'round', 'dealer', 'hand', 'offer', 'ledger', 'actions'):
         assert before[key] == after[key], key
     expect(dealer.locator('.handKey:disabled')).to_have_count(14)
     # A different player can propose while the first caller is cooling down.
@@ -197,11 +197,21 @@ def restart(pages, origin):
         fresh = state(page)
         assert fresh['code'] == end['code'] and fresh['rules'] == end['rules']
         assert fresh['me'] == seat and fresh['phase'] == 'swap' and fresh['round'] == 1
+        assert fresh['dealer'] == fresh['turn'] == 0
+        expect(page.locator(f'.boardFaces .portrait.banker.at{(-seat)%4}')).to_be_visible()
         assert not fresh.get('ballot') and not fresh.get('replay') and not fresh['ledger']
         for old, player in zip(end['players'], fresh['players'], strict=True):
             assert (old['name'], old['avatar']) == (player['name'], player['avatar'])
             assert player['points'] == player.get('total', 0) == 0
             assert not player.get('won') and not player['river'] and not player['meld']
+    for page in pages:
+        for index in range(3):
+            page.locator(f'[data-pick="{index}"]').tap()
+        page.get_by_role('button', name='确认换牌').tap()
+    pages[0].locator('[data-a="摇骰子"]').tap()
+    for page in pages:
+        expect(page.locator('.suitChoice').first).to_be_visible()
+        assert state(page)['dice'] == [2, 4]
 
 
 def exercise(browser, origin):

@@ -91,6 +91,16 @@ def prepare(page, level):
         expect(tile).to_have_attribute('aria-pressed', 'true')
     action = '换' + ','.join(map(str, slots))
     page.locator(f'button[data-a="{action}"]').tap()
+    roll = page.locator('button[data-a="摇骰子"]')
+    expect(roll).to_be_visible()
+    expect(ui(page, 'advice')).to_be_disabled()
+    expect(page.locator('.suitChoice')).to_have_count(0)
+    assert hand(page) == original
+    if level == 'normal':
+        page.reload()
+        expect(roll).to_be_visible()
+        assert hand(page) == original
+    roll.tap()
     expect(page.locator('.suitChoice')).to_have_count(3, timeout=15000)
     exchanged = hand(page)
     assert exchanged[:-3] == [f for i, f in enumerate(original) if i not in slots]
@@ -219,9 +229,16 @@ def finish(page, level, original, slots, exchanged):
     assert record['solo'] and record['final'] and record['rules']['rounds'] == 1
     assert record['players'][0]['avatar'] == AVATARS[level]
     assert record['level'] == level and record['notes']
+    assert 'watchHands' not in record
+    assert all(not {'hand', 'meld', 'concealed'} & seat.keys() for seat in record['players'])
     frames = record['frames']
     assert [f[0] for f in frames[:3]] == ['swap', 'choose', 'play'] and frames[-1][0] == 'end'
     assert frames[0][11] == slots
+    assert len(frames[1][12]) == 2
+    for seat in frames[-1][7]:
+        assert len(seat) == (7 if seat[5] else 6)
+        assert all(t is None for kind, t in seat[2] if kind == '暗杠')
+    assert all('摇骰子' not in row[1:3] for row in record['notes'])
     for frame, expected in zip(frames, (original, exchanged)):
         tiles = [ord(c) - 65 for c in frame[9]]
         assert [str(t % 9 + 1) + '万筒条'[t // 9] for t in tiles] == expected

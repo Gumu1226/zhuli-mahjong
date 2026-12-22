@@ -1,0 +1,12 @@
+#jade .move .watchToggle{display:flex;gap:1cqw;align-items:center;border-radius:1.4cqw;background:#041218db;padding-left:1.25cqw;border:1px solid var(--edge);box-shadow:0 .25cqw .8cqw #0004}
+#jade .watchToggle>span{font-weight:570;font-size:clamp(12px,1.78cqw,27px);color:var(--light);max-width:13cqw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#jade .move .switchSeat{display:flex;align-items:center;gap:.55cqw;min-height:clamp(36px,5.25cqw,70px);padding:0 1.15cqw;font-size:clamp(13px,1.92cqw,28px);box-shadow:none}
+#jade .watchBox{width:min(64cqw,740px)}
+#jade .watchSeats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1cqw;margin:1cqw 0 1.6cqw}
+#jade .watchSeats button{padding:1.15cqw;display:flex;align-items:center;justify-content:start;gap:1.1cqw;text-align:left;min-width:0;background:#0617174d;box-shadow:none;border:1px solid var(--edge);font-size:clamp(13px,2cqw,27px);color:var(--light)}
+#jade .watchSeats span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+#jade .watchSeats small{font-size:.82em;font-weight:500;color:var(--muted)}
+#jade .watchSeats button[aria-pressed=true]{background:linear-gradient(120deg,#ffe6a22b,#f8d2880c);border-color:var(--gold)}
+#jade .watchSeats .tiny{margin-left:auto;flex:none;color:var(--gold)}
+#jade .watchBox>small{text-align:center}
+#jade[data-watching] .boardFaces .selfEdit{display:none}

@@ -13,6 +13,10 @@ function entryAttempt(op,room,name,avatar,autoNick,rules){
  const slot='zhuli-pending-'+(op==='create'?'create':room)
  const input={name,avatar,autoNick,rules}
  let entry=pendingEntry(slot)
+ // An older client may already have created a 1-point room and lost its reply.
+ // Restore the new key in the same order as loadRoom before comparing inputs.
+ if(op==='create'&&entry?.input?.rules&&entry.input.rules.basePoints===undefined)
+  entry.input.rules={...defaultRoom,...entry.input.rules}
  if(!entry?.input||op==='create'&&JSON.stringify(entry.input)!==JSON.stringify(input)){
   const bytes=crypto.getRandomValues(new Uint8Array(32))
   const id=Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')

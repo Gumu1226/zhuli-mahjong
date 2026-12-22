@@ -11,14 +11,15 @@ export function fixture() {
   return prepare(start)
 }
 // B pungs A's one of characters. C and D pass, then both rob B's
-// fourth copy on the next orbit. This deal is used only by tests.
+// fourth copy on the next orbit. B then draws a bamboo tile from the
+// front of the wall and must discard it, giving A the last win.
 export function robFixture(){
   return prepare([
     0,18,19,20,21,22,23,24,25,26,18,19,20,21,
     0,0,4,5,6,7,8,9,10,11,12,13,14,
     1,2,3,4,5,6,7,8,9,10,11,12,12,
     1,2,3,4,5,9,10,11,13,14,15,16,16,
-    26,25,15,0,
+    26,25,15,0,18,
   ])
 }
 function prepare(start){
@@ -35,7 +36,7 @@ function prepare(start){
   return final.flatMap((h,i)=>packets[(i+1)%4].concat(h)).concat(start,rest);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const app = await listenLoopback(() => server(process.argv[2]==='rob'?robFixture:fixture,()=>1));
+  const app = await listenLoopback(() => server(process.argv[2]==='rob'?robFixture:fixture,()=>[2,4]));
   console.log(app.address().port);
 }
 

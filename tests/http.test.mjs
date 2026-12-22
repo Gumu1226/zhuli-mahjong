@@ -3,10 +3,11 @@ import test from "node:test";
 import { listenLoopback } from "./loopback.mjs";
 import { readFileSync } from 'node:fs';
 import { server,chooseHost,inlineArtwork } from "../server.mjs";
+import { diceDirection } from "../game.mjs";
 import { fixture } from "./fixture.mjs";
 
 async function serve(run,controlled=true,clock=Date.now) {
- const app=await listenLoopback(()=>controlled?server(fixture,()=>1,clock):server());
+ const app=await listenLoopback(()=>controlled?server(fixture,()=>[2,4],clock):server());
  try{
   const base="http://127.0.0.1:"+app.address().port;
   const call=async(body,headers={})=>{
@@ -102,6 +103,7 @@ test("入口、同源与昵称、离席、恢复、房间寿命",async()=>{
  },true,()=>now)
 })
 test("四个隔离客户端同时确认，刷新不重复，观战、续局、计分与身份校验",async()=>{
+ let now=1000
  await serve(async(base,call)=>{
   const seats=[];
   for(let i=0;i<4;i++){
@@ -123,16 +125,36 @@ test("四个隔离客户端同时确认，刷新不重复，观战、续局、�
   await everyone(['准备','准备','准备','准备'])
   const start=await all();
   assert(start.every(s=>s.phase==='swap'&&s.left===55));
+  assert((await act(0,'摇骰子')).error)
   assert((await act(0,'换0,0,0')).error)
   assert((await one(0,{op:'leave',version:start[0].version})).error);
   await act(2,'换0,1,2');
   assert((await act(2,'换0,1,2')).error);
   assert.deepEqual((await one(2)).offer,[0,1,2]);
   assert.deepEqual((await one(0)).offer,[]);
-  for(const i of [0,3,1])await act(i,'换0,1,2');
+  for(const i of [0,3])await act(i,'换0,1,2');
+  for(const s of await all()){
+   assert(!('dice' in s || 'direction' in s))
+   assert.deepEqual(s.log,[])
+  }
+  const locked=await one(1,{op:'act',action:'换0,1,2',version:start[1].version,dice:[1,3],direction:3})
+  assert.equal(locked.phase,'swap')
+  for(const s of await all()){
+   assert.deepEqual(s.actions,s.me===0?['摇骰子']:[])
+   assert.deepEqual(s.hand,start[s.me].hand)
+   assert.deepEqual(s.offer,[0,1,2])
+   assert(s.players.every(p=>p.locked))
+   assert(!('dice' in s || 'direction' in s))
+  }
+  assert((await act(1,'摇骰子')).error)
+  const rolled=await one(0,{op:'act',action:'摇骰子',version:locked.version,dice:[1,3],direction:3})
+  assert.deepEqual(rolled.dice,[2,4])
+  assert((await act(0,'摇骰子')).error)
   const deal=await all();
   for(const [i,s] of deal.entries()){
    assert.equal(s.direction,1)
+   assert.deepEqual(s.dice,rolled.dice)
+   assert.deepEqual(s.log,['换三张 · 换给下家 · 骰子 2 + 4 = 6'])
    assert.deepEqual(s.hand.slice(-3),start[(i+3)%4].hand.slice(0,3))
    assert(!('wall'in s)&&!('token'in s));
    for(const q of s.players)for(const key of ['hand','offer','wall','seen','token','reply'])assert(!(key in q))
@@ -145,21 +167,48 @@ test("四个隔离客户端同时确认，刷新不重复，观战、续局、�
   assert.equal((await act(0,'打0')).phase,'ask')
   const win=await act(1,'胡')
   assert(win.players[1].won);assert.deepEqual(win.actions,[])
+  const afterWin=await all()
+  assert(afterWin.every(s=>s.players.every(p=>!('hand' in p))))
+  assert.deepEqual(win.watchHands,afterWin.map(s=>({hand:s.hand,concealed:[]})))
+  for(const i of [0,2,3]){
+   const forged=await one(i,{me:1,won:true,watchHands:true})
+   assert.equal(forged.me,i)
+   assert(!('watchHands' in forged))
+  }
   assert((await act(1,'自摸')).error)
-  await act(2,'自摸');assert((await one(1)).players[2].won)
+  now+=11000
+  const second=await act(2,'自摸')
+  assert.equal(second.players[1].online,false)
+  const restored=await one(1)
+  assert(restored.players[1].online&&restored.players[2].won)
+  assert.deepEqual(restored.watchHands,second.watchHands)
+  assert.deepEqual(restored.watchHands[3].hand,(await one(3)).hand)
+  assert.deepEqual(restored.actions,[])
+  assert(!('watchHands' in await one(3)))
   await act(3,'自摸')
   const end=await all()
   for(const q of end){
    assert.equal(q.phase,'end');assert.equal(q.ledger.length,3)
+   assert(!JSON.stringify(q).includes('"watchHands"'))
+   assert.equal(q.nextDealer,1)
+   assert.deepEqual(q.players.map(p=>p.hand),end.map(s=>s.hand))
+   assert.deepEqual(q.players.map(p=>p.hand.length),[13,13,14,14])
+   assert(q.ledger.every(row=>!('rob' in row)))
+   assert.deepEqual(q.players.map(p=>p.winTile),[undefined,0,14,15])
    assert.deepEqual(q.players.map(p=>p.points),[-11,1,10,0])
   }
   await Promise.all(seats.map((_,i)=>one(i,{op:'vote',version:end[i].version,yes:true})))
   for(const [i,q]of(await all()).entries()){
    assert.equal(q.round,2);assert.equal(q.phase,'swap');assert.equal(q.me,i);
-   assert(q.players.every(p=>p.points===0&&!p.won));assert.equal(q.ledger.length,0)
+   assert(!('watchHands' in q))
+   assert.equal(q.dealer,1);assert.equal(q.turn,1)
+   assert.equal(q.hand.length,i===1?14:13)
+   assert(!('dice' in q || 'direction' in q))
+   assert.deepEqual(q.log,[])
+   assert(q.players.every(p=>p.points===0&&!p.won&&!('winTile' in p)&&!('hand' in p)));assert.equal(q.ledger.length,0)
   }
   assert((await one(0,{op:'vote',version:end[0].version,yes:true})).error)
- })
+ },true,()=>now)
 })
 test("常规服务器随机牌序完整终局，四人逐轮查看各自视图",async()=>{
  await serve(async(base,call)=>{
@@ -168,13 +217,24 @@ test("常规服务器随机牌序完整终局，四人逐轮查看各自视图",
     const s=await call({op:i?'join':'create',code:creds[0]?.code,name:'牌友'+i})
     creds.push({code:s.code,token:s.token})
   }
-  let n=0
+  let n=0,dice
   for(;;){
    assert(++n<400)
    const states=await Promise.all(creds.map(s=>call({...s,op:'state'})))
    for(const [i,s] of states.entries()){
+    if(s.phase==='choose'){
+     dice ??= s.dice
+     assert.equal(s.direction,diceDirection(s.dice))
+     assert.deepEqual(s.dice,dice)
+    }else assert(!('dice' in s || 'direction' in s))
     assert.equal(s.me,i);assert.equal(s.hand.length,s.players[i].n)
-    assert(!s.wall&&s.players.every(q=>!q.hand&&!q.token&&!q.offer))
+    assert(!s.wall&&s.players.every(q=>!q.token&&!q.offer&&!q.reply))
+    for(const [j,q] of s.players.entries()){
+     if(s.phase==='end'){
+      assert.deepEqual(q.hand,states[j].hand)
+      assert.deepEqual(q.meld,states[j].players[j].meld)
+     }else assert(!('hand' in q))
+    }
     assert.equal(s.players.reduce((sum,p)=>sum+p.points,0),0)
    }
    if(states[0].phase==='end')break
@@ -183,6 +243,7 @@ test("常规服务器随机牌序完整终局，四人逐轮查看各自视图",
    const r=await call({...creds[p.me],op:'act',action:a,version:p.version})
    assert(!r.error)
   }
+  assert.ok(dice)
  },false)
 })
 
@@ -225,7 +286,9 @@ test('胡后改名，点炮、胡牌记录跟随座位，已胡者仍然只能�
   }
   const one=(i,x={})=>call({...seats[i],op:'state',...x})
   const move=async(i,action)=>one(i,{op:'act',action,version:(await one(i)).version})
-  for(const act of ['准备','换0,1,2','缺2'])for(let i=0;i<4;i++)await move(i,act==='缺2'&&!i?'缺1':act)
+  for(const act of ['准备','换0,1,2'])for(let i=0;i<4;i++)await move(i,act)
+  await move(0,'摇骰子')
+  for(let i=0;i<4;i++)await move(i,i?'缺2':'缺1')
   await move(0,'打0')
   const win=await move(1,'胡')
   const set=(i,name)=>one(i,{op:'profile',name,avatar:0,profileVersion:0})
@@ -233,7 +296,7 @@ test('胡后改名，点炮、胡牌记录跟随座位，已胡者仍然只能�
   assert.equal(updated.version,win.version)
   assert.deepEqual(updated.hand,win.hand);assert.deepEqual(updated.ledger,win.ledger)
   assert.deepEqual(updated.actions,[]);assert.deepEqual(updated.players.map(p=>p.points),win.players.map(p=>p.points))
-  assert.equal(updated.log[0],'换三张 · 换给下家')
+  assert.equal(updated.log[0],'换三张 · 换给下家 · 骰子 2 + 4 = 6')
   assert.equal(updated.log[1],'东风 打出 1万')
   assert(updated.players[1].won.startsWith('东风点炮 · '))
   assert(updated.log[2].startsWith('春雨 胡了 · 东风点炮 · '))
@@ -329,23 +392,55 @@ test('房主建房锁定规则。拒绝非法设置、客人改规则和旧票�
    assert((await read(i,{op:'act',rules:{cap:4},version:a.version,action:'准备'})).error)
    await play(i,'准备')
   }
+  const totals=[0,0,0,0],scores=[]
   for(let round=1;round<=4;round++){
+   const dealer=round-1
+   const order=seats.map((_,i)=>(dealer+i)%4)
    for(let i=0;i<4;i++)await play(i,'换0,1,2')
-   for(let i=0;i<4;i++)await play(i,i?'缺2':'缺1')
-   await play(0,'打0');await play(1,'胡');await play(2,'自摸');await play(3,'自摸')
+   await play(dealer,'摇骰子')
+   for(let i=0;i<4;i++)await play(i,i===dealer?'缺1':'缺2')
+   for(const i of order){
+    const view=await read(i)
+    assert.equal(view.me,i)
+    assert.equal(view.dealer,dealer)
+    assert.equal(view.turn,dealer)
+    assert.equal(view.hand.length,i===dealer?14:13)
+    assert.equal(view.actions.length>0,i===dealer)
+   }
+   await play(dealer,'打0');await play(order[1],'胡');await play(order[2],'自摸');await play(order[3],'自摸')
    const end=await read(2)
+   assert.equal(end.dealer,dealer)
+   assert(end.ledger.every(row=>!('rob' in row)))
+   if(round===4)assert(!('nextDealer' in end))
+   else assert.equal(end.nextDealer,order[1])
    assert.equal(end.final,round===4)
    assert.equal(end.history.length,round-1)
-   assert.deepEqual(end.players.map(p=>p.points),[-17,1,16,0])
-   assert.deepEqual(end.players.map(p=>p.total),[-17*round,round,16*round,0])
+   const points=seats.map((_,i)=>[-17,1,16,0][order.indexOf(i)])
+   scores.push(points)
+   points.forEach((n,i)=>totals[i]+=n)
+   assert.deepEqual(end.players.map(p=>p.points),points)
+   assert.deepEqual(end.players.map(p=>p.total),totals)
    for(const prev of end.history){
     assert.deepEqual(Object.keys(prev).sort(),['ledger','round','scores'])
-    assert.deepEqual(prev.scores,[-17,1,16,0])
+    assert.deepEqual(prev.scores,scores[prev.round-1])
     assert(!/"(hand|token|wall|meld|offer|river|reply|last|t)"\s*:/.test(JSON.stringify(prev)))
    }
    const next=()=>Promise.all(seats.map((_,i)=>read(i,{op:'vote',version:end.version,yes:true})))
    if(round===4){assert((await next()).every(q=>q.error));assert.deepEqual((await read(2)),end)}
    else{assert((await next()).every(q=>!q.error));assert((await next()).every(q=>q.error))}
+  }
+  const ballot=await read(0,{op:'proposal',order:{kind:'restart'},version:(await read(0)).version})
+  for(const i of [1,2,3])await read(i,{op:'decision',order:{id:ballot.ballot.id,yes:true},version:ballot.version})
+  for(let i=0;i<4;i++){
+   const fresh=await read(i)
+   assert.equal(fresh.phase,'swap')
+   assert.equal(fresh.round,1)
+   assert(!('watchHands' in fresh))
+   assert(fresh.players.every(p=>!('hand' in p)))
+   assert.equal(fresh.dealer,0)
+   assert.equal(fresh.turn,0)
+   assert(!('dice' in fresh || 'direction' in fresh))
+   assert.deepEqual(fresh.log,[])
   }
  })
 })

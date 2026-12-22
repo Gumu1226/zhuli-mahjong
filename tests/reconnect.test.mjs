@@ -98,7 +98,9 @@ for(const [title,mode] of cases)test('回前台同步中再点已选手牌，'+t
   const {version}=await request({op:'state',code,token})
   return request({op:'act',code,token,version,action})
  }
- for(const step of ['准备','换0,1,2','定缺'])for(const p of players)await act(p,step==='定缺'?(p===a?'缺1':'缺2'):step)
+ for(const step of ['准备','换0,1,2'])for(const p of players)await act(p,step)
+ await act(a,'摇骰子')
+ for(const p of players)await act(p,p===a?'缺1':'缺2')
  storage.set('bamboo-'+a.code,a.token)
  const page=open(a.code)
  const before=await page.deliver('state')
@@ -170,9 +172,10 @@ test('自选房规建房回包丢失，刷新后仍按未确认的设置重试',
  const {open}=await localTable(t)
  const page=open()
  page.node('#create').onclick()
- for(const ui of ['cfg-rounds-3','cfg-cap-2','cfg-page-1','cfg-kong','confirmRoom'])page.tap({ui})
+ for(const ui of ['cfg-rounds-3','cfg-basePoints-1','cfg-cap-2','cfg-page-1','cfg-kong','confirmRoom'])page.tap({ui})
  const {rules,requestId}=page.pending[0].body
  assert.equal(rules.rounds,16)
+ assert.equal(rules.basePoints,5)
  assert.equal(rules.cap,5)
  assert.equal(rules.kong,false)
  const first=await page.deliver('create',true)
@@ -184,6 +187,34 @@ test('自选房规建房回包丢失，刷新后仍按未确认的设置重试',
  assert(reload.pending[0].body.requestId===requestId)
  const retry=await reload.deliver('create')
  assert(retry.code===first.code&&retry.token===first.token)
+})
+
+test('旧版建房回包丢失，默认底分重试恢复原桌，改底分才另建',async t=>{
+ const {open,storage}=await localTable(t)
+ const slot='zhuli-pending-create'
+ const page=open()
+ page.node('#create').onclick()
+ page.tap({ui:'cfg-cap-2'})
+ page.tap({ui:'confirmRoom'})
+ const old=JSON.parse(storage.get(slot))
+ delete old.input.rules.basePoints
+ delete page.pending[0].body.rules.basePoints
+ storage.set(slot,JSON.stringify(old))
+ const first=await page.deliver('create',true)
+ const reload=open()
+ reload.node('#create').onclick()
+ reload.tap({ui:'confirmRoom'})
+ assert.equal(reload.pending[0].body.requestId,old.id)
+ const retry=await reload.deliver('create',true)
+ assert.equal(retry.code,first.code)
+ assert.equal(retry.token,first.token)
+ assert.equal(retry.rules.basePoints,1)
+ reload.tap({ui:'cfg-basePoints-2'})
+ reload.tap({ui:'confirmRoom'})
+ assert.notEqual(reload.pending[0].body.requestId,old.id)
+ const other=await reload.deliver('create')
+ assert.equal(other.rules.basePoints,10)
+ assert.notEqual(other.code,first.code)
 })
 
 function editLobby(page,name,avatar){

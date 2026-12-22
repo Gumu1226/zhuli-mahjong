@@ -57,6 +57,17 @@ test('只保存结束局的公开白名单与本座帧，返回值与原始数�
  assert.deepEqual(structuredClone(saved.frames),tape(1).frames)
 })
 
+test('战绩仅保留胡家的合法胡牌，兼容旧局没有牌值',()=>{
+ const store=storage(),a=open(store),g=result()
+ a.archiveSave(g,tape(1))
+ for(const [i,tile] of [0,26].entries()){
+  g.players[0].winTile=tile
+  a.archiveSave(g,tape(i+2))
+  assert.equal(open(store).archiveGet(key(i+2)).players[0].winTile,tile)
+ }
+ assert.ok(!('winTile' in open(store).archiveGet(key(1)).players[0]))
+})
+
 test('多标签、同局不同座位独立；结算轮询、改名、刷新不重写，删除或清空后不复活',()=>{
  const store=storage(),a=open(store),b=open(store),g=result()
  const foreign=['recent','bamboo-nick','zhuli-room-rules',prefix+'unknown',prefix+key(1)+'-other']
@@ -156,6 +167,7 @@ test('逐条跳过坏 JSON、非法座位或计分与错误帧，不影响其他
  for(const damage of [
   r=>r.me=1,r=>r.players.pop(),r=>r.players[0].points='0',r=>r.players[0].name='<script>',
   r=>r.players[0].avatar=12,r=>r.players[0].avatar=-1,r=>r.players[0].avatar='11',r=>r.players[0].avatar=4.5,
+  r=>r.players[1].winTile=0,r=>r.players[0].winTile=-1,r=>r.players[0].winTile=27,r=>r.players[0].winTile='0',
   r=>r.ledger[0].payers=[4],r=>r.ledger[0].winner=1,r=>r.ledger[0].amount={},
   r=>r.ledger[0].base='<b>',r=>r.rules.self='fake',r=>r.frames=[{}],r=>r.frames=[],
   r=>r.frames=Array(513).fill([0]),r=>r.ts='0',r=>r.key=key(3)
@@ -188,4 +200,19 @@ test('仅陪练展示难度和本人建议，越界步数或损坏说明不会�
   assert.equal(record.notes,undefined)
   assert.equal(record.frames.length,2)
  }
+})
+
+test('旧战绩默认一分底，新战绩保留底分和抢杠标记，不保存摊开的手牌',()=>{
+ const store=storage(),a=open(store),g=result()
+ const next=structuredClone(g)
+ next.rules.basePoints=10
+ next.ledger[0].rob=true
+ const saved=a.archiveSave(next,tape(6))
+ assert.equal(saved.rules.basePoints,10)
+ assert.equal(saved.ledger[0].rob,true)
+ assert(saved.players.every(p=>!('hand' in p)))
+ const row=JSON.parse(store.getItem(prefix+key(6)))
+ delete row.rules.basePoints
+ store.setItem(prefix+key(6),JSON.stringify(row))
+ assert.equal(open(store).archiveGet(key(6)).rules.basePoints,1)
 })

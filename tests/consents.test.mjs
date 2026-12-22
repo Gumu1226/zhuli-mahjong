@@ -83,6 +83,7 @@ test("HTTP 首席离线后，第四人无法单凭旧确认开局或续局，原
   assert.deepEqual((await call(0, "state")).actions, ["准备"]);
   await check("wait", "ready", i => act(i, "准备"));
   for (let i = 0; i < 4; i++) await act(i, "换0,1,2");
+  await act(0, "摇骰子");
   for (let i = 0; i < 4; i++) await act(i, i ? "缺2" : "缺1");
   await act(0, "打0");
   await act(1, "胡");

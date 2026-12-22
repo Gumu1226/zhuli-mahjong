@@ -1,4 +1,40 @@
-function seat(p,side,i,active){
+function seatValue(n,x,y,size,width,total=false,anchor='middle'){
+ const value=signed(n),ink=n<0?'#ffb996':n>0?tint().trim:'#f2f5f9'
+ const attr='data-score="'+(total?'total':'round')+'" aria-label="'+(total?'累计':'本局')+' '+value+'"'
+ // Compress long scores horizontally so that their baselines never move.
+ const fit=(value.length*.63+.18)*size>width?' textLength="'+width+'" lengthAdjust="spacingAndGlyphs"':''
+ return txt(x,y,value,size,ink,'sans-serif',700,anchor,attr+fit)
+}
+function seatTotals(p,x,y,row,narrow=false){
+ const half=narrow?25:44,size=Math.min(row*.93,21)
+ const line=(label,n,baseline,total)=>
+  txt(x-half,baseline,label,Math.min(row*.82,narrow?15:18),tint().light,'sans-serif',600,'start')+
+  seatValue(n,x+half,baseline,size,narrow?34:49,total,'end')
+ return line(narrow?'局':'本局',p.points,y,false)+line(narrow?'总':'累计',p.total,y+row,true)
+}
+function seatName(p,x,y,size,anchor='middle'){
+ const chars=[...p.name]
+ const name=chars.length>4?chars.slice(0,2).join('')+'…':p.name
+ const fit=chars.length>=3?'textLength="50" lengthAdjust="spacingAndGlyphs"':''
+ return txt(x,y,safe(name),size,'#fffdf7','sans-serif',700,anchor,fit)
+}
+// Keep a face-up copy on the nameplate, outside the WebGL tile layer. A
+// shared discard can then belong to two winners without changing any rack.
+function winBadge(p,cx,cy,s,h,flip){
+ const t=p.winTile,w=h*.76
+ const x=cx-s*26,tx=cx+s*29
+ const row=h*.31
+ const words=seatName(p,x,cy-row*.69,Math.min(17,row*.9))+
+  (p.total!=null?seatTotals(p,x,cy+row*.31,row,true):
+   txt(x,cy+row*.31,'已胡',Math.min(18,row*.9),'#ffe197')+
+   seatValue(p.points,x,cy+row*1.31,Math.min(21,row),50))
+ const rim=rect(-w/2-1,-h/2-1,w+2,h+2,7,'url(#instInset)',edge('url(#gilt)',2))
+ const back=flip?group('',faceAt(null,0,0,w,h),'class="winBack"'):''
+ const face=group('',faceAt(t,0,0,w,h),'class="winFront"')
+ return words+group('translate('+tx+' '+cy+')',rim+back+face,
+  'class="winTile'+(flip?' winFlip':'')+'" data-kind="'+t+'" role="img" aria-label="'+safe(p.name)+' 胡牌 '+label(t)+'"')
+}
+function seat(p,side,i,active,reveal=false){
  const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
  const mini=side%2&&miniPanel()
  const status=p.won?'已胡':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
@@ -7,7 +43,9 @@ function seat(p,side,i,active){
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
  const width=tower?123:r+117,cap=skin==='moon'?(tower?24:r):skin==='silk'?7:14
  const live=p.won||active
- const height=tower?(mini?r+48:108)+(count?29:0):r*(count?1.96:1.66)
+ const show=p.won&&Number.isInteger(p.winTile)&&p.winTile>=0&&p.winTile<27
+ const base=tower?(mini?r+48:108)+(count?29:0):r*(count?1.96:1.66)
+ const height=tower&&(show||p.total!=null&&!count)?r+(mini?69:82):base
  const lx=tower?-width*.5:flip?-width:0,ly=tower?-1:-height*.5
  const panel=(inset,dy,fill,more='')=>rect(lx+inset,ly+inset+dy,width-inset*2,height-inset*2,cap-inset,fill,more)
  const bar=panel(0,4,'#010612','opacity=".38"')+
@@ -17,14 +55,23 @@ function seat(p,side,i,active){
  const cx=tower?0:s*(r+57),cy=tower?(mini?r+19:69):count?-r*.44:-r*.16
  const size=Math.min(22,r*.57)
  const statusY=tower?(mini?r+41:97):count?r*.14:r*.53
- const badge=txt(cx,cy,safe(name),nm.length>4?19:mini?20:22,'#fffdf7','sans-serif',700)+
+ const row=(height-(tower?r:0)-6)/(count?4:3)
+ const first=(tower?r:-height/2)+3+row*.81
+ const badge=show?winBadge(p,cx,tower?(height+r)/2:0,s,tower?height-r-12:height-5,reveal):
+   p.total!=null?
+   seatName(p,cx-44,first,Math.min(row*.9,17),'start')+
+   txt(cx+44,first,status,Math.min(row*.9,17),p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600,'end')+
+   seatTotals(p,cx,first+row,row):
+   txt(cx,cy,safe(name),nm.length>4?19:mini?20:22,'#fffdf7','sans-serif',700)+
    txt(cx-26,statusY,status,size,p.won?'#ffe197':p.online?c.light:'#ffc8a7','sans-serif',600)+
-   txt(cx+30,statusY,(p.points>0?'+':'')+p.points,Math.abs(p.points)>=10?size*.86:size,p.points<0?'#ffb996':p.points>0?c.trim:'#f2f5f9','sans-serif',700)
+   seatValue(p.points,cx+30,statusY,Math.abs(p.points)>=10?size*.86:size,51)
  const badgeRing=disk(1,2,r+2,'#010816','opacity=".62"')+
    disk(0,0,r+1.8,'url(#instMetal)')+
    (active?disk(0,0,r+3,'none',edge(c.trim,3)):'')
- const footer=count?group('translate('+cx+' '+(tower?(mini?r+60:118):r*.725-6)+') scale('+(tower?1:r/46)+')',
-   (tower?path('M-40 -12H40','none',edge('#ffffff38',1)):'')+
+ const footY=p.total!=null?first+row*2.67:tower?(mini?r+60:118):r*.725-6
+ const scale=p.total!=null?Math.min(1,row/24):tower?1:r/46
+ const footer=count?group('translate('+cx+' '+footY+') scale('+scale+')',
+   (tower&&p.total==null?path('M-40 -12H40','none',edge('#ffffff38',1)):'')+
    group('translate(-24 -1)',range(3,k=>group('rotate('+((k-1)*19)+' 0 11)',rect(-7,-9,14,19,3,'url(#bone)',edge(c.dim,1.8)))))+
    txt(18,8,p.n+' 张',19,c.light,'sans-serif',550),'class="countRow" aria-label="手牌 '+p.n+' 张"'):''
  return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"')

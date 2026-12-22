@@ -46,7 +46,13 @@ function snapshot(g, p) {
   assert.deepEqual(view.hand, p.hand);
   assert.ok(!("wall" in view));
   for (const [i, q] of view.players.entries()) {
-    for (const k of ["hand", "token", "offer", "reply"]) assert.ok(!(k in q));
+    for (const k of ["token", "offer", "reply"]) assert.ok(!(k in q));
+    if (g.phase === "end") {
+      assert.deepEqual(q.hand, g.players[i].hand);
+      assert.deepEqual(q.meld, g.players[i].meld);
+      continue;
+    }
+    assert.ok(!("hand" in q));
     if (i === p.i) continue;
     if (g.phase === "choose") assert.ok(!("missing" in q));
     for (const m of q.meld) if (m.kind === "暗杠") assert.deepEqual(m, {kind: "暗杠"});
@@ -54,10 +60,11 @@ function snapshot(g, p) {
   return view;
 }
 
-function checkStart(g, round, bank) {
+function checkStart(g, round, bank, dealer) {
   assert.equal(g.phase, "swap");
   assert.equal(g.round, round);
-  assert.equal(g.turn, 0);
+  assert.equal(g.dealer, dealer);
+  assert.equal(g.turn, g.dealer);
   assert.equal(g.wall.length, 55);
   assert.equal(g.history?.length ?? 0, round - 1);
   assert.deepEqual(g.log, []);
@@ -66,9 +73,9 @@ function checkStart(g, round, bank) {
   for (const p of g.players) {
     assert.equal(p.points, 0);
     assert.equal(p.bank ?? 0, bank[p.i]);
-    assert.equal(p.hand.length, p.i ? 13 : 14);
+    assert.equal(p.hand.length, p.i === g.dealer ? 14 : 13);
     assert.ok(!p.meld.length && !p.river.length && p.missing == null);
-    assert.ok(!p.again && !p.won && !p.finish && !p.reply && !p.offer);
+    assert.ok(!p.again && !p.won && !p.finish && !p.reply && !p.offer && !("winTile" in p));
   }
   checkTable(g);
 }
@@ -89,9 +96,10 @@ function play(schedule, lineup, stats, events, repeat) {
     act(g, p, choice.action, schedule[0].deal);
     if (g.phase === "wait") assert.equal(botAdvice(snapshot(g, p), lineup[p.i]), null);
   }
+  let dealer = 0;
   for (const [r, {deal, direction}] of schedule.entries()) {
     if (r) for (const p of g.players) vote(g, p, true, deal);
-    checkStart(g, r + 1, bank);
+    checkStart(g, r + 1, bank, dealer);
     let steps = 0;
     while (g.phase !== "end") {
       assert.ok(++steps < 500, "单局动作超限");
@@ -112,14 +120,21 @@ function play(schedule, lineup, stats, events, repeat) {
       act(g, p, choice.action, deal, direction);
       g.version++;
       checkTable(g);
-      if (g.phase === "swap") assert.equal(botAdvice(snapshot(g, p), level), null);
-      if (g.phase === "choose" && choice.action.startsWith("换")) {
+      if (g.phase === "swap") {
+        const canRoll = p.i === dealer && g.players.every(q => q.offer);
+        assert.equal(botAdvice(snapshot(g, p), level)?.action, canRoll ? "摇骰子" : undefined);
+      }
+      if (choice.action === "摇骰子") {
+        assert.equal(p.i, dealer);
+        assert.equal(g.phase, "choose");
         assert.equal(g.direction, direction());
         record("换给" + ["", "下家", "对家", "上家"][g.direction]);
       }
     }
     const winners = g.players.filter(q => q.won).length;
     assert.ok(winners === 3 || (winners < 3 && g.wall.length === 0));
+    dealer = project(g, g.players[0], now).nextDealer;
+    if (r + 1 < g.rules.rounds && winners < 3) assert.equal(dealer, g.dealer);
     record(winners === 3 ? "三家胡" : "流局");
     for (const row of g.ledger ?? []) {
       if (row.kind !== "胡牌") record("结算·" + row.kind);

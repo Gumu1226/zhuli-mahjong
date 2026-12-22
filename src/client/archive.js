@@ -63,18 +63,19 @@ function archiveEntry(key,ts,g,frames){
  check(Number.isInteger(round)&&round>0&&round<=16&&typeof final==='boolean')
  check(Array.isArray(frames)&&frames.length>0&&frames.length<=512&&
   frames.every(frame=>Array.isArray(frame)&&frame.length>0&&frame.length<=256))
- const rules={},options={rounds:[1,4,8,16],cap:[3,4,5],self:['base','fan']}
+ const rules={},options={basePoints:[1,5,10],rounds:[1,4,8,16],cap:[3,4,5],self:['base','fan']}
  for(const k of Object.keys(defaultRoom)){
-  const value=g.rules[k]
+  const value=k==='basePoints'&&g.rules[k]===undefined?1:g.rules[k]
   check(options[k]?options[k].includes(value):typeof value==='boolean')
   rules[k]=value
  }
  check(Array.isArray(g.players)&&g.players.length===4)
- const players=g.players.map(({name,avatar,points,total,won,finish})=>{
+ const players=g.players.map(({name,avatar,points,total,won,winTile,finish})=>{
   check(typeof name==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(name)&&validFace(avatar)&&number(points))
   const p={name,avatar,points}
   if(total!==undefined){check(number(total));p.total=total}
   if(won!==undefined){check(label(won));p.won=won}
+  if(winTile!==undefined){check(won&&Number.isInteger(winTile)&&winTile>=0&&winTile<=26);p.winTile=winTile}
   if(finish!==undefined){check(label(finish));p.finish=finish}
   return p
  })
@@ -87,7 +88,7 @@ function archiveEntry(key,ts,g,frames){
   const item={kind,winner,payers:[...payers],amount}
   for(const k of ['name','source'])if(row[k]!==undefined){check(label(row[k]));item[k]=row[k]}
   for(const k of ['base','fan','paidFan','add'])if(row[k]!==undefined){check(number(row[k]));item[k]=row[k]}
-  for(const k of ['self','transferred'])if(row[k]!==undefined){check(typeof row[k]==='boolean');item[k]=row[k]}
+  for(const k of ['self','transferred','rob'])if(row[k]!==undefined){check(typeof row[k]==='boolean');item[k]=row[k]}
   return item
  })
  const entry={key,ts,me,round,final,solo:!!g.solo,rules,players,ledger,frames}

@@ -27,6 +27,7 @@ function recordTurn(g,makeId,actor,action){
  // capture the resulting tableau once the declaration has resolved.
  const previous=reel.public.at(-1)
  if(previous?.[0]===g.phase&&g.phase!=='play')return reel.public.length-1
+ if(g.phase==='choose'&&g.dice)reel.dice=g.dice.slice()
  // A nickname may change mid-hand, even being reused by another seat.
  // Keep log offsets or the acting seat until the final projection so every
  // caption matches the names on that viewer's four seat cards.
@@ -38,7 +39,9 @@ function recordTurn(g,makeId,actor,action){
   const shown=p.meld.map(m=>[m.kind,m.kind==='暗杠'?null:m.t])
   const concealed=p.meld.filter(m=>m.kind==='暗杠').map(m=>m.t)
   reel.own[p.i].push([tileText(p.hand),tileText(concealed)])
-  return [p.hand.length,tileText(p.river),shown,g.phase==='choose'?-1:p.missing??-1,p.points,+!!p.won]
+  const seat=[p.hand.length,tileText(p.river),shown,g.phase==='choose'?-1:p.missing??-1,p.points,+!!p.won]
+  if(p.won&&Number.isInteger(p.winTile)&&p.winTile>=0&&p.winTile<=26)seat.push(p.winTile)
+  return seat
  })
  const last=g.last?g.last.i*27+g.last.t:-1
  reel.public.push([g.phase,g.turn,g.wall.length,last,(g.rob?1:0)+(g.phase==='play'&&g.afterPung?2:0),
@@ -51,6 +54,7 @@ function seatReel(g,me,seen){
  if(seen===reel.id)return
  return {id:reel.id,frames:reel.public.map((row,i)=>{
    const frame=[...row,...reel.own[me][i],i===0?reel.given[me]||[]:[]]
+   if(row[0]==='choose'&&reel.dice)frame.push(reel.dice.slice())
    const ref=row[6]
    if(ref===null)frame[6]=g.players[row[1]].name+' 尝试补杠'
    else if(Array.isArray(ref))frame[6]=g.log.slice(...ref).join('　')
@@ -293,10 +297,10 @@ function restartTable(g,deal,reelId){
   const wall=deal();
   check(Array.isArray(wall)&&wall.length===108,"无法重新发牌");
   reels.delete(g);
-  for(const k of ["history","chain","kongRows","rob","direction","last","ballot","roomNotice"])delete g[k];
-  Object.assign(g,{round:1,phase:"wait",log:[],ledger:[],afterPung:false,turn:0});
+  for(const k of ["history","chain","kongRows","rob","direction","dice","last","ballot","roomNotice"])delete g[k];
+  Object.assign(g,{round:1,phase:"wait",log:[],ledger:[],afterPung:false,dealer:0,turn:0});
   for(const q of g.players){
-    for(const key of ["finish","missing","reply","again","won","offer"])delete q[key];
+    for(const key of ["finish","missing","reply","again","won","winTile","offer"])delete q[key];
     Object.assign(q,{bank:0,points:0,ready:false,river:[],meld:[],hand:[]});
   }
   for(const q of g.players)act(g,q,"准备",()=>wall);
@@ -304,7 +308,7 @@ function restartTable(g,deal,reelId){
   recordTurn(g,reelId);
 }
 
-export function server(deal, direction, clock = Date.now, site = false, release, waitMs=3400) {
+export function server(deal, roll, clock = Date.now, site = false, release, waitMs=3400) {
   const expired = g => clock() - g.active >= 3600000 || clock() - g.born >= 21600000;
   const rooms = new Map(),
     limits = new Map();
@@ -558,7 +562,7 @@ export function server(deal, direction, clock = Date.now, site = false, release,
       } else if (op === "act") {
         check(version === g.version, "牌局已更新，请重新操作");
         const phase = g.phase;
-        act(g, p, action, deal, direction);
+        act(g, p, action, deal, roll);
         recordTurn(g,reelId,p.i,action);
         if (phase !== g.phase || phase === "play") g.version++;
       } else check(fresh || op === "state", "未知请求");

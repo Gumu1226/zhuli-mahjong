@@ -26,7 +26,7 @@ function riverPanel(g,only=-1){
    const now=last?.i===i&&j===q.river.length-1
    return '<svg class="'+(now?'newest':'past')+'" viewBox="0 0 80 111" role="img" aria-label="'+label(t)+(now?' 最近打出':'')+'">'+use('z'+t,'')+'</svg>'
   }).join('')
-  const who=['自己','下家','对家','上家'][d]
+  const who=[g.watching?'本家':'自己','下家','对家','上家'][d]
   const melds=q.meld.map(m=>safe(m.kind)+(m.kind==='暗杠'||m.t==null?'':' '+label(m.t))).join('　')
   const count=q.river.length+' 张'
   const detail=only>=0?'<small>'+count+'</small>':btn('river'+d,count+'　放大','zoomSeat')
@@ -84,13 +84,22 @@ function pop(k,keep=false,listening){
  let body=''
  names.quality='画质设置'
  if(k==='quality')body=qualityPanel()
+ if(/^showSeat[0-3]$/.test(k)&&state?.phase==='end'){
+  const i=Number(k.at(-1))
+  names[k]=safe(state.players[i].name)+' · 摊牌'
+  body=inspectHand(state,i)
+ }
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   '<div class="tableAids">'+line('自动理牌',switchKey('sort',sortOn))+line('听牌提示',switchKey('hint',hints))+'</div>'+
   (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
  if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
- if(k==='river')body=riverPanel(state,readerSeat)
+ if(k==='river')body=riverPanel(watchView(state),readerSeat)
+ if(k==='watch'){
+  names.watch='切换视角'
+  body=watchOptions(state)
+ }
  if(k==='chooseKong')body='<div class="waitChoices">'+state.actions.filter(isSelfKong).map(a=>{
   const t=Number(a.slice(2))
   return action(a,'<svg viewBox="0 0 80 111" aria-hidden="true">'+use('z'+t,'')+'</svg><b>'+caption(a)+'</b>','waitTile')

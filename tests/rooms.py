@@ -104,9 +104,18 @@ def check_setup(p,skin):
         }""")
         assert not errors,errors
     def choose(code):p.locator('[data-ui="cfg-'+code+'"]').tap()
+    if skin=='jade':
+        p.evaluate("localStorage.setItem('zhuli-room-rules',JSON.stringify({rounds:8}))")
     p.locator('#create').tap()
     seen()
+    if skin=='jade':
+        expect(p.locator('[data-ui=cfg-rounds-2]')).to_have_attribute('aria-pressed','true')
+    expect(p.locator('[data-ui=cfg-basePoints-0]')).to_have_attribute('aria-pressed','true')
     if skin=='moon':snap(p,'setup')
+    for index,n in enumerate((1,5,10)):
+        choose('basePoints-'+str(index))
+        expect(p.locator('.setupTop [role=status]')).to_contain_text(f'底分 {n} 分')
+        expect(p.locator('[data-ui=cfg-self-0]')).to_contain_text(f'每家 +{n} 分')
     choose('rounds-0')
     expect(p.locator('[data-ui=cfg-cumulative-0]')).to_be_disabled()
     choose('rounds-3')
@@ -114,6 +123,7 @@ def check_setup(p,skin):
     choose('self-1')
     choose('page-1')
     seen()
+    expect(p.locator('[data-ui=cfg-kong]')).to_contain_text('直杠 20，暗杠各 20，补杠各 10')
     choose('kong')
     expect(p.locator('[data-ui=cfg-transfer]')).to_be_disabled()
     expect(p.locator('[data-ui=cfg-refund]')).to_have_attribute('aria-pressed','false')
@@ -123,7 +133,7 @@ def check_setup(p,skin):
     choose('sea')
     if skin=='moon':snap(p,'fans')
     if skin=='moon':
-        for w,h,l,b in [(844,283,59,19),(932,269,59,21),(568,320,0,0),(667,260,0,0),(1180,820,0,20)]:
+        for w,h,l,b in [(844,283,59,19),(932,269,59,21),(568,235,0,0),(568,320,0,0),(667,260,0,0),(1180,820,0,20)]:
             frame(p,w,h,l,l,b)
             for tab in (0,1,2):
                 choose('page-'+str(tab))
@@ -132,9 +142,10 @@ def check_setup(p,skin):
         frame(p,852,371)
     choose('default')
     expect(p.locator('[data-ui=cfg-rounds-1]')).to_have_attribute('aria-pressed','true')
+    expect(p.locator('[data-ui=cfg-basePoints-0]')).to_have_attribute('aria-pressed','true')
     p.locator('.setupBox [data-ui=close]').tap()
     expect(p.locator('[data-ui=confirmRoom]')).to_have_count(0)
-    print('PASS rules editor layout, dependencies, cancel and reset',skin,flush=True)
+    print('PASS rules editor layout, base points, dependencies, cancel and reset',skin,flush=True)
 
 def check_materials(p,skin):
     # Decode all three active maps. The suit art must remain vector paths,
@@ -255,6 +266,7 @@ def check_room(p,origin,skin):
         expect(p.locator('.profileTag small')).to_have_text(nickname)
         expect(p.locator('.profileTag .p0')).to_be_visible()
     p.locator('#create').tap()
+    if skin=='moon':p.locator('[data-ui=cfg-basePoints-1]').tap()
     p.locator('[data-ui=confirmRoom]').tap()
     expect(p.locator('[data-ui=invite]')).to_be_visible()
     expect(p.locator('.guest .vacant')).to_have_count(3)
@@ -264,6 +276,7 @@ def check_room(p,origin,skin):
         snap(p,'friends')
         p.locator('[data-ui=rules]').tap()
         expect(p.locator('.roomCard')).to_contain_text('4 局累计')
+        expect(p.locator('.roomCard')).to_contain_text('底分 5 分')
         snap(p,'ruleSheet')
         p.locator('.rulesBox [data-ui=close]').tap()
     p.locator('.guest.empty').first.tap(position={'x':15,'y':16})
@@ -287,6 +300,10 @@ def check_room(p,origin,skin):
     p.reload()
     await_ready(p)
     expect(p.locator('.profileTag small')).to_have_text(nickname)
+    if skin=='moon':
+        p.locator('#create').tap()
+        expect(p.locator('[data-ui=cfg-basePoints-1]')).to_have_attribute('aria-pressed','true')
+        p.locator('.setupBox [data-ui=close]').tap()
     frame(p,844,283,59,59,19)
     snap(p,skin+'-tinyhome')
     check_lobby_links(p)
@@ -477,7 +494,9 @@ def check_guests(browser,origin):
                     expect(p.locator('#code')).to_have_value(code)
                     expect(p.locator('.profileTag .p2')).to_be_visible()
             p.locator('#join' if i else '#create').tap()
-            if not i:p.locator('[data-ui=confirmRoom]').tap()
+            if not i:
+                p.locator('[data-ui=cfg-basePoints-2]').tap()
+                p.locator('[data-ui=confirmRoom]').tap()
             expect(p.locator('.guest').nth(i)).to_contain_text(nickname+'（我）')
             if not i:code=p.url.split('#')[1]
             assert p.evaluate("localStorage.getItem('bamboo-guest')")==nickname
@@ -486,6 +505,11 @@ def check_guests(browser,origin):
             expect(p.locator('.guest:not(.empty)')).to_have_count(4)
             for j,nickname in enumerate(names):
                 expect(p.locator('.guest').nth(j)).to_contain_text(nickname)
+            p.locator('.rosterActions [data-ui=rules]').tap()
+            card=p.locator('.roomCard')
+            for phrase in ('底分 10 分','庄家摇骰','首胡坐庄','首批多响由点炮者坐庄','流局连庄'):
+                expect(card).to_contain_text(phrase)
+            p.locator('.rulesBox [data-ui=close]').tap()
         p=pages[3]
         seat=p.evaluate("localStorage.getItem('bamboo-'+location.hash.slice(1))")
         p.reload()
@@ -514,7 +538,12 @@ def check_guests(browser,origin):
         assert p.evaluate("localStorage.getItem('bamboo-nick')")=='竹友98'
         print('PASS guest and custom names stay distinct across two rooms',flush=True)
         for p in pages:p.get_by_role('button',name='准备',exact=True).tap()
-        for i,p in enumerate(pages):expect(p.locator('.handKey')).to_have_count(13+(i==0))
+        for i,p in enumerate(pages):
+            expect(p.locator('.handKey')).to_have_count(13+(i==0))
+            p.locator('.controls [data-ui=menu]').tap()
+            p.locator('.menuBox [data-ui=rules]').tap()
+            expect(p.locator('.roomCard')).to_contain_text('底分 10 分')
+        print('PASS all four seats see the same base points before and after the deal',flush=True)
         print('PASS four guest seats, collision, avatar, refresh and deal',flush=True)
     finally:
         for p in pages:p.context.close()

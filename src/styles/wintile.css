@@ -1,0 +1,19 @@
+#jade .winBack{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #jade .winFlip :is(.winBack,.winFront){
+  transform-box:fill-box;transform-origin:center;
+  animation:winTileFront .43s cubic-bezier(.32,0,.24,1) both
+ }
+ #jade .winFlip .winBack{animation-name:winTileBack}
+ @keyframes winTileBack{
+  0%{opacity:1;transform:translateY(-1px) scale(.96)}
+  36%{opacity:1;transform:translateY(-3px) scale(.08,1.02)}
+  37%,100%{opacity:0}
+ }
+ @keyframes winTileFront{
+  0%,35%{opacity:0;transform:translateY(-3px) scale(.08,1.02)}
+  36%{opacity:1;transform:translateY(-3px) scale(.08,1.02)}
+  76%{transform:translateY(-1px) scale(1.03,1.02)}
+  100%{opacity:1;transform:none}
+ }
+}

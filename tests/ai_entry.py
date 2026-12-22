@@ -73,8 +73,15 @@ def reload_entry(page, url, invited=False):
         before = start(page)
         if invited:
             edit_profile(page, 11)
+        save = "JSON.parse(sessionStorage.getItem('zhuli-solo-v1'))"
+        checkpoint = page.evaluate(save)
+        assert checkpoint['format'] == 2
         page.reload()
         assert opening(page) == before, f'刷新未恢复原手牌 {url}'
+        restored = page.evaluate(save)
+        assert restored['id'] != checkpoint['id']
+        for key in ('format', 'seed', 'level', 'steps', 'moves', 'name', 'avatar', 'rivals'):
+            assert restored[key] == checkpoint[key]
         if invited:
             expect(page.locator('.boardFaces .at0.portrait.p11')).to_be_visible()
             expect(page.locator('.boardInfo .seat').first).to_contain_text('竹林练手')
@@ -93,6 +100,7 @@ def practice_turn(page):
     ui(page, 'advice').tap()
     ui(page, 'selectAI').tap()
     page.get_by_role('button', name='确认换牌').tap()
+    page.locator('[data-a="摇骰子"]').tap()
     page.locator('.suitChoice').first.tap()
     expect(page.locator('.turnIndicator')).to_be_visible()
     expect(page.locator('.handKey:enabled').first).to_be_visible()
@@ -137,7 +145,7 @@ def friends(pages, origin):
             quit_game(page)
             expect(resume).to_be_enabled()
         resume.tap()
-        expect(page.locator('.awards [data-seat-index="3"]')).to_contain_text(me['name'] + '（我）')
+        expect(page.locator('.awards [data-seat-index="3"]')).to_contain_text('我 · ' + me['name'])
         expect(page).to_have_url(room)
         assert snapshot(page) == before, '回桌后原座位、好友资料或结算变化'
         check_record(page, before)
@@ -205,10 +213,13 @@ def divergent_tabs(page, origin):
         tile = current.locator(f'.handKey[aria-label="{face}"]').first
         tile.tap()
         tile.tap()
-        expect(current.locator('.awardPoints')).to_contain_text(str(points))
+        expect(current.locator('.showdown .myAward')).to_contain_text(str(points))
         if current == page:
             narrow_review(current)
         ui(current, 'currentReplay').tap()
+        ui(current, 'advance').tap()
+        expect(current.locator('.reelBar input')).to_have_value('1')
+        expect(current.locator('.swapTray .diceResult')).to_have_count(0)
         current.locator('.reelBar input').evaluate("""el => {
             el.value = el.max
             el.dispatchEvent(new Event('input', {bubbles:true}))
@@ -234,7 +245,7 @@ def full_storage(page, origin):
         tile = page.locator('.handKey[aria-label="4条"]').first
         tile.tap()
         tile.tap()
-        expect(page.locator('.awardPoints')).to_contain_text('-4')
+        expect(page.locator('.showdown .myAward')).to_contain_text('-4')
         ui(page, 'coach').tap()
         expect(page.locator('.coachBox .lessonRow').first).to_be_visible()
         ui(page, 'close').tap()

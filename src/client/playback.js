@@ -7,12 +7,18 @@ function reviewFrame(record,index){
   if(typeof s!=='string'||s.length>n)return fail()
   return Array.from(s,c=>num(c.charCodeAt(0)-65,0,26))
  }
- const [phase,turn,left,last,flags,direction,event,seats,paid,handText,secret,slots]=record.frames[index]
+ const frame=record.frames[index]
+ if(!Array.isArray(frame)||![12,13].includes(frame.length))fail()
+ const [phase,turn,left,last,flags,direction,event,seats,paid,handText,secret,slots,dice]=frame
+ if(frame.length===13&&(phase!=='choose'||!direction||diceDirection(dice)!==direction))fail()
  if(!['swap','choose','play','ask','end'].includes(phase)||typeof event!=='string'||event.length>512||
    !Array.isArray(seats)||seats.length!==4||!Array.isArray(slots)||![0,3].includes(slots.length))fail()
  const {round,rules,me}=record
  const hand=tiles(handText,14),privateKongs=tiles(secret,4)
- const players=seats.map(([n,river,sets,missing,points,won],i)=>{
+ const players=seats.map((seat,i)=>{
+  if(!Array.isArray(seat)||![6,7].includes(seat.length))fail()
+  const [n,river,sets,missing,points,won,winTile]=seat
+  if(seat.length===7&&(won!==1||phase==='swap'||phase==='choose'))fail()
   if(!Array.isArray(sets)||sets.length>4)fail()
   const meld=sets.map(([kind,t])=>{
    if(!['碰','杠','暗杠','补杠'].includes(kind))fail()
@@ -22,9 +28,12 @@ function reviewFrame(record,index){
    }
    return {kind,t:num(t,0,26)}
   })
-  const {name,avatar}=record.players[i]
-  return {name,avatar,n:num(n,0,14),river:tiles(river,108),meld,points:num(points,-100000,100000),
+  const final=record.players[i]
+  const {name,avatar}=final
+  const total=rules?.cumulative&&Number.isInteger(final.total)?final.total-final.points+points:undefined
+  return {name,avatar,total,n:num(n,0,14),river:tiles(river,108),meld,points:num(points,-100000,100000),
     missing:missing===-1?null:num(missing,0,2),won:num(won,0,1)?'已胡':'',online:true,
+    ...(seat.length===7?{winTile:num(winTile,0,26)}:{}),
     ...(phase==='swap'?{locked:i===me}:{})}
  })
  if(privateKongs.length||players[me].n!==hand.length)fail()
@@ -33,9 +42,11 @@ function reviewFrame(record,index){
  const chosen=slots.map(i=>num(i,0,hand.length-1))
  const discard=last===-1?null:{i:Math.floor(last/27),t:last%27}
  const log=phase==='swap'||(index===2&&phase==='play')?[]:[event]
- return {review:true,code:'复盘',round,rules,me,players,hand,phase,version:index,
+ // The opening deal records the banker as the first active seat, even on old tapes.
+ const dealer=record.frames[0]?.[0]==='swap'?num(record.frames[0][1],0,3):0
+ return {review:true,dealer,code:'复盘',round,rules,me,players,hand,phase,version:index,
   left:num(left,0,108),turn:num(turn,0,3),last:discard,ledger:record.ledger.slice(0,paid),
-  direction,offer:chosen,actions:[],log,rob:!!(flags&1),afterPung:!!(flags&2),event}
+  direction,...(dice?{dice:dice.slice()}:{}),offer:chosen,actions:[],log,rob:!!(flags&1),afterPung:!!(flags&2),event}
 }
 let playback=null,receivedReplay=null
 function rememberReplay(g){

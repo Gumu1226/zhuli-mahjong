@@ -6,7 +6,8 @@ function bills(g,entries){
   const win=!e.kind||e.kind==='胡牌'
   const item=win?(e.self?'自摸':'胡牌')+' · '+safe(e.name):safe(e.kind)+(e.source?' · '+safe(e.source):'')
   const fans=e.fan==null?'':e.fan+' 番'+(e.fan!==e.paidFan?'（封顶 '+e.paidFan+' 番）':'')+' · '
-  const math=win?fans+'牌型 '+e.base+' 分'+((e.add??Number(e.self))?' + 自摸 1 分':''):e.transferred?'已转给胡家':''
+  const add=e.add??Number(e.self)
+  const math=win?fans+'牌型 '+e.base+' 分'+(add?' + 自摸 '+add+' 分':''):e.transferred?'已转给胡家':''
   return '<div class="bill"><b>'+ (i+1)+'　'+who(e.winner)+' · '+item+'</b><span class="'+(delta<0?'neg':'')+'">我 '+signed(delta)+'</span><small>'+e.payers.map(who).join('、')+(win&&!e.self?' 点炮':e.payers.length>1?' 各':'')+'付 '+e.amount+' 分'+(math?'　'+math:'')+'</small></div>'
  }).join('')||'本局没有分数变动。'
 }

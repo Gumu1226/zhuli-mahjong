@@ -15,8 +15,8 @@ function compass(g,d,left,ask=false){
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
- const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':['轮到你','下家出牌','对家出牌','上家出牌'][d]
- const source=last?['我','下家','对家','上家'][(last.i+4-g.me)%4]:''
+ const turn=g.phase==='end'?'本局结束':ask?(responding?'请你回应':g.responded?'已回应':'等待回应'):d<0?'定缺中':[g.watching?'本家出牌':'轮到你','下家出牌','对家出牌','上家出牌'][d]
+ const source=last?[g.watching?'本家':'我','下家','对家','上家'][(last.i+4-g.me)%4]:''
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())
  const tx=last?(moon?h*.46:radius*.92):0
@@ -165,9 +165,10 @@ function river(p,d,last,proxy=false){
 let drawnTable
 function board(g){
  const proxy=use3D&&root.hasAttribute?.('data-gl')
+ const flips=!g.review&&tableEvent?.type==='win'?tableEvent.winners.map(w=>w.i):[]
  // Keep the already-mounted SVG on the first tap. The next river update
  // swaps it for hit targets. Geometry includes use3D for context recovery.
- const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.turn,g.left,g.me,
+ const view=JSON.stringify([geometry,skin,g.code,g.round,g.phase,g.direction,g.dice,g.turn,g.left,g.me,flips,
   g.players,g.log.at(-1),g.last,g.hand,g.offer,g.responded,g.phase==='ask'?g.actions:null,g.phase==='swap'?picks:null,demo&&$('.scenes')?.hidden])
  if(drawnTable?.view===view)return drawnTable.art
  const swapping=g.phase==='swap'||(g.phase==='choose'&&g.direction)
@@ -177,7 +178,7 @@ function board(g){
  for(let i=0;i<4;i++){
   const p=g.players[i],d=(i+4-g.me)%4
   const groupTiles=(proxy?'':racks(p,d,g))+river(p,d,last?.i===i,proxy)
-  content+=(use3D?group('',groupTiles,'class="tileLayer"'):groupTiles)+seat(p,d,i,active===d)
+  content+=(use3D?group('',groupTiles,'class="tileLayer"'):groupTiles)+seat(p,d,i,active===d,flips.includes(i))
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
  const guide=demo&&$('.scenes')?.hidden

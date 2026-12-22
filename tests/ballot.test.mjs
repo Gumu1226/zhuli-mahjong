@@ -56,16 +56,17 @@ async function table(t, rounds = 4) {
   async function all(cmd) {
     for (const i of seats) await call(i, cmd)
   }
-  async function play() {
+  async function play(dealer = 0) {
     await all(act('换0,1,2'))
-    for (const i of seats) await call(i, act(i ? '缺2' : '缺1'))
+    await call(dealer, act('摇骰子'))
+    for (const i of seats) await call(i, act(i === dealer ? '缺1' : '缺2'))
   }
-  async function finish() {
-    await play()
-    await call(0, act('打0'))
-    await call(1, act('胡'))
-    await call(2, act('自摸'))
-    return call(3, act('自摸'))
+  async function finish(dealer = 0) {
+    await play(dealer)
+    await call(dealer, act('打0'))
+    await call((dealer + 1) % 4, act('胡'))
+    await call((dealer + 2) % 4, act('自摸'))
+    return call((dealer + 3) % 4, act('自摸'))
   }
   return {call, reject, all, entries, play, finish, advance: ms => now += ms}
 }
@@ -154,6 +155,28 @@ for (const firstBack of [false, true]) test('同意者离线满 10 秒，' +
   await call(1, act('换0,1,2'))
 })
 
+test('换牌锁定后庄家掉线，其他座位不能代摇，庄家回桌仍需自己摇一次', async t => {
+  const {call, reject, all, advance} = await table(t)
+  await all(act('准备'))
+  await all(act('换0,1,2'))
+  const before = await call(0)
+  advance(60000)
+  for (const i of [1, 2, 3]) {
+    const view = await call(i)
+    assert.equal(view.players[0].online, false)
+    assert.equal(view.dealer, 0)
+    assert.deepEqual(view.actions, [])
+    await reject(i, act('摇骰子'))
+  }
+  const back = await call(0)
+  assert.equal(back.phase, 'swap')
+  assert.deepEqual(back.actions, ['摇骰子'])
+  assert.deepEqual(back.offer, before.offer)
+  assert.deepEqual(back.hand, before.hand)
+  assert.equal((await call(0, act('摇骰子'))).phase, 'choose')
+  await reject(0, act('摇骰子'))
+})
+
 test('四人持续在线，满 60 秒的最后一票无效，续局恢复', async t => {
   const {call, reject, all, finish, advance} = await table(t)
   await all(act('准备'))
@@ -182,10 +205,12 @@ for (const rounds of [1, 4]) test(rounds + ' 局结束，全票重开保留原�
   const {call, reject, all, finish} = await table(t, rounds)
   await all(act('准备'))
   const ids = new Set()
-  let end
+  let end, first
   for (let n = 1; n <= rounds; n++) {
     if (n > 1) await all(again)
-    end = await finish()
+    end = await finish(n - 1)
+    assert.equal(end.dealer, n - 1)
+    first ??= end
     ids.add(end.replay.id)
   }
   assert.equal(end.final, true)
@@ -206,12 +231,14 @@ for (const rounds of [1, 4]) test(rounds + ' 局结束，全票重开保留原�
     assert.equal(s.code, end.code)
     assert.deepEqual(s.rules, end.rules)
     assert.equal(s.round, 1)
+    assert.equal(s.dealer, 0)
+    assert.equal(s.turn, 0)
     assert.equal(s.phase, 'swap')
     assert.ok(!s.ballot && !s.replay)
     assert.deepEqual(s.ledger, [])
     assert.equal(s.hand.length, i ? 13 : 14)
     assert.deepEqual(s.players.map(p => [p.name, p.avatar]), end.players.map(p => [p.name, p.avatar]))
-    assert.ok(s.players.every(p => p.points === 0 && !p.won && !p.river.length && !p.meld.length))
+    assert.ok(s.players.every(p => p.points === 0 && !p.won && !('winTile' in p) && !p.river.length && !p.meld.length))
     if (rounds > 1) assert.ok(s.players.every(p => p.total === 0))
   }
   // 历史与复盘只在结算时可见。单局房两次局号相同，也必须换新复盘。
@@ -219,5 +246,5 @@ for (const rounds of [1, 4]) test(rounds + ' 局结束，全票重开保留原�
   assert.deepEqual(result.history, [])
   assert.equal(result.final, rounds === 1)
   assert.ok(!ids.has(result.replay.id))
-  assert.deepEqual(result.replay.frames, end.replay.frames)
+  assert.deepEqual(result.replay.frames, first.replay.frames)
 })

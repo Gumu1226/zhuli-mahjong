@@ -30,6 +30,7 @@ root.addEventListener('click',e=>{
  if(audioCtx&&audioCtx.state!=='running'&&mediaOn())audioReady()
  if(!demo&&(queued||busy&&busy!=='state')&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave','undo'].includes(b.dataset.ui)))return
  if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
+ if(watchSeat!==null&&(b.dataset.a||b.dataset.pick!=null))return
  if(b.dataset.pick!=null){clickTile();buzz(6)}
  if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
  if(b.dataset.a){
@@ -39,6 +40,9 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(/^showSeat[0-3]$/.test(id)&&state?.phase==='end'&&state.players[+id.at(-1)]?.hand)return pop(id)
+ if(id==='watch'&&canWatch(state))return pop('watch')
+ if(/^watchSeat[0-3]$/.test(id))return chooseWatch(+id.at(-1))
  if(trainingAction(id))return
  if(!demo&&adminClick(id))return adminAction(id)
  if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||

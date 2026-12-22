@@ -48,12 +48,14 @@ function grant(i,from,self,score){
  const amount=score.points+Number(self)
  const payers=self?g.players.map((q,j)=>j!==i&&!q.won?j:-1).filter(j=>j>=0):[from]
  for(const j of payers){g.players[j].points-=amount;p.points+=amount}
+ p.winTile=self?(i===0?g.hand.at(-1):[0,10,3,22][i]):g.last.t
  p.won=(self?'自摸':g.players[from].name+'点炮')+' · '+score.name+' +'+(amount*payers.length)
  g.ledger.push({kind:'胡牌',winner:i,payers,self,name:score.name,base:score.points,amount,fan:score.fan??0,paidFan:score.paidFan??0})
  g.log.push(p.name+' 胡了 · '+p.won)
 }
 function nextDemo(g,from){
  if(g.players.filter(p=>p.won).length>=3||!g.left){
+  g.nextDealer=g.players.filter(q=>q.won).length<3?g.dealer:g.ledger.find(r=>r.kind==='胡牌').winner
   g.phase='end';g.actions=[];sampleBar('end');return
  }
  let i=from
@@ -76,10 +78,15 @@ function stepDemo(){
  if(g.phase==='end')visited.add('结算')
  render()
 }
-function change(mode){
+function demoDice(g,dice){
+ g.dice=dice
+ g.direction=diceDirection(dice)
+ g.log.push('换三张 · 换给'+['','下家','对家','上家'][g.direction]+' · 骰子 '+dice.join(' + ')+' = '+(dice[0]+dice[1]))
+}
+function change(mode,round=1,dealer=0){
  if(mode==='step')return stepDemo()
  if(mode==='wait'){visited.clear();sampleSize=null}
- if(mode==='vote'){const r=state.round+1;change('swap');state.round=r;render();return}
+ if(mode==='vote')return change('swap',state.round+1,state.nextDealer??0)
  if(!Object.hasOwn(modes,mode))return
  table3D?.reset()
  lastView=null;clearTimeout(fxTimeout);$('.fx').textContent=''
@@ -88,7 +95,7 @@ function change(mode){
  sampleBar(mode)
  if(mode==='home'){state=null;lobby();return}
  const mine=profileName(),names=[mine,...['小满','阿川','青禾'].map(n=>n===mine?n+'乙':n)]
- const g=state={round:1,ledger:[],players:names.map((name,i)=>({name,avatar:i===0?(savedAvatar??0):i,online:true,points:0,n:i===0?14:13,river:[[26,23,22,21,25,18,19],[9,14,17,11,12,9,15],[4,6,1,8,0,12,5],[20,22,23,26,18,19,25]][i],missing:[2,1,0,2][i],meld:[]})),phase:'play',last:{i:3,t:25},me:0,turn:0,code:'63859217',left:27,hand:[0,1,2,4,4,5,6,7,9,10,11,13,13,16],actions:[],log:[names[3]+' 打出 8条']}
+ const g=state={round,dealer,ledger:[],players:names.map((name,i)=>({name,avatar:i===0?(savedAvatar??0):i,online:true,points:0,n:i===dealer?14:13,river:[[26,23,22,21,25,18,19],[9,14,17,11,12,9,15],[4,6,1,8,0,12,5],[20,22,23,26,18,19,25]][i],missing:[2,1,0,2][i],meld:[]})),phase:'play',last:{i:3,t:25},me:0,turn:dealer,code:'63859217',left:27,hand:[0,1,2,4,4,5,6,7,9,10,11,13,13,16],actions:[],log:[names[3]+' 打出 8条']}
  const p=g.players[0],clean=g.hand.slice(0,13)
  demoActions()
  if(mode==='wait'||mode==='swap'||mode==='choose'){
@@ -98,12 +105,12 @@ function change(mode){
  if(mode==='wait'){g.hand=[];g.actions=['准备'];g.players.forEach(q=>q.n=0)}
  if(mode==='swap'){
   g.hand=[0,1,2,4,4,9,10,11,13,13,16,18,19,21];g.offer=[];g.actions=[]
+  if(dealer!==0)g.hand.shift()
   g.players.forEach((q,i)=>q.locked=i!==0)
  }
  if(mode==='choose'){
   g.hand=[0,1,2,4,4,9,10,11,13,13,16,5,6,7]
-  g.direction=1;g.actions=['缺0','缺1','缺2']
-  g.log.push('换三张 · 换给下家')
+  demoDice(g,[2,4]);g.actions=['缺0','缺1','缺2']
  }
  if(mode==='ask'||mode==='kong'){
   g.phase='ask';g.turn=1;g.left=26;g.hand=mode==='ask'?clean:[0,1,2,4,4,5,6,7,9,10,13,13,13]
@@ -133,24 +140,30 @@ function send(a){
  const g=state,p=g.players[0]
  if(a==='准备'){visited.add('准备');return change('swap')}
  if(g.phase==='swap'){
-  if(g.offer.length||picks.length!==3||a!==swapKey(picks))return
-  g.offer=picks.slice();p.locked=true;render()
-  timer=setTimeout(()=>{
-   if(g!==state)return
-   g.direction=1+Math.floor(Math.random()*3)
-   g.hand=g.hand.filter((_,i)=>!g.offer.includes(i)).concat([5,6,7])
-   delete g.offer
-   g.players.forEach((q,i)=>{delete q.locked;q.chosen=i!==0})
-   g.phase='choose';g.actions=['缺0','缺1','缺2']
-   g.log.push('换三张 · 换给'+['','下家','对家','上家'][g.direction])
-   visited.add('换牌');sampleBar('choose');render()
-  },660)
+  if(!g.offer.length){
+   if(picks.length!==3||a!==swapKey(picks))return
+   g.offer=picks.slice();p.locked=true
+   g.actions=g.dealer===0?['摇骰子']:[]
+   render()
+   if(g.dealer!==0)timer=setTimeout(()=>{if(g===state)send('摇骰子')},660)
+   return
+  }
+  if(a!=='摇骰子')return
+  demoDice(g,[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)])
+  g.hand=g.hand.filter((_,i)=>!g.offer.includes(i)).concat([5,6,7])
+  delete g.offer
+  g.players.forEach((q,i)=>{delete q.locked;q.chosen=i!==0})
+  g.phase='choose';g.actions=['缺0','缺1','缺2']
+  visited.add('换牌');sampleBar('choose');render()
   return
  }
  if(!g.actions.includes(a))return
  if(a.startsWith('缺')){
   visited.add('定缺');p.missing=+a[1];g.players.slice(1).forEach((q,i)=>q.missing=[1,0,2][i])
-  g.phase='play';demoActions();sampleBar('play')
+  delete g.dice;delete g.direction;g.phase='play';g.turn=g.dealer
+  if(!g.turn)demoActions()
+  else g.actions=[]
+  sampleBar('play')
  }else if(a.startsWith('打')){
   const t=+a.slice(1)
   if(g.hand[selected]!==t)return

@@ -34,10 +34,10 @@
 #jade .rulesBox .read p{margin:0 0 .56em}
 /* Preserve the touch area on small phones. Reduce the outer spacing
    first when Safari shows both bars. */
-#jade[data-tight] .panel .menu.setupBox{--space:max(3px,calc(var(--safe-h)*.015));height:96%}
+#jade[data-short] .panel .menu.setupBox{--space:max(3px,calc(var(--safe-h)*.013));height:96%;padding-block:var(--space)}
 #jade[data-tight] .panel .setupTop h3{font-size:clamp(16px,2.16cqw,25px)}
 #jade[data-tight] .panel .setupTop button{min-height:clamp(34px,4.3cqw,50px)}
-#jade[data-tight] .panel .setupBody .optionRow>div{padding-block:1px}
+#jade[data-short] .panel .setupBox .setupBody .optionRow>div{padding-block:1px}
 #jade[data-tight] .panel .setupBody button{padding-block:.12em}
 #jade[data-tight] .panel .setupBody .flag small{margin-top:.12em;font-size:max(10px,1.31cqw)}
 @container(max-width:700px){

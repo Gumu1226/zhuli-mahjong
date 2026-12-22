@@ -35,6 +35,8 @@ function salonLight(){
  return '<div class="courtyard" aria-hidden="true">'+range(5,()=>'<i></i>')+'</div>'
 }
 function lobby(){
+ stopDiceRoll()
+ clearWatch()
  if(playback)stopPlayback()
  receivedReplay=null
  if(finale){cancelFinale();root.removeAttribute('data-finishing')}

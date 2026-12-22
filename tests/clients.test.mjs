@@ -45,7 +45,7 @@ test('从入座、同花色换牌到出牌、两次观战和续局',()=>{
  assert.equal((node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,1)
  tap({ui:'resetSwap'})
  for(const i of [13,12,11])tap({pick:String(i)})
- tap({a:'换11,12,13'});flush()
+ tap({a:'换11,12,13'});flush();tap({a:'摇骰子'});flush()
  assert.equal(state().phase,'choose')
  tap({a:'缺2'});assert.equal(state().phase,'play')
  let k=layout().at(-1)
@@ -82,7 +82,7 @@ test('所有同门三张组合和三种定缺均可走到结算，手牌热区�
   if(new Set(ids.map(i=>Math.floor(h[i]/9))).size!==1)continue
   for(let suit=0;suit<3;suit++){
    tap({ui:'swap'});for(const i of ids)tap({pick:String(i)})
-   tap({a:'换'+ids.join(',')});flush()
+   tap({a:'换'+ids.join(',')});flush();tap({a:'摇骰子'});flush()
    tap({a:'缺'+suit})
    for(let n=0;state().phase!=='end';n++){
     assert(n<20)
@@ -234,6 +234,8 @@ for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与�
       assert.equal(other.offer.length,0)
    }
  }
+ await a.sync()
+ await a.trigger({a:'摇骰子'})
  for(const u of clientsUI){
   await u.sync()
   await u.trigger({a:u===a?'缺1':'缺2'})
@@ -318,7 +320,7 @@ test('静音启动、独立音效音乐环境和本地声线，无系统朗读�
  go('music');assert.equal(pulse,null);go('close')
  go('wait');tap({a:'准备'})
  for(const i of [11,12,13])tap({pick:String(i)})
- tap({a:'换11,12,13'});flush();tap({a:'缺2'})
+ tap({a:'换11,12,13'});flush();tap({a:'摇骰子'});flush();tap({a:'缺2'})
  assert.equal(node('.fx').textContent,'开局')
  tap({pick:'10'});tap({pick:'10'});flush();tap({a:'胡'})
  assert.equal(node('.fx').textContent,'胡')
@@ -529,6 +531,9 @@ test('换桌保留手牌、选牌、轮次和房间号，记住上次风格',()=
  x.tap({pick:'13'})
  x.tap({a:'换11,12,13'})
  x.flush()
+ assert.equal(x.state().phase,'swap')
+ assert(!x.state().dice)
+ x.tap({a:'摇骰子'})
  assert.equal(x.state().phase,'choose')
  const y=demoHarness(readDemo(),{localStorage})
  assert.match(y.node('#desk').innerHTML,/look-moon[^>]+aria-pressed="true"/)

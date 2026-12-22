@@ -245,6 +245,7 @@ export function botAdvice(view, level) {
   const {actions, phase, left, rules} = view
   if (!actions.length) return null
   if (phase === "wait") return actions.includes("准备") ? {action:"准备", reason:"准备好后等待同桌开局。"} : null
+  if (actions.includes("摇骰子")) return {action:"摇骰子", reason:"四家已确认，由庄家摇骰子决定换牌方向。"}
   if (actions.includes("自摸")) return {action:"自摸", reason:"已经自摸，其余未胡的玩家都要付分。"}
   if (actions.includes("胡")) return {action:"胡", reason:view.rob ? "抢杠胡加一番，最多计"+rules.cap+"番。" : "这张正好能胡，先收下这手。"}
   const c = new Uint8Array(27)

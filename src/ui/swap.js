@@ -3,7 +3,7 @@ function portraits(g){
   const d=(i-g.me+4)%4,p=g.players[i]
   const turn=i===g.turn&&['play','ask'].includes(g.phase)
   const status=!p.online?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
-  return portrait(p.avatar??i,'at'+d+(i===0?' banker':'')+status)
+  return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
 
@@ -29,15 +29,23 @@ function swapBoard(g){
  const ready=g.players.filter(q=>q.locked).length
  const target=['','下家','对家','上家'][g.direction]
  const from=['','上家','对家','下家'][g.direction]
- const head=waiting?'换三张':'选定缺门'
- const desc=waiting?(g.review?'本局换出的三张牌':locked?'已确认 · 等待其他人 '+ready+'/4':'选择同花色的三张牌　'+picks.length+'/3'):g.actions.length||g.review?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
+ const rolled=!waiting&&g.dice
+ const rolling=waiting&&ready===4&&!g.review
+ const head=rolling?'庄家摇骰':waiting?'换三张':'选定缺门'
+ let desc
+ if(waiting){
+  if(g.review)desc='本局换出的三张牌'
+  else if(rolling)desc=g.actions.includes('摇骰子')?'您坐庄 · 请摇骰子':'四家已选 · 等待庄家'
+  else desc=locked?'已确认 '+ready+'/4 · 等待其他人':'选择同花色的三张牌　'+picks.length+'/3'
+ }else if(rolled)desc='金边来自'+from+' · '+(g.review?'换入三张':g.actions.length?'请选择缺门':'已定缺')
+ else desc=g.actions.length||g.review?'换给'+target+' · 金边来自'+from:'已定缺 · 等待其他玩家'
  const {span,mid}=arena(),c=tint()
  const low=span<333,scale=low?Math.min(1,(span-2)/155):Math.min(1.23,(span-25)/335)
  const cx=low&&!waiting?Math.min(800,857-padR):800
  const slots=range(3,j=>group('translate('+((j-1)*106)+' 0)',
   rect(-47,-62,94,124,11,'#061019','fill-opacity=".47" '+edge(c.trim+'88',2))+
   (taken[j]==null?path('M-13 0H13M0 -13V13','none',edge(c.light+'99',3)):faceAt(taken[j],0,0,88,117))))
- const words=group('translate('+(low?-163:0)+' 0)',txt(0,low?-3:-96,head,low?38:51,c.trim,serif,800)+
+ const words=group('translate('+(low?-163:0)+' 0)',(rolled?diceResult(g.dice,target,low,c):txt(0,low?-3:-96,head,low?38:51,c.trim,serif,800))+
   txt(0,low?39:126,desc,low?23:28,'#fff9e9','sans-serif',500))
  const visuals=group(low?'translate(159 0) scale(.84)':'translate(0 3)',slots)
  return group('translate('+cx+' '+mid+') scale('+scale+')',

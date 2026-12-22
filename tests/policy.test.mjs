@@ -25,6 +25,8 @@ function position(hand, {
 
 function check(view, expected, modes = levels) {
   const initial = structuredClone(view)
+  for (const p of view.players) assert.equal("hand" in p, view.phase === "end")
+  if (view.actions.length) assert.ok(!("watchHands" in view))
   for (const level of modes) {
     const choice = botAdvice(view, level)
     assert.deepEqual(view, initial)
@@ -45,6 +47,14 @@ test("等待他人或结算时不行动，换牌按未排序原手下标，定�
   const h = [18,0,1,2,3,21,4,5,6,7,8,9,10,26]
   check(position(h, {phase:"swap"}), "换0,5,13")
   check(position([0,1,2,3,4,5,6,7,8,9,10,11,13], {phase:"choose"}), "缺2")
+})
+
+test("四家确认后只有庄家摇骰子，陪练不会再次选牌", () => {
+  const players = Array.from({length:4}, (_, i) => ({
+    name:"玩家"+i, i, points:0, hand:[0,1,2], river:[], meld:[], offer:[0,1,2],
+  }))
+  const g = {phase:"swap", dealer:2, turn:2, players, wall:[], rules:roomRules(), log:[]}
+  for (const p of players) check(project(g, p, 0), p.i === 2 ? "摇骰子" : null)
 })
 
 test("自摸、点炮、抢杠优先，缺门不能接炮", () => {

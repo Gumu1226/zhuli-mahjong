@@ -23,7 +23,8 @@ function scoring(engine){
   }
   return [section('const count =','export function deck'),
     section('function groups','export function roomRules'),
-    section('export function score','// Each action').slice(7)].join('\n')
+    section('export function score','// Each action').slice(7),
+    section('export function diceDirection','// Each action names').slice(7)].join('\n')
 }
 
 function shader(name,path){
@@ -70,7 +71,7 @@ function client(audio){
     'const voiceAtlas='+JSON.stringify(audio.index),
     group('audio',['acoustics','score','voices','mixer']),
     group('client',['events','cues']),
-    group('ui',['profile','themes','rules','lobby','archive','result','postcard','print','roster','ledger','swap','components','panels']),
+    group('ui',['profile','themes','rules','lobby','archive','result','postcard','print','showdown','roster','ledger','watch','dice','swap','components','panels']),
     group('ai',['controller','panels','coach']),
     group('client',['render','gestures','commands']),
     'const rules='+JSON.stringify(source('public/rules.txt').trim()),
@@ -86,7 +87,7 @@ function client(audio){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training','surfaces'],'css')
+  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training','surfaces','dice','wintile','watch','showdown'],'css')
     .replace('{{ridges}}',encodeURIComponent(source('assets/art/ridges.svg').trim()))
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }

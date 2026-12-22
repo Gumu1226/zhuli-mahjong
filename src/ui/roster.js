@@ -15,6 +15,7 @@ function roster(g,waiting,title,seats){
  const countReady=g.players.filter(q=>waiting?q.ready:q.again).length
  const card=waiting?null:awardSheet(g)
  const cumulative=card?.cumulative,ranked=card?.ranked
+ const opened=!waiting&&g.players.every(p=>Array.isArray(p.hand))
  const order=waiting?[0,1,2,3]:card.rows.map(row=>row.seat)
  const list=order.map(i=>{
   const q=g.players[i]
@@ -23,8 +24,11 @@ function roster(g,waiting,title,seats){
    (!g.final&&!q.online?'离线 · ':'')+(q.again?'等待续局':q.won||q.finish||'未胡')
   const rank=ranked?'<b class="place">'+card.rows.find(row=>row.seat===i).rank+'</b>':''
   const person=q?(i===g.me?btn('profile',portrait(q.avatar??i)+'<span class="announce">我的资料</span>','guestFace'):portrait(q.avatar??i)):'<i class="portrait vacant" aria-hidden="true">＋</i>'
+  const tile=!waiting&&q.won&&q.winTile!=null?'<svg class="huFace" viewBox="0 0 80 111" role="img" aria-label="胡牌 '+label(q.winTile)+'">'+use('z'+q.winTile,'')+'</svg>':''
+  const next=!waiting&&g.nextDealer===i?'<b class="nextDealer">下局坐庄</b>':''
   const scores=waiting?'':netCell(q.points,cumulative?'本局':'')+(cumulative?netCell(q.total,'累计'):'')
-  return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-host="'+(i===g.host)+'" data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+'</span>'+(waiting&&i===g.host?'<b class="hostTag">房主</b>':'')+'<small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
+  if(opened)return openRow(g,i,rank,person,next,scores)
+  return '<div class="guest" data-seat-index="'+i+'"'+(waiting?' data-host="'+(i===g.host)+'" data-readiness="'+(!q?.online?'away':q.ready?'ready':'waiting')+'"':'')+'>'+rank+person+'<span>'+safe(q?.name||'空位')+(i===g.me?'（我）':'')+next+'</span>'+tile+(waiting&&i===g.host?'<b class="hostTag">房主</b>':'')+'<small class="'+(q?.ready&&waiting||!waiting&&q?.again?'good':'')+'">'+safe(status)+'</small>'+scores+'</div>'
  }).join('')
  const me=g.players[g.me]
  const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
@@ -39,7 +43,8 @@ function roster(g,waiting,title,seats){
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
  const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+(!waiting&&!cumulative?' · 得分':'')+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
- if(!same){
+ if(!same&&opened)openSheet(g,card,stamp,corner,cap,seats,list,actions)
+ else if(!same){
   $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${waiting||demo||g.solo?btn('audio','声音'):btn('menu','设置')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
