@@ -35,11 +35,6 @@ def snap(p,name):
 
 def report(name,data):
     print("ROOM",name,len(data),flush=True)
-    if name in ('setup','extras','fans','tinyRules','friends','result','ledger','standings','final','finalScore','ruleSheet','rob'):
-        import base64
-        b64=base64.b64encode(data).decode('ascii')
-        print("PIC",name,len(data),flush=True)
-        for j in range(0,len(b64),6500):print('PREVIEW/'+name+'/'+str(j)+'/'+b64[j:j+6500],flush=True)
 
 def scene(p,key):
     if not p.locator('.scenes').is_visible():

@@ -57,12 +57,7 @@ def local_frame(p,name):
     assert p.url.startswith('http://127.0.0.1:')
     dst=Path("screens/controlled")
     dst.mkdir(parents=True,exist_ok=True)
-    data=p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
-    if name in ('setup','extras','fans','tinyRules','friends','result','ledger','standings','final','finalScore','ruleSheet','rob'):
-        import base64
-        b64=base64.b64encode(data).decode('ascii')
-        print("PIC",name,len(data),flush=True)
-        for j in range(0,len(b64),6500):print('PREVIEW/'+name+'/'+str(j)+'/'+b64[j:j+6500],flush=True)
+    p.screenshot(path=str(dst/(name+'.jpg')),type='jpeg',quality=93,animations='disabled')
 
 def game(browser,fixture):
     errors=[]
