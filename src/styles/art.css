@@ -1,15 +1,17 @@
 /* Original WebP illustrations, also used by the offline preview. */
-#jade[data-skin=jade],#jade [data-ui=look-jade]{
+#jade[data-skin=jade]{
  --lobby:url("{{art:url:jade-lobby}}");
  --cloth:url("{{art:url:jade-cloth}}");
 }
-#jade[data-skin=moon],#jade [data-ui=look-moon]{
+#jade[data-skin=moon]{
  --lobby:url("{{art:url:moon-lobby}}");
  --cloth:url("{{art:url:moon-cloth}}");
 }
-#jade[data-skin=silk],#jade [data-ui=look-silk]{
+#jade[data-skin=silk]{
  --lobby:url("data:image/webp;base64,{{art:base64:silk-lobby}}");
  --cloth:url("{{art:url:silk-cloth}}");
 }
-#jade[data-skin=pals],#jade [data-ui=look-pals]{--lobby:url("{{art:url:pals-lobby}}")}
-#jade[data-skin=coast],#jade [data-ui=look-coast]{--lobby:url("{{art:url:coast-lobby}}")}
+#jade[data-skin=pals]{--lobby:url("{{art:url:pals-lobby}}")}
+#jade[data-skin=coast]{--lobby:url("{{art:url:coast-lobby}}")}
+
+#jade{--shelf-art:url("data:image/webp;base64,{{art:base64:theme-shelf}}")}

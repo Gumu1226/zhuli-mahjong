@@ -331,7 +331,7 @@ test("网站模式限定反向代理、来源、健康检查和独立访客的�
  }finally{svc.closeAllConnections();svc.close()}
 })
 
-test("在线样式只按需请求本站的八张带版本图片，离线包保留原图",async()=>{
+test("在线样式按需请求带版本的十张原图和一张预览图集，离线包保留原图",async()=>{
  await serve(async base=>{
   const html=await (await fetch(base+'/')).text()
   assert(html.includes('href="/room.css"'))
@@ -342,7 +342,15 @@ test("在线样式只按需请求本站的八张带版本图片，离线包保�
   assert(!style.includes('data:image/webp'))
   assert(style.length<80000)
   const names=[...style.matchAll(/url\("(\/art\/[a-f0-9]{24}\.webp)"\)/g)].map(x=>x[1])
-  assert.equal(new Set(names).size,10)
+  assert.equal(new Set(names).size,11)
+  const shelf=style.match(/--shelf-art:url\("([^"]+)"\)/)[1]
+  assert.ok(names.includes(shelf))
+  const thumb=await (await fetch(base+shelf)).arrayBuffer()
+  assert.ok(thumb.byteLength<100000)
+  const studio=await (await fetch(base+'/studio.css')).text()
+  const mini=[...studio.matchAll(/--mini:url\(data:image\/webp;base64,([A-Za-z0-9+/=]+)\)/g)]
+  assert.equal(mini.length,5)
+  assert.ok(mini.every(m=>Buffer.from(m[1],'base64').length<2100))
   for(const path of names){
    const response=await fetch(base+path)
    assert.equal(response.status,200)

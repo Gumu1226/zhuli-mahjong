@@ -1,6 +1,7 @@
 """本机主题回归。运行 python -B tests/daylight.py [--browser chromium]，截图保存到 screens/studio/daylight/。"""
 import argparse
 from hashlib import sha256
+from base64 import b64decode
 from urllib.parse import unquote
 
 from playwright.sync_api import expect, sync_playwright
@@ -45,13 +46,36 @@ def webp(origin, name):
 def background(target):
     return target.evaluate("""async el => {
         const style = getComputedStyle(el).backgroundImage
-        const url = style.match(/^url\\(["']?(.*?)["']?\\)$/)?.[1]
+        const url = style.match(/^url\\(["']?(.*?)["']?\\)/)?.[1]
         if (!url) throw Error('缺少背景图 ' + el.className)
         const img = new Image()
         img.src = url
         await img.decode()
         return img.src
     }""")
+
+
+def verify_minis(picker):
+    for skin in ('jade','moon','silk','pals','coast'):
+        url = background(picker.locator(f'[data-ui=look-{skin}] .sceneWindow'))
+        assert url.startswith('data:image/webp;base64,')
+        assert b64decode(url.split(',')[1]) == (ART / (skin + '-mini.webp')).read_bytes()
+
+
+def offline_sheet(context, origin):
+    # No sheet response. All previews and the choice still work.
+    page = context.new_page()
+    page.route(webp(origin,'theme-shelf'),lambda r:r.abort())
+    page.set_viewport_size(dict(width=852,height=393))
+    page.goto(origin)
+    page.locator(ENTRY).tap()
+    picker = page.locator('.themePicker')
+    verify_minis(picker)
+    capture(page,'placeholder')
+    picker.locator('[data-ui=look-pals]').tap()
+    expect(page.locator('#jade')).to_have_attribute('data-skin', 'pals')
+    assert background(page.locator('.floor')) == webp(origin, 'pals-lobby')
+    page.close()
 
 
 def lobby(page, origin, size):
@@ -71,6 +95,11 @@ def lobby(page, origin, size):
     code.fill('72834916')
     current = page.locator('#jade').get_attribute('data-skin')
     saved = page.evaluate("localStorage.getItem('zhuli-look')")
+    requested = set()
+    def record(req):
+        if req.url.startswith(origin + '/art/'):
+            requested.add(req.url)
+    page.on('request', record)
     entry.focus()
     page.keyboard.press('Enter')
     selected = page.locator('.themeShelf [aria-pressed=true]')
@@ -97,7 +126,17 @@ def lobby(page, origin, size):
     for skin, title in LOOKS.items():
         card = picker.locator(f'[data-ui=look-{skin}]')
         expect(card.locator('b')).to_have_text(title)
-        assert background(card.locator('.sceneWindow')) == webp(origin, skin + '-lobby'), skin
+    verify_minis(picker)
+    strip = webp(origin, 'theme-shelf')
+    values = picker.locator('.sceneWindow').evaluate_all("""async els=>Promise.all(els.map(async el=>{
+      const s = getComputedStyle(el, '::before'), img = new Image()
+      img.src = s.backgroundImage.split('"')[1]
+      await img.decode()
+      return [img.src,s.backgroundPositionX,img.naturalWidth,img.naturalHeight]
+    }))""")
+    assert values == [[strip, str(i*25)+'%', 1440, 324] for i in range(5)], values
+    assert requested <= {strip}, requested
+    page.remove_listener('request',record)
     capture(page, 'picker')
     picker.get_by_role('button', name='返回').tap()
     expect(picker).to_be_hidden()
@@ -216,6 +255,8 @@ def run(browser, origin):
             swap(page, origin, size)
             assert not errors, errors
             print('PASS', browser.browser_type.name, size, '大厅、选主题、持久化、换三张、普通与 3D 桌', flush=True)
+        offline_sheet(context,origin)
+        assert not errors,errors
     finally:
         context.close()
 

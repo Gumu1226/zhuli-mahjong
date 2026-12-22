@@ -1,3 +1,19 @@
+/* Keep tiny previews inline. The quoted full-size art in art.css is served separately. */
+#jade[data-skin=jade],#jade [data-ui=look-jade]{
+ --mini:url(data:image/webp;base64,{{art:base64:jade-mini}});--pick-x:0%
+}
+#jade[data-skin=moon],#jade [data-ui=look-moon]{
+ --mini:url(data:image/webp;base64,{{art:base64:moon-mini}});--pick-x:25%
+}
+#jade[data-skin=silk],#jade [data-ui=look-silk]{
+ --mini:url(data:image/webp;base64,{{art:base64:silk-mini}});--pick-x:50%
+}
+#jade[data-skin=pals],#jade [data-ui=look-pals]{
+ --mini:url(data:image/webp;base64,{{art:base64:pals-mini}});--pick-x:75%
+}
+#jade[data-skin=coast],#jade [data-ui=look-coast]{
+ --mini:url(data:image/webp;base64,{{art:base64:coast-mini}});--pick-x:100%
+}
 /* One thumb target in the lobby, the same choice sheet everywhere. */
 #jade .foyer{
  position:absolute;left:max(2.8cqw,calc(var(--safe-l) + 1.05cqw));bottom:calc(5% + var(--guard-b))
@@ -36,12 +52,20 @@
 }
 #jade .themePicker .sceneWindow{
  display:block;position:relative;width:100%;height:clamp(54px,min(18.2cqw,var(--safe-h)*.44),266px);
- background:var(--lobby) 12% center / cover;overflow:hidden;border-radius:clamp(6px,1.15cqw,18px)
+ background:var(--mini) 12% center / cover;overflow:hidden;border-radius:clamp(6px,1.15cqw,18px);
+ container-type:size
+}
+/* Cover a window using its own dimensions. Neighbouring frames never bleed
+   into a narrow preview when landscape Safari changes the available height. */
+#jade .themePicker .sceneWindow:before{
+ content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);
+ width:max(100%,88.889cqh);height:100%;
+ background:var(--shelf-art) var(--pick-x) center / 500% auto no-repeat
 }
 #jade .themePicker [data-ui=look-pals] i{background-position:6% 50%}
 #jade .themePicker [data-ui=look-coast] i{background-position:3% 50%}
 #jade .themePicker .sceneWindow .tiny{
- position:absolute;top:.46em;right:.46em;width:1.46em;height:1.46em;margin:0;padding:.17em;
+ position:absolute;z-index:1;top:.46em;right:.46em;width:1.46em;height:1.46em;margin:0;padding:.17em;
  box-shadow:0 1px .28em #15110c7a;background:var(--light);color:var(--text);border-radius:50%
 }
 #jade .themePicker b{display:flex;align-items:center;justify-content:center;gap:.32em;margin-top:.68em}
