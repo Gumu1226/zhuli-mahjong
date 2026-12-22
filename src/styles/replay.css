@@ -71,3 +71,24 @@
 #jade[data-tight] .archiveBox button{min-height:max(30px,3.87cqw);padding-block:.16em}
 #jade[data-tight] .archiveBox .menuCap h3{margin:0}
 #jade[data-tight] .matchRow{padding-block:.68cqw}
+
+/* With both Safari bars expanded the scrubber can leave less than
+   200px for the board. Centre the read-only surface to keep the rivers,
+   compass and four seat labels separate. The controls stay full-width. */
+#jade[data-review]{
+ --review-width:min(100cqw,calc((var(--visible-h) - var(--safe-t) - var(--demo-h) - var(--foot))*3.68));
+ background:radial-gradient(ellipse at center,var(--window),var(--ink))
+}
+#jade[data-review] .floor{
+ --gutter:calc((100cqw - var(--review-width))*.5);
+ width:var(--review-width);margin-inline:auto;
+ padding-left:max(0px,calc(var(--safe-l) - var(--gutter)));
+ padding-right:max(0px,calc(var(--safe-r) - var(--gutter)))
+}
+#jade[data-review] .floor #desk{container-type:inline-size}
+@media(max-height:320px) and (orientation:landscape){
+ #jade[data-review]{--demo-h:52px}
+ #jade .reelBar{font-size:clamp(12px,1.6cqw,16px);padding-block:.14cqw calc(.14cqw + var(--foot))}
+ #jade .reelBar button{min-height:40px;padding-block:.25em}
+ #jade .scrub input[type=range]{height:26px}
+}

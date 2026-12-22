@@ -129,6 +129,7 @@ function demoActions(){
  if(!g.afterPung&&score({...p,hand:g.hand}))g.actions.unshift('自摸')
 }
 function send(a){
+ if(state?.solo)return advanceTraining(a)
  const g=state,p=g.players[0]
  if(a==='准备'){visited.add('准备');return change('swap')}
  if(g.phase==='swap'){
@@ -195,3 +196,4 @@ if(preview?.has('table'))setLook(preview.get('table'),false)
 if(!['home','wait','end'].includes(boardView))$('.scenes').hidden=true
 change(boardView)
 watchTable()
+resumeTraining()

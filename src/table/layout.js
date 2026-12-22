@@ -24,7 +24,10 @@ function arena(){
  const hubH=clamp(span*(skin==='moon'?.34:.36),85,185+21*extraRoom())
  const hubW=clamp(2*hubH+42,242,336+40*extraRoom())
  const railPad=Math.max(padL,padR)
- const rackX=showRail()?Math.min(352,303+railPad*.4):railPad+(sidePanel()?158:222)
+ // Leave enough room for both a side portrait and a face-up meld at
+ // the projected centre of the rail, including the landscape cutout.
+ const standing=use3D?Math.max(303,railPad+289):Math.min(352,303+railPad*.4)
+ const rackX=showRail()?standing:railPad+(sidePanel()?158:222)
  return {top,bottom,mid,span,hubH,hubW,rackX}
 }
 const centerY=()=>arena().mid
@@ -33,7 +36,7 @@ function seatX(d){
  if(d===0)return Math.max(80,padL+51)
  if(d===2)return centeredOpponent()?741:1105
  const inset=d===3?padL:padR
- const near=sidePanel()?Math.max(84,inset+74):Math.max(72,inset+51)
+ const near=sidePanel()?Math.max(84,inset+(use3D&&showRail()?63:74)):Math.max(72,inset+51)
  return d===1?1600-near:near
 }
 const seatRadius=()=>miniPanel()?clamp(Math.round(36+(tableH-470)*.08),35,44):clamp(Math.floor((tableH-240)/5.4),32,45)
@@ -52,7 +55,7 @@ function boardHeight(width,height){
  if(!width||!height)return 750
  return Math.max(280,Math.round(1600*height/width))
 }
-let geometry=''
+let geometry='',tableHidden=false
 function positionSeats(){
  const set=(k,v)=>root.style.setProperty('--'+k,v)
  for(let i=0;i<4;i++){
@@ -64,14 +67,27 @@ function positionSeats(){
 }
 function fitTable(){
  const floor=$('.floor'),box=floor?.getBoundingClientRect?.()
- if(!box?.width||!box?.height)return
+ if(!box)return
+ if(!box.width||!box.height){
+  if(!tableHidden){
+   tableHidden=true
+   refreshAtmosphere()
+   cancelStroke();pauseTraining();table3D?.sync()
+   if(playback?.playing){clearTimeout(playback.timer);playback.playing=false}
+  }
+  return
+ }
+ const restored=tableHidden
+ tableHidden=false
+ if(restored)refreshAtmosphere()
+ if(restored&&state)skipEffects=true
  const css=globalThis.getComputedStyle?.(floor)
  const spacing=k=>Math.round((parseFloat(css?.[k])||0)*1600/box.width)
  bleedT=spacing('paddingTop');bleedB=spacing('paddingBottom')
  padL=spacing('paddingLeft');padR=spacing('paddingRight')
  const next=boardHeight(box.width,Math.max(1,box.height-(bleedT+bleedB)*box.width/1600))
  const hash=[next,padL,padR,bleedT,bleedB,Math.round(box.width),use3D].join('/')
- if(hash===geometry)return
+ if(!restored&&hash===geometry)return
  cancelStroke()
  geometry=hash;tableH=next
  root.toggleAttribute('data-roomy',next>750)
@@ -111,5 +127,14 @@ function watchTable(){
  viewport?.addEventListener('resize',refresh)
  globalThis.addEventListener('resize',refresh)
  globalThis.addEventListener('pageshow',refresh)
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){table3D?.sync();return}
+  if(tableHidden)return
+  if(playback)drawPlayback()
+  else if((demo||training)&&state&&!['wait','end'].includes(state.phase)){
+   skipEffects=true
+   render()
+  }
+ })
  document.addEventListener('focusout',refresh)
 }

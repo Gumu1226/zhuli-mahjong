@@ -1,4 +1,5 @@
-"""Run from the project root with Node and Playwright's full Chromium."""
+"""Exercise two WebGL seats alongside two ordinary seats on both engines."""
+import argparse
 from contextlib import contextmanager
 import subprocess
 
@@ -89,6 +90,21 @@ def play(browser, origin):
             const canvas=document.querySelector('.table3d')
             new MutationObserver(()=>seen.add(canvas.dataset.motion)).observe(canvas,{attributes:true})
         }""")
+    # No one made a move while the dealer was backgrounded. The first
+    # real cast after a silent sync must still depart from the selected tile.
+    dealer.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', {value:true, configurable:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+    }""")
+    with dealer.expect_response(lambda res: res.url == origin + '/api' and
+                                res.request.post_data_json.get('op') == 'state' and
+                                'waitFor' not in res.request.post_data_json) as foreground:
+        dealer.evaluate("""() => {
+            delete document.hidden
+            document.dispatchEvent(new Event('visibilitychange'))
+        }""")
+    assert foreground.value.ok
+    foreground.value.finished()
     tile = dealer.locator('.handKey:enabled').first
     face = tile.get_attribute('aria-label')
     assert face.endswith(suit)
@@ -140,12 +156,18 @@ def play(browser, origin):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--browser', choices=['chromium', 'webkit', 'both'], default='both')
+    args = parser.parse_args()
     with loopback() as origin, sync_playwright() as pw:
-        browser = pw.chromium.launch(channel='chromium')
-        try:
-            play(browser, origin)
-        finally:
-            browser.close()
+        for name in (('chromium', 'webkit') if args.browser == 'both' else (args.browser,)):
+            print('START', name, flush=True)
+            options = {'channel': 'chromium'} if name == 'chromium' else {}
+            browser = getattr(pw, name).launch(**options)
+            try:
+                play(browser, origin)
+            finally:
+                browser.close()
 
 
 if __name__ == '__main__':

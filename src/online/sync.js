@@ -4,11 +4,12 @@ function stopWatch(){
 }
 function watchAgain(){
  clearTimeout(retryTimer)
- if((!state&&!awaiting)||document.hidden||busy||watcher)return
+ if(training||(!state&&!awaiting)||document.hidden||busy||watcher)return
  const pause=broken?Math.min(5000,650*2**Math.min(3,faults)):notice?45:850
  retryTimer=setTimeout(()=>api('state',undefined,true),pause)
 }
 async function api(op,action,watch=false,room=state?.code||awaiting||code) {
+ if(training||state?.solo)return
  if(watch&&(busy||watcher||document.hidden))return
  if(!watch)stopWatch()
  if(busy){
@@ -112,7 +113,9 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   }
   if(edit){if(layer==='profile')pop('');toast('资料已保存')}
   rememberReplay(data)
-  if((data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
+  // A foreground refresh consumes the silent frame even when no one
+  // moved. Otherwise it would suppress the very next live discard.
+  if((skipEffects&&!document.hidden)||(data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
    if(state?.version!==data.version)selected=undefined
    if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]
    const old=state
@@ -167,12 +170,15 @@ loadLook()
 home()
 watchTable()
 if(code&&token())api('state')
+else resumeTraining()
 window.onhashchange=()=>location.reload()
 const sync=()=>{
+ if(training)return
  if(document.hidden){suspend();return}
  if(state||awaiting)api('state')
 }
 function suspend(){
+ if(training)return
  skipEffects=true
  table3D?.sync()
  stopWatch()
@@ -182,4 +188,4 @@ window.addEventListener?.('pagehide',suspend)
 document.addEventListener('visibilitychange',sync)
 window.addEventListener?.('pageshow',sync)
 window.addEventListener?.('online',sync)
-window.addEventListener?.('offline',()=>{if(state){stopWatch();connection(true);watchAgain()}})
+window.addEventListener?.('offline',()=>{if(state&&!state.solo){stopWatch();connection(true);watchAgain()}})

@@ -86,3 +86,27 @@ test('不同翻角的换牌与归位不能穿入桌面，原始姿态保持不�
   assert.equal(filmFlight(a,b,1.1),b)
  }
 })
+
+test('矮屏收起侧家手牌，只有看得见的赢家才播放推牌',()=>{
+ const to=[0,0,18,38,0,0,0,-1,0,0]
+ const next={pieces:new Map([['b2.0',to]])}
+ const prior={items:new Map([['b2.0',{to}]])}
+ const win=dirs=>turnFilm({type:'win',winners:dirs.map(d=>({d}))},prior,next)
+ assert.equal(win([1,3]),null)
+ assert.deepEqual([...win([1,2,3]).hide],['b2.0'])
+})
+
+test('局部画布区分首帧、相同姿态、大面积变化和单牌移动',()=>{
+ const damage=vm.runInNewContext(readFileSync(new URL('../src/gl/damage.js',import.meta.url),'utf8')+
+   '\n;tileDamage',{tableH:750,glDistance:2500,glCos:.58,glSin:.81})
+ const tiles=Array.from({length:65},(_,i)=>[i-32,17,15,38,0,0,0,i%27,0,0])
+ assert.equal(damage(null,tiles),null)
+ assert.equal(damage(tiles,tiles.slice().reverse()),false)
+ assert.equal(damage(tiles,[]),null)
+ const next=tiles.slice()
+ next[2]=[130,115,...next[2].slice(2)]
+ for(const box of Object.values(damage(tiles,next))){
+  assert.ok(box.every(Number.isFinite))
+  assert.ok(box[0]<box[2]&&box[1]<box[3])
+ }
+})

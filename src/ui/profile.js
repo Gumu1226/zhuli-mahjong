@@ -76,6 +76,12 @@ function saveProfile(){
  if(!validNick(name))return profileError('请填 1–10 个文字、数字、下划线或短横线')
  if(!validFace(avatar))return profileError('请选择头像')
  if(state?.players.some((p,i)=>i!==state.me&&p.name===name))return profileError('同桌昵称已被使用，请换一个')
+ if(state?.solo){
+  training.rename(name,avatar)
+  rememberProfile(name,avatar,!savedNick&&name===guestNick)
+  pop('');reflectTraining()
+  return toast('资料已保存')
+ }
  if(state&&!demo){
   if(broken)return profileError('正在重连，请稍后保存')
   if(state.profileVersion!==draftVersion)return profileError('资料已更新，请取消后重新打开')

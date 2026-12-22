@@ -161,3 +161,17 @@ test('逐条跳过坏 JSON、非法座位或计分与错误帧，不影响其他
  assert.equal(a.archiveList().length,0)
  assert.ok(store.getItem(prefix+key(3)).length<20)
 })
+
+test('仅陪练展示难度和本人建议，越界步数或损坏说明不会破坏原复盘',()=>{
+ const a=open(storage()),g=result(),notes=[[0,'缺万','缺筒','这门张数少。']]
+ const practice={...g,solo:true,level:'hard',notes}
+ const first=a.archiveSave(practice,tape(7))
+ assert.equal(first.level,'hard')
+ assert.deepEqual(structuredClone(a.archiveGet(first.key).notes),notes)
+ assert.equal(a.archiveSave({...practice,solo:false},tape(8)).notes,undefined)
+ for(const [i,bad] of [[[2,'缺万','缺筒','越界']],[[0,'<img>','缺筒','无效']],[[0,'缺万','缺筒',42]]].entries()){
+  const record=a.archiveSave({...practice,notes:bad},tape(20+i))
+  assert.equal(record.notes,undefined)
+  assert.equal(record.frames.length,2)
+ }
+})

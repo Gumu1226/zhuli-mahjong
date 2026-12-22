@@ -13,7 +13,7 @@ const tint=()=>themes[skin]
 // reduces the viewport. Below that band, align the labels beside the faces.
 const miniPanel=()=>skin==='moon'&&tableH>=450&&tableH<570
 const sidePanel=()=>tableH>=570||miniPanel()
-const showRail=()=>(use3D||skin!=='moon')&&tableH>=570&&Math.max(padL,padR)<158
+const showRail=()=>(use3D||skin!=='moon')&&tableH>=570&&Math.max(padL,padR)<(use3D?121:158)
 const orientRiver=d=>skin==='silk'?[0,-90,180,90][d]:0
 // The 3D shells are rendered once by tools/bake-tiles.mjs. A change of
 // skin instantiates only two maps and the shared contact shadow in <defs>.

@@ -9,7 +9,7 @@ function submitTile(i,up=0,dx=0){
  const distance=clamp(up,0,h*1.48)
  const y=card.y-(selected===i?lift:0)-distance
  launched={geometry,x:card.x+dx,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
- if(demo)selected=i
+ if(demo||state.solo)selected=i
  else{
   const face=$('[data-hand="'+i+'"]')
   face?.setAttribute?.('data-pending','')

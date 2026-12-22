@@ -76,7 +76,7 @@ function createTable3D(){
   queueMicrotask(()=>{if(table3D?.failed())setView(false,false)})
  }
  function queue(){
-  if(gpu&&!disabled&&!raf&&canvas.isConnected)raf=requestAnimationFrame(paint)
+  if(gpu&&!disabled&&!raf&&!tableHidden&&!document.hidden&&canvas.isConnected)raf=requestAnimationFrame(paint)
  }
  const nowPose=(item,now)=>item.from&&now>=item.start?
   movingTile(item.to,item.from,item.kind,(now-item.start)/item.duration):item.from||item.to
@@ -94,7 +94,7 @@ function createTable3D(){
  }
  function paint(now){
   raf=0
-  if(!frame||disabled||!canvas.isConnected)return
+  if(!frame||disabled||tableHidden||document.hidden||!canvas.isConnected)return
   try{
    const parts=[]
    let active=''
@@ -178,11 +178,12 @@ function createTable3D(){
   const key=[g.code,g.me,g.round,geometry,skin].join('|')
   const now=performance.now()
   const next=tablePieces(g,layout)
-  const continuous=prior?.key===key&&!skip&&!document.hidden&&!reduced.matches&&!broken&&
+  const continuous=prior?.key===key&&!skip&&!tableHidden&&!document.hidden&&!reduced.matches&&!broken&&
    (demo||g.version===prior.version||g.version===prior.version+1)
   const prev=continuous?frame:null
   const items=new Map()
   const pool=prev?[...prev.items].filter(([id])=>id.startsWith('h')&&id!=='h'+releasedIndex):[]
+  const sample=demo&&!g.solo&&!g.review
   const newDraw=ordered(g).at(-1)?.drawn?'h'+(g.hand.length-1):''
   const discard=justDiscarded&&mostRecent(g)
   const who=discard?(discard.i+4-g.me)%4:-1
@@ -197,7 +198,7 @@ function createTable3D(){
    const item={to}
    items.set(id,item)
    if(reduced.matches)continue
-   if(id===newDraw&&(replay||demo&&!prior||prev&&motion==='draw')){
+   if(id===newDraw&&(replay||sample&&!prior||prev&&motion==='draw')){
     take(item,now,who>=0?238:0,prev?.origins[0]||next.origins[0])
    }else if(prev&&id===target&&!old){
     const source=prev.items.get('h'+releasedIndex)
@@ -232,17 +233,18 @@ function createTable3D(){
   const pending=film?.opening&&film.start==null&&g.phase==='swap'&&!picks.length&&!skip
   const cue=tableEvent||(pending?{type:'deal'}:null)
   if(!continuous||stamp!==prior?.stamp||cue)film=null
-  if(cue&&!document.hidden&&!reduced.matches&&!broken){
+  if(cue&&!tableHidden&&!document.hidden&&!reduced.matches&&!broken){
    film=turnFilm(cue,prev,next,g)
    if(film)for(const id of film.hide){
     const item=items.get(id)
     if(item)item.from=null
    }
   }
-  frame={items,origins:next.origins,newDraw,decor:stillLife()}
+  frame={items,origins:next.origins,newDraw,sample,decor:stillLife()}
   prior={key,version:g.version,stamp}
   skip=false
   queue()
+  return !!film
  }
  function reset(){
   air.clear()
@@ -255,6 +257,7 @@ function createTable3D(){
   raf=0
  }
  function move(i,dx,dy){
+  if(i==null&&!drag)return
   if(i!=null)film=null
   if(i==null&&drag&&frame&&!reduced.matches&&!launched){
    const item=frame.items.get(drag.id)
@@ -281,7 +284,7 @@ function createTable3D(){
   buildTileAtlas().then(atlas=>{
    if(disabled)return
    gpu=tableGPU(canvas,gl,atlas,queue)
-   if(frame?.newDraw&&demo&&!reduced.matches)take(frame.items.get(frame.newDraw),performance.now())
+   if(frame?.newDraw&&frame.sample&&!reduced.matches)take(frame.items.get(frame.newDraw),performance.now())
    queue()
   }).catch(fallback)
  }
@@ -293,6 +296,11 @@ function createTable3D(){
   if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
  }
  return {update,move,reset,replay,dispose,setQuality,quality:()=>governor.level,failed:()=>disabled,
-  sync(){skip=true;lastFrame=0;film=null},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
+  sync(){
+   skip=true;lastFrame=0;film=drag=null
+   if(raf)cancelAnimationFrame(raf)
+   raf=0
+   if(frame)for(const item of frame.items.values())item.from=null
+  },hasMotion:()=>gpu&&!disabled&&!tableHidden&&!reduced.matches&&!skip}
 }
 // END WEBGL TABLE

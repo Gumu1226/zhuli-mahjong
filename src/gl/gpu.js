@@ -185,6 +185,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   if(baked!==key){furnish(scene,level);bake(w,h,scene?.gifts[0]);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
+  if(rect===false)return
   if(solids?.length!==parts.length*12){
    solids=new Float32Array(parts.length*12)
    blobs=new Float32Array(solids.length)

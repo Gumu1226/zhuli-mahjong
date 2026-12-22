@@ -8,15 +8,16 @@ function shout(s){
 function effects(g){
  motion=''
  const prev=lastView
- const quiet=skipEffects||broken||globalThis.document?.hidden
+ const quiet=skipEffects||broken||tableHidden||globalThis.document?.hidden
  skipEffects=false
- const opening=prev?.phase==='wait'||prev?.phase==='end'||(!prev&&demo)
+ const opening=prev?.phase==='wait'||prev?.phase==='end'||(!prev&&(demo||g.solo))
  const scene=eventSnapshot(g)
  tableEvent=tableTransition(g,prev?.scene,opening,quiet)
  const tail=g.log.at(-1)||''
  const stamp=[g.round,g.left,g.log.length,tail.split(' ')[1]].join('|')
  const discard=mostRecent(g)?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
  justDiscarded=!!(!quiet&&prev&&discard&&prev.discard!==discard)
+ if(!prev||prev.phase!==g.phase||prev.stamp!==stamp)refreshAtmosphere()
  lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard,scene}
  if(g.phase==='wait'||quiet)return
  const call=publicCall(g,prev,tableEvent,justDiscarded)

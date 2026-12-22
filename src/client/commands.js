@@ -1,3 +1,19 @@
+// Ambient motion is decorative. After thirty seconds without a turn or
+// input, hold each ornament at its current pose until someone plays again.
+let restTimer
+function refreshAtmosphere(){
+ if(!globalThis.document?.visibilityState||!root.toggleAttribute)return
+ clearTimeout(restTimer)
+ const off=document.hidden||tableHidden
+ root.toggleAttribute('data-resting',off)
+ if(!off)restTimer=setTimeout(()=>root.toggleAttribute('data-resting',true),30000)
+}
+document.addEventListener?.('visibilitychange',refreshAtmosphere)
+document.addEventListener?.('pointerdown',refreshAtmosphere,{passive:true})
+document.addEventListener?.('keydown',refreshAtmosphere)
+globalThis.addEventListener?.('pageshow',refreshAtmosphere)
+refreshAtmosphere()
+
 root.addEventListener('click',e=>{
  if(swallowed&&e.detail){swallowed=false;e.preventDefault();return}
  const b=e.target.closest('button')
@@ -23,9 +39,10 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(trainingAction(id))return
  if(!demo&&adminClick(id))return adminAction(id)
  if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||
-    ['reviewRecord','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
+    ['reviewRecord','pastCoach','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
  if(id==='postcard'&&state?.phase==='end')return pop('postcard')
  if(id==='showNames'&&layer==='postcard')return printPanel($('#overlay'),false,!reportJob?.show)
  if(id==='sharePrint'&&layer==='postcard')return sharePrint()

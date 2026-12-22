@@ -777,27 +777,27 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 /* Show the interactive practice table in a narrow desktop preview pane.
    Touch devices retain their full-size landscape controls. */
 @media(orientation:portrait) and (hover:hover) and (min-width:420px){
- #jade:has(.scenes):has(.table3d){
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d){
   display:flex;flex-direction:column;justify-content:center;min-height:var(--visible-h);
   background:linear-gradient(#07191d70,#041c1ff0 62%,#031316e8),var(--lobby) center/cover
  }
- #jade:has(.scenes):has(.table3d):before{
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d):before{
   content:"竹里川麻";color:#ffefc6;text-align:center;letter-spacing:.23em;text-indent:.23em;
   font:700 clamp(30px,8vw,48px)/1.3 KaiTi,"STKaiti",serif;margin-bottom:min(6vw,5vh);
   text-shadow:0 1px 0 #8f622d,0 4px 15px #000
  }
- #jade:has(.scenes):has(.table3d):after{
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d):after{
   content:"3D 练习桌　·　拉宽窗口可全屏试玩";color:#ffedc5eb;
   margin-top:min(6vw,5vh);font-size:clamp(13px,2.6vw,18px);text-align:center;letter-spacing:.06em
  }
- #jade:has(.scenes):has(.table3d) .rotate{display:none!important}
- #jade:has(.scenes):has(.table3d) .floor{
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .rotate{display:none!important}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .floor{
   display:block!important;height:70vw;box-shadow:0 0 0 1px #d6ac6e9c,0 12px 42px #0008
  }
  #jade:has(.table3d) .scenes:not([hidden]){display:flex!important;overflow-x:auto}
- #jade:has(.scenes):has(.table3d) .controls button{min-width:5.7cqw;min-height:5.5cqw;font-size:2cqw}
- #jade:has(.scenes):has(.table3d) .controls .tiny{display:none}
- #jade:has(.scenes):has(.table3d) .replayDraw{font-size:1.8cqw;min-height:5cqw}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .controls button{min-width:5.7cqw;min-height:5.5cqw;font-size:2cqw}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .controls .tiny{display:none}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .replayDraw{font-size:1.8cqw;min-height:5cqw}
 }
 
 #jade .menu .qualityPicks{display:flex;width:100%;gap:.55cqw;margin:1.3cqw 0}
@@ -1255,6 +1255,18 @@ body{width:100%;min-height:100vh;min-height:100dvh}
  }
 }
 
+#jade[data-resting] :is(.gardenBreath g,.gardenBreath i,.nightLight i,.courtyard i){
+ animation-play-state:paused
+}
+
+/* On a slow compositor the union of a moving tile and a distant wisp
+   can repaint most of the table. Hold only the decoration during motion.
+   The same animation continues from its prior pose as the tile settles. */
+#jade[data-gl] .table3d.partial[data-motion]:not([data-motion=idle]) ~ :is(.gardenBreath,.nightLight) *,
+#jade[data-gl][data-dragging] .table3d.partial ~ :is(.gardenBreath,.nightLight) *{
+ animation-play-state:paused
+}
+
 #jade .awards.salon{
  background:radial-gradient(ellipse at 21% 58%,#0a132120,#030b1a5c),linear-gradient(0deg,#02051b68,transparent 73%)
 }
@@ -1407,6 +1419,27 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade[data-tight] .archiveBox .menuCap h3{margin:0}
 #jade[data-tight] .matchRow{padding-block:.68cqw}
 
+/* With both Safari bars expanded the scrubber can leave less than
+   200px for the board. Centre the read-only surface to keep the rivers,
+   compass and four seat labels separate. The controls stay full-width. */
+#jade[data-review]{
+ --review-width:min(100cqw,calc((var(--visible-h) - var(--safe-t) - var(--demo-h) - var(--foot))*3.68));
+ background:radial-gradient(ellipse at center,var(--window),var(--ink))
+}
+#jade[data-review] .floor{
+ --gutter:calc((100cqw - var(--review-width))*.5);
+ width:var(--review-width);margin-inline:auto;
+ padding-left:max(0px,calc(var(--safe-l) - var(--gutter)));
+ padding-right:max(0px,calc(var(--safe-r) - var(--gutter)))
+}
+#jade[data-review] .floor #desk{container-type:inline-size}
+@media(max-height:320px) and (orientation:landscape){
+ #jade[data-review]{--demo-h:52px}
+ #jade .reelBar{font-size:clamp(12px,1.6cqw,16px);padding-block:.14cqw calc(.14cqw + var(--foot))}
+ #jade .reelBar button{min-height:40px;padding-block:.25em}
+ #jade .scrub input[type=range]{height:26px}
+}
+
 #jade .guest .hostTag{
  padding:.1em .43em;font-size:clamp(10px,1.4cqw,22px);font-weight:600;letter-spacing:.09em;
  color:var(--light);background:var(--well);border-radius:.4em;border:1px solid var(--edge)
@@ -1495,3 +1528,102 @@ body{width:100%;min-height:100vh;min-height:100dvh}
 #jade .signalBadge[data-link=lost]:before{content:"×";clip-path:none;background:none;height:auto;color:#ffad98;font:700 clamp(9px,1cqw,14px)/1 system-ui}
 #jade[data-short] .signalBadge{font-size:0}
 @container(max-width:980px){#jade .signalBadge{font-size:0}}
+
+#jade .entryPair{display:grid;grid-template-columns:1.21fr 1fr;gap:.94cqw}
+#jade .entrance .brand .entryPair :is(#create,.mainChoice,.aiEntry){
+ padding-inline:.14em;letter-spacing:.08em;min-width:0;font-size:clamp(15px,2.36cqw,38px);white-space:nowrap
+}
+#jade .entrance .brand .entryPair :is(#create,.mainChoice):after{display:none}
+#jade .entrance .brand .entryPair #create .tiny{position:static;margin:0;width:1.05em;height:1.05em}
+#jade .brand .entryPair .aiEntry{
+ display:flex;justify-content:center;align-items:center;gap:.29em;color:var(--light);
+ font:700 2.34cqw/1.15 "Songti SC","STSong",STKaiti,KaiTi,serif;border:1px solid var(--edge);
+ border-radius:var(--curve);box-shadow:inset 0 1px #fffbde55,inset 0 0 0 .31cqw #ffffff08,0 .26cqw .6cqw #0003;
+ background:linear-gradient(150deg,#ffffff1a,transparent),var(--window)
+}
+#jade .aiEntry .tiny{width:1.06em;height:1.06em;margin:0}
+#jade .controls.aiRail{
+ left:max(1.3cqw,calc(var(--safe-l) + .45cqw));right:auto;
+ display:flex;align-items:center;gap:0;font-size:clamp(11px,1.48cqw,24px)
+}
+#jade .controls.aiRail>span{padding-inline:1.12cqw;font-weight:640;color:var(--light)}
+#jade .controls.aiRail button{position:relative;padding-inline:1.04cqw;min-width:4.75cqw}
+#jade .controls.aiRail button:before{
+ content:"";height:51%;position:absolute;left:0;top:25%;border-left:1px solid #fff6ce40
+}
+#jade .controls.aiRail button:disabled{opacity:.52}
+#jade .controls.aiRail [data-ui=pace]{color:var(--tint);font-family:system-ui;font-variant-numeric:tabular-nums}
+#jade .menu.aiSetup{width:64cqw;max-width:94%;padding:1.4cqw 2.4cqw 1.95cqw}
+#jade .aiSetup .menuCap{margin-bottom:1cqw}
+#jade .aiBrief,#jade .aiFoot{display:flex;align-items:center;justify-content:space-between;gap:1.25cqw}
+#jade .aiBrief{font-size:clamp(12px,1.85cqw,27px)}
+#jade .aiBrief b{font-weight:660;color:var(--light)}
+#jade .aiBrief span{color:var(--muted);font-size:.91em}
+#jade .aiLevels{display:grid;gap:1cqw;grid-template-columns:repeat(3,minmax(0,1fr));margin:1.28cqw auto 1.52cqw}
+#jade .panel .menu .aiLevels button{
+ display:grid;place-items:center;gap:.45cqw;position:relative;padding:1.41cqw .34cqw;
+ font-size:clamp(13px,1.94cqw,30px);border-radius:min(var(--curve),1.4cqw);border-color:#ffebc231
+}
+#jade .panel .menu .aiLevels [aria-pressed=true]{
+ color:var(--light);background:radial-gradient(ellipse 92% 89% at 50% 0,#fae2af24,transparent),var(--well);
+ box-shadow:inset 0 0 0 .22cqw var(--ink),inset 0 0 0 calc(.22cqw + 1px) var(--edge);
+ border-color:var(--light)
+}
+#jade .aiLevels [aria-pressed=true]:after{
+ content:"";position:absolute;top:.94cqw;right:1.04cqw;transform:rotate(-45deg);
+ width:.54em;height:.26em;border:solid currentColor;border-width:0 0 .13em .13em
+}
+#jade .aiLevels b{font-size:1.19em;letter-spacing:.12em;text-indent:.12em}
+#jade .aiLevels small{font-weight:400;font-size:.85em}
+#jade .adviceFaces{display:flex;flex:none;justify-content:center;gap:.13cqw;margin-bottom:.39cqw}
+#jade .adviceFaces svg{width:5cqw;aspect-ratio:80/111;filter:drop-shadow(0 .34cqw .3cqw #05061670)}
+#jade .aiLevels .adviceFaces svg{width:3.29cqw}
+#jade .aiLevels .adviceFaces svg:first-child{transform:translateY(.22cqw) rotate(-9deg)}
+#jade .aiLevels .adviceFaces svg:last-child{transform:translateY(.22cqw) rotate(9deg)}
+#jade .menu .aiFoot small{font-size:clamp(11px,1.52cqw,23px);line-height:1.58}
+#jade .menu .aiFoot button{font-weight:680;font-size:clamp(13px,2cqw,30px);min-height:clamp(38px,5.72cqw,84px);min-width:16.87cqw}
+#jade .suggestion{display:flex;align-items:center;gap:2.25cqw;padding-block:2.2cqw;line-height:1.5}
+#jade .suggestion b{color:var(--light);font-size:1.24em}
+#jade .suggestion p{margin:.54cqw 0 0}
+#jade .adviceBox .aiFoot{border-top:1px solid var(--edge);padding-top:1.05cqw}
+#jade .soloOptions [data-ui=menuPace]{white-space:nowrap;font-variant-numeric:tabular-nums}
+#jade[data-short] .menu.aiSetup{width:68cqw;padding-block:1cqw}
+#jade[data-short] .menu.aiSetup .menuCap{margin-bottom:.6cqw}
+#jade[data-short] .aiLevels{margin:.76cqw 0 .89cqw}
+#jade[data-short] .panel .menu .aiLevels button{padding-block:.82cqw}
+#jade[data-tight] .menu.aiSetup .aiLevels button{grid-template-columns:1fr 1.28fr;gap:.08cqw;padding:.73cqw .7cqw}
+#jade[data-tight] .menu.aiSetup .aiLevels .adviceFaces{grid-row:1/3}
+#jade[data-tight] .menu.aiSetup .aiLevels svg{width:2.14cqw}
+#jade[data-tight] .menu.aiSetup .aiLevels small{font-size:clamp(11px,1.39cqw,23px)}
+#jade[data-tight] .menu.aiSetup .aiLevels [aria-pressed=true]:after{right:.6cqw;top:.67cqw}
+#jade[data-tight] .menu .aiFoot small{font-size:clamp(11px,1.41cqw,21px)}
+#jade[data-tight] .menu .aiFoot button{min-height:clamp(34px,4.76cqw,69px)}
+@container(max-width:735px){
+ #jade .menu.aiSetup,#jade .menu.adviceBox{width:76cqw}
+ #jade .controls.aiRail button{min-width:34px}
+ #jade .controls.aiRail button .tiny{display:none}
+ #jade .controls.aiRail>span{padding-inline:.6em}
+ #jade .menu .aiFoot button{min-width:19.5cqw}
+}
+
+#jade .menu.coachBox{
+ width:min(77cqw,95%);display:flex;flex-direction:column;overflow:hidden;
+ gap:.65cqw;max-height:calc(.94 * var(--safe-h));background:linear-gradient(138deg,var(--ink),var(--window)),var(--ink)
+}
+#jade .coachBox .menuCap{margin:0;flex:none}
+#jade .lessonSummary,#jade .lessonRow{display:flex;align-items:center;justify-content:space-between;gap:.88em}
+#jade .lessonSummary{flex:none;font-size:clamp(12px,1.68cqw,24px);color:var(--light)}
+#jade .coachBox .read{min-height:0;overflow-y:auto;white-space:normal;scrollbar-width:thin;padding-right:.43em}
+#jade .coachBox .read .lessonRow{padding:.62em .08em;border-block-end:1px solid #ffeac92c;line-height:1.54}
+#jade .lessonRow b{font-weight:680}
+#jade .lessonRow span{display:inline-block;margin-inline-start:1em;color:var(--light);font-size:.94em}
+#jade .coachBox small{font-size:clamp(11px,1.56cqw,24px);line-height:1.48}
+#jade .coachBox>small{flex:none;padding-top:.44em;border-top:1px solid var(--edge)}
+#jade .coachBox .lessonRow button,#jade .coachBox .lessonSummary button,#jade .menu button.coachLink{
+ flex:none;padding:.32em .86em;font-size:clamp(12px,1.69cqw,24px);min-height:clamp(36px,4.42cqw,64px)
+}
+#jade .matchRow .coachLink{margin:.6cqw 0 .35cqw}
+#jade[data-tight] .menu.coachBox{gap:.26cqw}
+#jade[data-tight] .coachBox .menuCap h3{margin-bottom:0}
+#jade[data-tight] .coachBox .read .lessonRow{padding:.39em .06em;font-size:.92em}
+#jade[data-tight] .coachBox .lessonSummary button{min-height:32px;padding-block:.16em}

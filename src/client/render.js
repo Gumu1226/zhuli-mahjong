@@ -31,7 +31,7 @@ function bridgeHand(g,layout){
 // Retain the tablecloth, vector tile library and stable touch targets between
 // actions. Replacing a pressed button between taps can lose the second tap on iOS.
 function mountTable(g,layout,art,pieces,buttons,ui,announce){
- const key=geometry+skin+(g.review?'review':'')
+ const key=geometry+skin+(g.review?'review':g.solo?'solo':'')
  const faces=pieces.join('')
  const field=$('.fieldLayer')
  const layers=[['.fieldLayer',art],['.handLayer',faces],['.portraitLayer',portraits(g)],
@@ -40,8 +40,8 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
  if(!same){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+(use3D?group('',bg,'class="matArt"'):bg)+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
-  const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
-  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+(demo?'':signalBadge())+'</div>'
+  const toggle=g.solo?trainingRail(g):demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
+  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+(demo||g.solo?'':signalBadge())+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -73,6 +73,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
  if(table3D?.hasMotion())releasedIndex=-1
  else bridgeHand(g,layout)
  if(g.review)return
+ if(g.solo)paintTraining()
  for(const {x,i} of layout){
   const key=$('[data-pick="'+i+'"]')
   const left=(x-step/2)/16+'%'
@@ -119,7 +120,7 @@ function render(){
  const pressed=i=>swap?picks.includes(i):i===selected
  const buttons=layout.map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
  let moves=swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):actionRow(g)
- if(demo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
+ if(demo&&!g.solo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
  if(selected!=null&&can)moves=action('打'+g.hand[selected],'打出 '+label(g.hand[selected]),'hot')+btn('undo','重选')
  const absent=g.players.filter(q=>!q.online&&!q.won)
  const shortName=q=>[...q.name].slice(0,4).join('')+([...q.name].length>4?'…':'')
@@ -133,11 +134,12 @@ function render(){
  if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
  const shortcut=!swap&&phase!=='choose'?'<button class="readRiver" aria-label="放大查看四家出牌" data-ui="river"></button>':''
  const dragHint=can?'<div class="stat dragHint" hidden></div>':''
- const replay=use3D&&demo&&['play','ask'].includes(phase)?
+ const replay=use3D&&demo&&!g.solo&&['play','ask'].includes(phase)?
   (ordered(g).at(-1)?.drawn?btn('replayDraw','↻ 重演摸牌','replayDraw'):btn('play','↻ 重新试打','replayDraw')):''
  const tools=replay+shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat" data-signal="'+(can?(missing?'missing':'act'):p.won?'won':who?'away':'wait')+'">'+info+'</div>')
  mountTable(g,layout,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true,listen)
+ else if(g.solo)scheduleTraining()
  else if(demo&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(!layer)measureDemo()})
 }

@@ -46,7 +46,7 @@ function finishMotion(g){
  // The final public turn has settled on the server. Complete the actual
  // physical push before swapping the desk for the result sheet.
  const layout=cardLayout(g)
- table3D.update(g,layout)
+ if(!table3D.update(g,layout))return false
  $('.moveLayer')?.replaceChildren?.()
  root.setAttribute('data-finishing','')
  const timer=setTimeout(()=>{

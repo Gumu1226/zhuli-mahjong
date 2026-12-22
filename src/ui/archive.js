@@ -13,11 +13,11 @@ function archiveDialog(panel){
   const players=g.players.map((p,i)=>'<span>'+safe(p.name)+(g.me===i?'（我）':'')+' '+signed(p.points)+'</span>').join('')
   const detail=g.rules.rounds===1?'单局':'第 '+g.round+' / '+g.rules.rounds+' 局'
   return '<section class="matchRow" data-record="'+g.key+'"><div class="recordHead">'+
-   '<div><b>'+(g.solo?'AI 陪练':'好友房')+' · '+detail+'</b><small>'+time+'　'+(g.frames.length)+' 步</small></div>'+
+   '<div><b>'+(g.solo?'AI 陪练'+(g.level?' · '+trainingLabels[g.level]:''):'好友房')+' · '+detail+'</b><small>'+time+'　'+(g.frames.length)+' 步</small></div>'+
    '<div><b class="recordScore'+(q.points<0?' neg':'')+'">'+signed(q.points)+'</b><small>'+safe(q.won||q.finish||'未胡')+'</small></div>'+
    btn('reviewRecord','复盘','hot')+btn('deleteRecord','删除')+'</div>'+
    '<details><summary>'+safe(roomSummary(g.rules))+'　·　查看得分</summary><div class="stampSeats">'+players+'</div>'+
-    profitBreakdown(g)+bills(g,g.ledger)+'</details></section>'
+    (g.notes?btn('pastCoach','本局建议　›','coachLink'):'')+profitBreakdown(g)+bills(g,g.ledger)+'</details></section>'
  }).join('')
  const note=archiveTransient()?'存储受限，部分记录仅本页有效':'战绩仅存本浏览器，最多保留最近 32 局'
  panel.innerHTML='<div class="menu archiveBox" role="dialog" aria-label="本机战绩" aria-modal="true">'+
@@ -40,9 +40,10 @@ function archiveCommand(id,b){
    archiveScroll=0
    return pop('archive')
   }
-  if(['reviewRecord','deleteRecord','deleteAll'].includes(id)){
+  if(['reviewRecord','pastCoach','deleteRecord','deleteAll'].includes(id)){
    archiveScroll=$('.archiveBox .read').scrollTop
    const key=b.closest('.matchRow')?.dataset.record
+   if(id==='pastCoach')return openLesson(archiveGet(key),'archive')
    if(id==='reviewRecord')return openPlayback(archiveGet(key),'archive')
    pendingDelete=id==='deleteAll'?'*':key
    bookOrigin='archive'

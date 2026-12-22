@@ -114,6 +114,25 @@ def exercise(page, url, size):
     print('PASS', size, '茶盏避让、茶汽、静帧、画质、减弱动态、切桌与出牌', flush=True)
 
 
+def check_rest(page, origin):
+    # Accelerate only the inactivity timer. The ordinary scene checks above
+    # and the performance probe use the native browser clock.
+    page.clock.install()
+    page.goto(origin + '/practice?view=3d&table=jade&scene=play&quality=high')
+    board(page, 'high')
+    check_steam(page, True)
+    page.clock.fast_forward(31000)
+    expect(page.locator('#jade')).to_have_attribute('data-resting', '')
+    expect(page.locator('.gardenBreath g').first).to_have_css('animation-play-state', 'paused')
+    check_static(page)
+    tile = page.locator('.handKey').nth(3)
+    tile.tap()
+    expect(tile).to_have_attribute('aria-pressed', 'true')
+    board(page, 'high')
+    check_steam(page, True)
+    print('PASS 牌桌长时间闲置暂停环境动画，轻触后原位继续', flush=True)
+
+
 def run(browser, origin):
     context = browser.new_context(has_touch=True, service_workers='block', reduced_motion='no-preference')
     errors = []
@@ -138,6 +157,8 @@ def run(browser, origin):
             page.set_viewport_size({'width': width, 'height': height})
             exercise(page, origin + '/practice?view=3d&table=jade&scene=play&quality=high', size)
             assert not errors, errors
+        check_rest(page, origin)
+        assert not errors, errors
     finally:
         context.close()
 

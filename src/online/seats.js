@@ -37,7 +37,7 @@ function entryAttempt(op,room,name,avatar,autoNick,rules){
  }}
 }
 function lockLobby(lock){
- for(const el of root.querySelectorAll?.('#code,#join,#create,#resume button,.profileTag,[data-ui="confirmRoom"]')||[])el.disabled=lock
+ for(const el of root.querySelectorAll?.('#code,#join,#create,[data-ui="ai"],#resume button,.profileTag,[data-ui="confirmRoom"]')||[])el.disabled=lock
 }
 function connection(down){
  if(broken===down)return
@@ -65,7 +65,10 @@ function change(id){
  else if(id==='vote'||id==='noVote')api('vote',id==='vote')
  else if(id==='leave')api('leave')
 }
-function send(action){api('act',action)}
+function send(action){
+ if(state?.solo)return advanceTraining(action)
+ api('act',action)
+}
 function home(){bookOrigin='';pop('');state=null;picks=[];selected=undefined;lobby()}
 // A second tab can rejoin after removal while an old long poll is in flight.
 // Never use the new credential to act from an old view or delete its seat.

@@ -32,7 +32,7 @@ function myResult(g,card){
  const scope=card.cumulative&&card.final?'我的总分':'我的本局得分'
  const peers=card.rows.filter(r=>r.rank===me.rank).length
  const lead=card.ranked?(peers>1?'并列':'')+'第 '+me.rank+' 名':me.status
- const badge=card.demo?'演示':card.practice?'陪练':''
+ const badge=card.demo?'演示':card.practice?(trainingLabels[g.level]||'')+'陪练':''
  return '<section class="myAward" aria-label="我的结算"><div class="awardLabel">'+
   (badge?'<span>'+badge+'</span>':'')+scope+'</div><div class="awardPoints'+(value<0?' debt':'')+'">'+signed(value)+'<small> 分</small></div>'+
   '<div class="awardCaption">'+safe(lead)+'</div><div class="awardTools">'+

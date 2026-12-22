@@ -30,25 +30,25 @@
 /* Show the interactive practice table in a narrow desktop preview pane.
    Touch devices retain their full-size landscape controls. */
 @media(orientation:portrait) and (hover:hover) and (min-width:420px){
- #jade:has(.scenes):has(.table3d){
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d){
   display:flex;flex-direction:column;justify-content:center;min-height:var(--visible-h);
   background:linear-gradient(#07191d70,#041c1ff0 62%,#031316e8),var(--lobby) center/cover
  }
- #jade:has(.scenes):has(.table3d):before{
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d):before{
   content:"竹里川麻";color:#ffefc6;text-align:center;letter-spacing:.23em;text-indent:.23em;
   font:700 clamp(30px,8vw,48px)/1.3 KaiTi,"STKaiti",serif;margin-bottom:min(6vw,5vh);
   text-shadow:0 1px 0 #8f622d,0 4px 15px #000
  }
- #jade:has(.scenes):has(.table3d):after{
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d):after{
   content:"3D 练习桌　·　拉宽窗口可全屏试玩";color:#ffedc5eb;
   margin-top:min(6vw,5vh);font-size:clamp(13px,2.6vw,18px);text-align:center;letter-spacing:.06em
  }
- #jade:has(.scenes):has(.table3d) .rotate{display:none!important}
- #jade:has(.scenes):has(.table3d) .floor{
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .rotate{display:none!important}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .floor{
   display:block!important;height:70vw;box-shadow:0 0 0 1px #d6ac6e9c,0 12px 42px #0008
  }
  #jade:has(.table3d) .scenes:not([hidden]){display:flex!important;overflow-x:auto}
- #jade:has(.scenes):has(.table3d) .controls button{min-width:5.7cqw;min-height:5.5cqw;font-size:2cqw}
- #jade:has(.scenes):has(.table3d) .controls .tiny{display:none}
- #jade:has(.scenes):has(.table3d) .replayDraw{font-size:1.8cqw;min-height:5cqw}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .controls button{min-width:5.7cqw;min-height:5.5cqw;font-size:2cqw}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .controls .tiny{display:none}
+ #jade:not([data-solo],[data-review]):has(.scenes):has(.table3d) .replayDraw{font-size:1.8cqw;min-height:5cqw}
 }

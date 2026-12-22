@@ -55,10 +55,13 @@ function pop(k,keep=false,listening){
  if(!demo&&prior==='ballot'&&k!=='ballot')clearTimeout(ballotTimer)
  if(prior==='postcard'&&k!=='postcard')dismissReport()
  layer=k
+ if(state?.solo)scheduleTraining()
+ if(prior==='aiSetup'&&k!=='aiSetup'&&!training)trainingURL(false)
  const panel=$('#overlay');panel.hidden=!k
  $('#desk').inert=!!k
- if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
+ if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'||k==='aiSetup'||!!training
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(trainingLayers.includes(k))return trainingDialog(panel,k)
  if(!demo&&adminLayers.includes(k))return adminDialog(panel,k)
  if(k==='archive')return archiveDialog(panel)
  if(k==='erase'){
@@ -80,7 +83,7 @@ function pop(k,keep=false,listening){
  if(k==='quality')body=qualityPanel()
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   '<div class="tableAids">'+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'</div>'+
-  (demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
+  (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
  if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'

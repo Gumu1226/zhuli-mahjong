@@ -26,7 +26,9 @@ function tileDamage(before,after){
  // unchanged meshes keep their identity even when their index changes.
  const dirty=new Set(before)
  for(const p of after)if(!dirty.delete(p))dirty.add(p)
- if(!dirty.size||dirty.size>56)return null
+ // false retains the displayed surface; null means a full repaint.
+ if(!dirty.size)return false
+ if(dirty.size>56)return null
  for(const p of dirty)include(p)
  return {sun:[(l0+1)/2,(t0+1)/2,(l1+1)/2,(t1+1)/2],
   camera:[x0/1600,1-y1/tableH,x1/1600,1-y0/tableH]}

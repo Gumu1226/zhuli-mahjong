@@ -105,7 +105,7 @@ const tint=()=>themes[skin]
 // reduces the viewport. Below that band, align the labels beside the faces.
 const miniPanel=()=>skin==='moon'&&tableH>=450&&tableH<570
 const sidePanel=()=>tableH>=570||miniPanel()
-const showRail=()=>(use3D||skin!=='moon')&&tableH>=570&&Math.max(padL,padR)<158
+const showRail=()=>(use3D||skin!=='moon')&&tableH>=570&&Math.max(padL,padR)<(use3D?121:158)
 const orientRiver=d=>skin==='silk'?[0,-90,180,90][d]:0
 // The 3D shells are rendered once by tools/bake-tiles.mjs. A change of
 // skin instantiates only two maps and the shared contact shadow in <defs>.
@@ -225,7 +225,10 @@ function arena(){
  const hubH=clamp(span*(skin==='moon'?.34:.36),85,185+21*extraRoom())
  const hubW=clamp(2*hubH+42,242,336+40*extraRoom())
  const railPad=Math.max(padL,padR)
- const rackX=showRail()?Math.min(352,303+railPad*.4):railPad+(sidePanel()?158:222)
+ // Leave enough room for both a side portrait and a face-up meld at
+ // the projected centre of the rail, including the landscape cutout.
+ const standing=use3D?Math.max(303,railPad+289):Math.min(352,303+railPad*.4)
+ const rackX=showRail()?standing:railPad+(sidePanel()?158:222)
  return {top,bottom,mid,span,hubH,hubW,rackX}
 }
 const centerY=()=>arena().mid
@@ -234,7 +237,7 @@ function seatX(d){
  if(d===0)return Math.max(80,padL+51)
  if(d===2)return centeredOpponent()?741:1105
  const inset=d===3?padL:padR
- const near=sidePanel()?Math.max(84,inset+74):Math.max(72,inset+51)
+ const near=sidePanel()?Math.max(84,inset+(use3D&&showRail()?63:74)):Math.max(72,inset+51)
  return d===1?1600-near:near
 }
 const seatRadius=()=>miniPanel()?clamp(Math.round(36+(tableH-470)*.08),35,44):clamp(Math.floor((tableH-240)/5.4),32,45)
@@ -253,7 +256,7 @@ function boardHeight(width,height){
  if(!width||!height)return 750
  return Math.max(280,Math.round(1600*height/width))
 }
-let geometry=''
+let geometry='',tableHidden=false
 function positionSeats(){
  const set=(k,v)=>root.style.setProperty('--'+k,v)
  for(let i=0;i<4;i++){
@@ -265,14 +268,27 @@ function positionSeats(){
 }
 function fitTable(){
  const floor=$('.floor'),box=floor?.getBoundingClientRect?.()
- if(!box?.width||!box?.height)return
+ if(!box)return
+ if(!box.width||!box.height){
+  if(!tableHidden){
+   tableHidden=true
+   refreshAtmosphere()
+   cancelStroke();pauseTraining();table3D?.sync()
+   if(playback?.playing){clearTimeout(playback.timer);playback.playing=false}
+  }
+  return
+ }
+ const restored=tableHidden
+ tableHidden=false
+ if(restored)refreshAtmosphere()
+ if(restored&&state)skipEffects=true
  const css=globalThis.getComputedStyle?.(floor)
  const spacing=k=>Math.round((parseFloat(css?.[k])||0)*1600/box.width)
  bleedT=spacing('paddingTop');bleedB=spacing('paddingBottom')
  padL=spacing('paddingLeft');padR=spacing('paddingRight')
  const next=boardHeight(box.width,Math.max(1,box.height-(bleedT+bleedB)*box.width/1600))
  const hash=[next,padL,padR,bleedT,bleedB,Math.round(box.width),use3D].join('/')
- if(hash===geometry)return
+ if(!restored&&hash===geometry)return
  cancelStroke()
  geometry=hash;tableH=next
  root.toggleAttribute('data-roomy',next>750)
@@ -312,6 +328,15 @@ function watchTable(){
  viewport?.addEventListener('resize',refresh)
  globalThis.addEventListener('resize',refresh)
  globalThis.addEventListener('pageshow',refresh)
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){table3D?.sync();return}
+  if(tableHidden)return
+  if(playback)drawPlayback()
+  else if((demo||training)&&state&&!['wait','end'].includes(state.phase)){
+   skipEffects=true
+   render()
+  }
+ })
  document.addEventListener('focusout',refresh)
 }
 
@@ -715,7 +740,7 @@ function board(g){
  }
  const bx=Math.max(27,padL+20),by=compact()?35:48
  const guide=demo&&$('.scenes')?.hidden
- const badge=demo&&!g.review?group('translate('+bx+' '+by+')',
+ const badge=g.solo?'':demo&&!g.review?group('translate('+bx+' '+by+')',
   rect(-9,-27,247,55,skin==='silk'?5:27,tint().dim,'opacity=".89"')+
   path(guide?'M10 -2H38M10 -9H38M13 7L24 15L35 7':'M10 7H38M10 14H38M13 -4L24 -12L35 -4','none',edge(tint().trim,3))+
   txt(51,9,guide?'展开底栏':'收起底栏',25,'#fffbea','sans-serif',630,'start')+
@@ -950,7 +975,21 @@ function archiveEntry(key,ts,g,frames){
   for(const k of ['self','transferred'])if(row[k]!==undefined){check(typeof row[k]==='boolean');item[k]=row[k]}
   return item
  })
- return {key,ts,me,round,final,solo:!!g.solo,rules,players,ledger,frames}
+ const entry={key,ts,me,round,final,solo:!!g.solo,rules,players,ledger,frames}
+ if(g.solo&&['easy','normal','hard'].includes(g.level)){
+  entry.level=g.level
+  if(Array.isArray(g.notes)&&g.notes.length&&g.notes.length<=frames.length){
+   const notes=[]
+   for(const row of g.notes){
+    if(!Array.isArray(row)||row.length!==4||!Number.isInteger(row[0])||
+      row[0]<0||row[0]>=frames.length-1||row[0]<=(notes.at(-1)?.[0]??-1)||
+      !row.slice(1).every(label))break
+    notes.push([...row])
+   }
+   if(notes.length===g.notes.length)entry.notes=notes
+  }
+ }
+ return entry
 }
 function archiveParse(key,raw){
  if(!raw||raw.length>archiveLimit||archiveMarker(raw))return null
@@ -1208,12 +1247,14 @@ function recordTurn(g,makeId,actor,action){
  // A partially submitted swap, declaration or response is private. Only
  // capture the resulting tableau once the declaration has resolved.
  const previous=reel.public.at(-1)
- if(previous?.[0]===g.phase&&g.phase!=='play')return
- const messages=g.log.slice(reel.logAt)
- reel.logAt=g.log.length
+ if(previous?.[0]===g.phase&&g.phase!=='play')return reel.public.length-1
+ // A nickname may change mid-hand, even being reused by another seat.
+ // Keep log offsets or the acting seat until the final projection so every
+ // caption matches the names on that viewer's four seat cards.
  const event=g.phase==='swap'?'开局发牌':g.phase==='choose'?'换给'+['','下家','对家','上家'][g.direction]:
-   previous?.[0]==='choose'?'四家定缺':g.rob?g.players[g.turn].name+' 尝试补杠':
-   messages.join('　')||(g.phase==='end'?'牌局结束':'无人接牌')
+   previous?.[0]==='choose'?'四家定缺':g.rob?null:
+   g.log.length>reel.logAt?[reel.logAt,g.log.length]:g.phase==='end'?'牌局结束':'无人接牌'
+ reel.logAt=g.log.length
  const seats=g.players.map(p=>{
   const shown=p.meld.map(m=>[m.kind,m.kind==='暗杠'?null:m.t])
   const concealed=p.meld.filter(m=>m.kind==='暗杠').map(m=>m.t)
@@ -1223,14 +1264,934 @@ function recordTurn(g,makeId,actor,action){
  const last=g.last?g.last.i*27+g.last.t:-1
  reel.public.push([g.phase,g.turn,g.wall.length,last,(g.rob?1:0)+(g.phase==='play'&&g.afterPung?2:0),
     g.phase==='choose'?g.direction:0,event,seats,g.ledger?.length||0])
+ return reel.public.length-1
 }
 function seatReel(g,me,seen){
  const reel=reels.get(g)
  if(g.phase!=='end'||!reel||reel.round!==g.round||!reel.own[me])return
  if(seen===reel.id)return
- return {id:reel.id,frames:reel.public.map((row,i)=>[
-   ...row,...reel.own[me][i],i===0?reel.given[me]||[]:[]])}
+ return {id:reel.id,frames:reel.public.map((row,i)=>{
+   const frame=[...row,...reel.own[me][i],i===0?reel.given[me]||[]:[]]
+   const ref=row[6]
+   if(ref===null)frame[6]=g.players[row[1]].name+' 尝试补杠'
+   else if(Array.isArray(ref))frame[6]=g.log.slice(...ref).join('　')
+   return frame
+ })}
 }
+
+const trainingEngine=(()=>{
+const {act,actions,project,roomRules}=(()=>{
+function randomInt(){throw Error("陪练需要指定牌序")}
+const suit = (t) => Math.floor(t / 9);
+const count = (h, t) => h.filter((v) => v === t).length;
+function take(h, t, n = 1) {
+  while (n--) h.splice(h.indexOf(t), 1);
+}
+function deck() {
+  const d = Array.from({ length: 108 }, (_, i) => i % 27);
+  for (let i = 107; i; i--) {
+    const j = randomInt(i + 1);
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+function groups(h) {
+  if (!h.length) return true;
+  const t = h[0],
+    rest = h.slice();
+  if (count(h, t) >= 3) {
+    take(rest, t, 3);
+    if (groups(rest)) return true;
+  }
+  if (t % 9 > 6 || !h.includes(t + 1) || !h.includes(t + 2)) return false;
+  const seq = h.slice(1);
+  take(seq, t + 1);
+  take(seq, t + 2);
+  return groups(seq);
+}
+const defaultRoom = Object.freeze({
+  rounds: 4, cumulative: true, cap: 3, self: "base",
+  kong: true, transfer: true, refund: true, rob: true,
+  pig: true, ready: true, roots: true, hook: true,
+  bloom: true, cannon: true, sea: true
+});
+function roomRules(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("房规格式错误");
+  const rules = { ...defaultRoom };
+  for (const [key, value] of Object.entries(input)) {
+    const allowed = { rounds:[1,4,8,16], cap:[3,4,5], self:["base","fan"] };
+    if (!Object.hasOwn(defaultRoom, key) ||
+        !(Object.hasOwn(allowed,key) ? allowed[key].includes(value) : typeof value === "boolean"))
+      throw Error("房规选项无效");
+    rules[key] = value;
+  }
+  if (!rules.kong) rules.transfer = rules.refund = false;
+  if (rules.rounds === 1) rules.cumulative = false;
+  return Object.freeze(rules);
+}
+function score(p, extra, rules = defaultRoom, event = {}) {
+  const h = [...p.hand, ...(extra === undefined ? [] : [extra])].sort(
+    (a, b) => a - b,
+  );
+  if (
+    h.length + 3 * p.meld.length !== 14 ||
+    h.some((t) => suit(t) === p.missing)
+  )
+    return;
+  const types = [...new Set(h)];
+  const seven = h.length === 14 && types.every((t) => count(h, t) % 2 === 0);
+  const pung =
+    types.every((t) => [2, 3].includes(count(h, t))) &&
+    types.filter((t) => count(h, t) === 2).length === 1;
+  if (
+    !seven &&
+    !pung &&
+    !types.some((t) => {
+      if (count(h, t) < 2) return false;
+      const r = h.slice();
+      take(r, t, 2);
+      return groups(r);
+    })
+  )
+    return;
+  const all = h.concat(p.meld.flatMap(m => Array(m.kind === "碰" ? 3 : 4).fill(m.t)));
+  if (all.some(t => suit(t) === p.missing)) return;
+  const pure = all.every(t => suit(t) === suit(h[0]));
+  const roots = rules.roots ? [...new Set(all)].filter(t => count(all,t) === 4).length : 0;
+  const name = seven ? (roots ? "龙七对" : "七对") : pung ? "碰碰胡" : "平胡";
+  const parts = [name];
+  let fan = seven ? 2 : pung ? 1 : 0;
+  const plus = (s,n=1) => { parts.push(s); fan += n; };
+  if (pure) { parts.unshift("清一色"); fan += 2; }
+  if (roots) plus(roots+"根", roots);
+  if (rules.hook && p.meld.length === 4) plus("金钩钓");
+  if (event.rob) plus("抢杠胡");
+  if (event.kong && !event.rob) {
+    if (event.self && rules.bloom) plus("杠上花");
+    if (!event.self && rules.cannon) plus("杠上炮");
+  }
+  if (event.last && rules.sea) plus(event.self ? "海底捞月" : "海底炮");
+  if (event.self && rules.self === "fan") plus("自摸加番");
+  const paidFan = Math.min(rules.cap, fan);
+  return {name: parts.join("·"), fan, paidFan, points: 2 ** paidFan};
+}
+// Each action names three distinct positions in the player's unsorted hand.
+// Validation uses only the server hand. Equal faces still have distinct slots.
+function triples(hand) {
+  const choices = [];
+  for (let a=0; a<hand.length; a++) {
+    for (let b=a+1; b<hand.length; b++) {
+      if (suit(hand[a])!==suit(hand[b])) continue;
+      for (let c=b+1; c<hand.length; c++)
+        if (suit(hand[a])===suit(hand[c])) choices.push("换"+[a,b,c].join(","));
+    }
+  }
+  return choices;
+}
+function exchange(g, p, a, direction) {
+  const ids = a.slice(1).split(",").map(Number);
+  if (g.players.some(q=>q!==p && !q.offer)) {
+    p.offer=ids;
+    return;
+  }
+  const step=direction();
+  if (![1,2,3].includes(step)) throw Error("换牌方向错误");
+  const slots=g.players.map(q=>q===p?ids:q.offer);
+  const packets=g.players.map((q,i)=>slots[i].map(k=>q.hand[k]));
+  // All hands are read before mutating any hand.
+  const hands=g.players.map((q,i)=>q.hand.filter((_,k)=>!slots[i].includes(k))
+    .concat(packets[(i+4-step)%4]));
+  g.players.forEach((q,i)=>{q.hand=hands[i];delete q.offer});
+  g.direction=step;
+  g.log.push("换三张 · 换给"+["","下家","对家","上家"][step]);
+  g.phase="choose";
+}
+function actions(g, p) {
+  if (p.won) return [];
+  if (g.phase === "wait") return p.ready ? ["取消准备"] : ["准备"];
+  if (g.phase === "swap") return p.offer ? [] : triples(p.hand);
+  if (g.phase === "choose")
+    return p.missing == null ? ["缺0", "缺1", "缺2"] : [];
+  const h = p.hand,
+    live = g.wall.length > 0;
+  if (g.phase === "ask") {
+    const t = g.last.t;
+    if (p.i === g.turn || p.reply || suit(t) === p.missing) return [];
+    const a = [];
+    if (score(p, t)) a.push("胡");
+    if (g.rob) return a.length ? ["胡","过"] : [];
+    if (live && count(h, t) >= 2) a.push("碰");
+    if (live && count(h, t) === 3) a.push("杠");
+    return a.length ? [...a, "过"] : [];
+  }
+  if (g.phase !== "play" || p.i !== g.turn) return [];
+  const all = [...new Set(h)],
+    bad = all.filter((t) => suit(t) === p.missing);
+  const a = (bad.length ? bad : all).map((t) => "打" + t);
+  if (!g.afterPung) {
+    if (score(p)) a.push("自摸");
+    if (live)
+      for (const t of all)
+        if (suit(t) !== p.missing) {
+          if (count(h, t) === 4) a.push("暗杠" + t);
+          if (p.meld.some((m) => m.t === t && m.kind === "碰"))
+            a.push("补杠" + t);
+        }
+  }
+  return a;
+}
+function draw(g, p, kong = false) {
+  p.hand.push(kong ? g.wall.pop() : g.wall.shift());
+  g.turn = p.i;
+  g.phase = "play";
+  g.afterPung = false;
+}
+// A ledger row always means each payer paid exactly amount to winner.
+// No tile values or private hands are kept in this public accounting data.
+const settings = g => g.rules || defaultRoom;
+const activeOthers = (g,p) => g.players.filter(q => q !== p && !q.won);
+function post(g, kind, winner, payers, amount, detail = {}) {
+  if (!amount || !payers.length) return;
+  for (const q of payers) {
+    q.points -= amount;
+    winner.points += amount;
+  }
+  const row = {kind, winner:winner.i, payers:payers.map(q=>q.i), amount, ...detail};
+  (g.ledger ??= []).push(row);
+  return row;
+}
+
+function awardKong(g,p,kind,source) {
+  const payers = source ? [source] : activeOthers(g,p);
+  const amount = kind === "补杠" ? 1 : 2;
+  const row = settings(g).kong && post(g,kind,p,payers,amount);
+  // Preserve the chain even at a table without kong payments: bloom and
+  // cannon are independent scoring options.
+  (g.chain ??= []).push(row);
+  if (row) (g.kongRows ??= []).push(row);
+  draw(g,p,true);
+}
+
+function transfer(g,winners) {
+  if (!settings(g).transfer || g.rob || !g.chain?.length) return;
+  let total = 0;
+  for (const row of g.chain) {
+    if (!row) continue;
+    total += row.amount * row.payers.length;
+    row.transferred = true;
+  }
+  // Split this uninterrupted chain once. Remainders go in seat order
+  // following the discarder, independent of network arrival order.
+  const distance = q => (q.i + 4 - g.turn) % 4;
+  const ordered = winners.slice().sort((a,b)=>distance(a)-distance(b));
+  ordered.forEach((q,j) => post(g,"呼叫转移",q,[g.players[g.turn]],
+    Math.floor(total/ordered.length) + Number(j < total%ordered.length)));
+}
+
+function bestWait(p,rules) {
+  const held = p.hand.concat(p.meld.flatMap(m=>Array(m.kind==="碰"?3:4).fill(m.t)));
+  let best = 0;
+  for (let t=0; t<27; t++) {
+    if (count(held,t) >= 4) continue;
+    const result = score(p,t,rules);
+    if (result) best = Math.max(best,result.points);
+  }
+  return best;
+}
+function settleDraw(g) {
+  const rules = settings(g), live = g.players.filter(q=>!q.won);
+  const pigs = new Set(live.filter(q=>q.hand.some(t=>suit(t)===q.missing)));
+  const waits = new Map(live.map(q=>[q,bestWait(q,rules)]));
+  for (const q of live) q.finish = pigs.has(q) ? "花猪" : waits.get(q) ? "听牌" : "未听";
+  if (rules.refund) {
+    for (const row of g.kongRows || []) {
+      const owner = g.players[row.winner];
+      if (row.transferred || owner.won || waits.get(owner)) continue;
+      for (const i of row.payers) {
+        const original = g.players[i];
+        if (!original.won) post(g,"退税",original,[owner],row.amount,{source:row.kind});
+      }
+    }
+  }
+  if (rules.pig) {
+    for (const q of live) if (!pigs.has(q)) post(g,"查花猪",q,[...pigs],2**rules.cap);
+  }
+  if (rules.ready) {
+    // A flower pig already penalized does not also pay for not listening.
+    const owing = live.filter(q=>!waits.get(q) && !(rules.pig && pigs.has(q)));
+    for (const q of live) if (waits.get(q)) post(g,"查大叫",q,owing,waits.get(q));
+  }
+}
+
+function advance(g) {
+  delete g.chain;
+  const three = g.players.filter(p=>p.won).length >= 3;
+  if (three || !g.wall.length) {
+    if (!three) settleDraw(g);
+    g.phase = "end";
+    return;
+  }
+  do {
+    g.turn = (g.turn + 1) % 4;
+  } while (g.players[g.turn].won);
+  draw(g, g.players[g.turn]);
+}
+function win(g, p, self) {
+  const rules = settings(g);
+  const s = score(p, self ? undefined : g.last.t, rules, {
+    self, last: !g.wall.length, kong: !!g.chain?.length, rob: !!g.rob,
+  });
+  const add = self && rules.self === "base" ? 1 : 0;
+  const cost = s.points + add;
+  const payers = self ? activeOthers(g,p) : [g.players[g.turn]];
+  post(g,"胡牌",p,payers,cost,{self, name:s.name, base:s.points, fan:s.fan, paidFan:s.paidFan, add});
+  p.won = (self ? "自摸" : g.players[g.turn].name + "点炮") +
+    " · " + s.name + " +" + cost * payers.length;
+  g.log.push(p.name + " 胡了 · " + p.won);
+}
+
+function completeUpgrade(g,p,t) {
+  take(p.hand,t);
+  p.meld.find(m=>m.t===t && m.kind==="碰").kind = "补杠";
+  g.log.push(p.name+" 补杠 "+label(t));
+  awardKong(g,p,"补杠");
+}
+
+function resolve(g) {
+  if (g.players.some(p=>actions(g,p).length)) return;
+  const winners = g.players.filter(p=>p.reply==="胡");
+  const caller = g.players.find(p=>["碰","杠"].includes(p.reply));
+  const owner = g.players[g.turn], t = g.last.t;
+  if (g.rob) {
+    if (!winners.length) {
+      delete g.rob;
+      return completeUpgrade(g,owner,t);
+    }
+    // One tile leaves the hand, no matter how many players win on it.
+    // The original pung survives and no kong has been charged.
+    take(owner.hand,t);
+    owner.river.push(t);
+    g.log.push(owner.name+" 补杠被抢 "+label(t));
+  }
+  if (winners.length) {
+    for (const p of winners) win(g,p,false);
+    transfer(g,winners);
+    delete g.rob;
+  } else if (caller) {
+    delete g.chain;
+    const kind = caller.reply;
+    owner.river.pop();
+    take(caller.hand,t,kind === "碰" ? 2 : 3);
+    caller.meld.push({kind,t});
+    g.log.push(caller.name + " " + kind + label(t));
+    g.phase = "play";
+    g.turn = caller.i;
+    g.afterPung = true;
+    if (kind === "杠") awardKong(g,caller,"直杠",owner);
+    return;
+  }
+  advance(g);
+}
+function label(t) {
+  return (t % 9) + 1 + "万筒条"[suit(t)];
+}
+function act(g, p, a, deal = deck, direction = () => randomInt(1,4)) {
+  if (!actions(g, p).includes(a)) throw Error("不能这样操作，请刷新牌局");
+  if (g.phase === "wait") {
+    p.ready = a === "准备";
+    if (g.players.length === 4 && g.players.every((q) => q.ready)) {
+      g.round = g.round || 1;
+      g.wall = deal();
+      for (const q of g.players) q.hand = g.wall.splice(0, q.i === 0 ? 14 : 13);
+      g.phase = "swap";
+      g.turn = 0;
+    }
+  } else if (g.phase === "swap") {
+    exchange(g,p,a,direction);
+  } else if (g.phase === "choose") {
+    p.missing = Number(a[1]);
+    if (g.players.every((q) => q.missing != null)) g.phase = "play";
+  } else if (g.phase === "ask") {
+    p.reply = a;
+    resolve(g);
+  } else if (a === "自摸") {
+    win(g, p, true);
+    advance(g);
+  } else if (a.startsWith("打")) {
+    const t = Number(a.slice(1));
+    take(p.hand, t);
+    p.river.push(t);
+    g.last = { i: p.i, t };
+    g.log.push(p.name + " 打出 " + label(t));
+    g.phase = "ask";
+    for (const q of g.players) q.reply = null;
+    resolve(g);
+  } else {
+    const kind = a.slice(0, 2),
+      t = Number(a.slice(2));
+    if (kind === "补杠") {
+      if (!settings(g).rob) return completeUpgrade(g,p,t);
+      g.rob = true;
+      g.last = {i:p.i,t};
+      g.phase = "ask";
+      for (const q of g.players) q.reply = null;
+      resolve(g);
+    } else {
+      take(p.hand, t, 4);
+      p.meld.push({ kind, t });
+      g.log.push(p.name + " 暗杠");
+      awardKong(g,p,kind);
+    }
+  }
+}
+
+const presenceMs = 10000;
+
+function pendingConsent(g) {
+  if (g.phase === "wait") return "ready";
+  if (g.phase === "end" && (g.round || 1) < settings(g).rounds) return "again";
+}
+
+function expiredConsent(q, field, now) {
+  return field && q[field] && Number.isFinite(q.seen) && now - q.seen >= presenceMs;
+}
+
+function expireConsents(g, now) {
+  const field = pendingConsent(g);
+  if (!field) return false;
+  let changed = false;
+  for (const q of g.players) {
+    if (expiredConsent(q, field, now)) {
+      q[field] = false;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function project(g, p, now=Date.now()) {
+  // A long poll can cross the deadline after the last request was processed.
+  const field = pendingConsent(g);
+  const visible = q => expiredConsent(q, field, now) ? { ...q, [field]: false } : q;
+  return {
+    code: g.code,
+    phase: g.phase,
+    version: g.version,
+    profileVersion: p.profileVersion ?? 0,
+    turn: g.turn,
+    left: g.wall.length,
+    round: g.round || 1,
+    rules: settings(g),
+    ...(g.rob ? {rob:true} : {}),
+    ...(g.phase==="end" ? {
+      final: (g.round || 1) >= settings(g).rounds,
+      history: g.history || [],
+    } : {}),
+    ledger: g.ledger || [],
+    log: g.log.slice(-160),
+    ...(g.phase==="ask" && p.reply ? {responded:true} : {}),
+    ...(g.afterPung && g.phase==="play" ? {afterPung:true} : {}),
+    last: g.last,
+    me: p.i,
+    hand: p.hand,
+    actions: actions(g, visible(p)),
+    ...(g.phase==="swap" ? {offer:p.offer||[]} : {}),
+    ...(g.phase==="choose" ? {direction:g.direction} : {}),
+    players: g.players.map((q) => ({
+      name: q.name,
+      avatar: q.avatar ?? q.i,
+      ready: visible(q).ready,
+      online: now - q.seen < presenceMs,
+      points: q.points,
+      ...(settings(g).cumulative ? {total:(q.bank || 0)+q.points} : {}),
+      ...(q.finish ? {finish:q.finish} : {}),
+      ...(g.phase==="end" ? {again:!!visible(q).again} : {}),
+      won: q.won,
+      river: q.river,
+      n: q.hand.length,
+      ...(g.phase==="swap" ? {locked:!!q.offer} : {}),
+      chosen: q.missing != null,
+      missing: g.phase === "choose" && p !== q ? undefined : q.missing,
+      meld: q.meld.map((m) =>
+        m.kind === "暗杠" && q !== p ? { kind: m.kind } : m,
+      ),
+    })),
+  };
+}
+
+function vote(g,p,yes,deal=deck) {
+  if(g.phase !== 'end' || typeof yes !== 'boolean') throw Error('还没到结算，无法续局');
+  if ((g.round || 1) >= settings(g).rounds) throw Error("本场已结束，请回大厅新建房间");
+  if(!!p.again === yes) return;
+  p.again=yes;
+  if(!g.players.every(q=>q.again))return;
+  // Keep seat identities. All private and public tiles belong to one round only.
+  const wall=deal();
+  (g.history ??= []).push({round:g.round||1, scores:g.players.map(q=>q.points), ledger:g.ledger||[]});
+  g.round=(g.round||1)+1;
+  delete g.chain;delete g.kongRows;delete g.rob;
+  g.log=[];g.ledger=[];g.turn=0;g.afterPung=false;
+  delete g.direction;delete g.last;
+  g.players.forEach(q=>{
+    if (settings(g).cumulative) q.bank=(q.bank||0)+q.points;
+    delete q.finish;
+    delete q.missing;delete q.reply;delete q.again;delete q.won;delete q.offer;
+    q.ready=true;q.river=[];q.meld=[];q.points=0;q.hand=wall.splice(0,q.i===0?14:13);
+  });
+  g.wall=wall;g.phase='swap';
+}
+return {act,actions,project,roomRules}})()
+const botAdvice=(()=>{
+// Pure decisions on a single project() snapshot. The cache contains only
+// decompositions of nine ranks, never players, past decisions or live counts.
+const powers = Array.from({length:9}, (_, i) => 5 ** i)
+const shapes = new Map([[0, new Uint8Array(10)]])
+const family = t => Math.floor(t / 9)
+const face = t => (t % 9 + 1) + "万筒条"[family(t)]
+
+// For each budget of 0..4 groups, with/without an eye slot, maximize
+// 2 * complete groups + partial groups + eye. A pair may fill either slot.
+// Branch on the lowest rank so that overlapping runs get considered too.
+function profile(key) {
+  const found = shapes.get(key)
+  if (found) return found
+  let i = 0
+  while (key % (5 * powers[i]) === 0) i++
+  const unit = powers[i], n = Math.floor(key / unit) % 5
+  const next = i < 8 && Math.floor(key / (5 * unit)) % 5
+  const gap = i < 7 && Math.floor(key / (25 * unit)) % 5
+  const out = profile(key - unit).slice()
+  function use(cost, points, pair = false) {
+    const rest = profile(key - cost * unit)
+    for (let k = 2; k < 10; k++) out[k] = Math.max(out[k], rest[k-2] + points)
+    if (pair)
+      for (let k = 1; k < 10; k += 2) out[k] = Math.max(out[k], rest[k-1] + 1)
+  }
+  if (n >= 2) use(2, 1, true)
+  if (n >= 3) use(3, 2)
+  if (next) use(6, 1)
+  if (gap) use(26, 1)
+  if (next && gap) use(31, 2)
+  if (shapes.size >= 24000) {
+    shapes.clear()
+    shapes.set(0, new Uint8Array(10))
+  }
+  shapes.set(key, out)
+  return out
+}
+
+function distance(a, b, open, pairs) {
+  const x = profile(a), y = profile(b), budget = 8 - 2 * open
+  let best = open ? budget : Math.min(budget, 6 - pairs)
+  for (let k = 0; k <= budget; k += 2)
+    best = Math.min(best, budget - x[k] - y[budget-k+1], budget - x[k+1] - y[budget-k])
+  return best
+}
+
+// A local tie-breaker for loose tiles, also used alone at beginner level.
+function support(c, t) {
+  const r = t % 9
+  const close = (r > 0 && c[t-1]) + (r < 8 && c[t+1])
+  const gap = (r > 1 && c[t-2]) + (r < 7 && c[t+2])
+  return 7 * (c[t] - 1) + 3 * close + gap + Math.min(r, 8-r) * .4
+}
+
+function opening(view, level, c) {
+  const sizes = [0, 0, 0], strength = [0, 0, 0]
+  for (const t of view.hand) {
+    sizes[family(t)]++
+    strength[family(t)] += support(c, t)
+  }
+  let best = Infinity, action
+  if (view.phase === "choose") {
+    for (const a of view.actions) {
+      const s = +a[1]
+      const cost = sizes[s] + (level === "easy" ? 0 : strength[s] / 42)
+      if (cost < best) { best = cost; action = a }
+    }
+    const s = +action[1], suit = "万筒条"[s]
+    const why = !sizes[s] ? "已经没有这门牌" :
+      sizes[s] === Math.min(...sizes) ? "这门张数少，容易清完" : "保留另外两门的好搭子"
+    return {action, reason:"缺" + suit + "，" + why + "。"}
+  }
+  for (const a of view.actions) {
+    const tiles = a.slice(1).split(",").map(i => view.hand[i])
+    const size = sizes[family(tiles[0])]
+    let cost = size
+    if (level !== "easy") {
+      // Favour emptying one suit, but avoid gifting a ready-made group.
+      cost = 4 * Math.min(size - 3, 4)
+      for (const t of tiles) cost += support(c, t)
+      if (level === "hard") {
+        const [x,y,z] = tiles.sort((a,b) => a-b)
+        if (x === y || y === z) cost += 5
+        if (x + 1 === y && y + 1 === z) cost += 6
+      }
+    }
+    if (cost < best) { best = cost; action = a }
+  }
+  return {action, reason:level === "easy" ? "从张数较少的一门换出三张。" : "集中换出一门，尽量保留对子和连张。"}
+}
+
+// Missing suits are certain exclusions. A previous discard is only a weak
+// signal here: the table allows winning on a tile one has already passed.
+function publicTable(view, c, claimed = -1) {
+  const seen = c.slice(), risk = new Float32Array(27)
+  for (const [i, p] of view.players.entries()) {
+    for (const t of p.river) seen[t]++
+    for (const m of p.meld) if (m.t != null) seen[m.t] += m.kind === "碰" ? 3 : 4
+    if (i === view.me || p.won) continue
+    const threat = Math.min(1, (55 - view.left + 7 * p.meld.length) / 42)
+    const exposed = p.meld.filter(m => m.t != null)
+    // Taking a discard for a pung moves it from the river into our meld.
+    // The public count stays unchanged but that seat's recent four change.
+    const latest = i === claimed ? p.river.slice(-5, -1) : p.river.slice(-4)
+    for (let t = 0; t < 27; t++) {
+      if (family(t) === p.missing) continue
+      const flush = exposed.length >= 2 && exposed.every(m => family(m.t) === family(t))
+      const recent = latest.includes(t)
+      risk[t] += threat * (flush ? 2 : 1) * (recent ? .55 : 1)
+    }
+  }
+  for (let t = 0; t < 27; t++) {
+    const r = t % 9
+    const run = (a,b) => (4-seen[a]) * (4-seen[b]) / 16
+    const runs = (r > 1 && run(t-2,t-1)) + (r > 0 && r < 8 && run(t-1,t+1)) + (r < 7 && run(t+1,t+2))
+    risk[t] *= (4-seen[t]) * .2 + runs * .35
+  }
+  return {seen, risk}
+}
+
+// Evaluate one 13-tile position (melds count as three). Fixed tiles matter
+// for roots and for excluding a theoretical fifth copy at draw settlement.
+function evaluate(ctx, open) {
+  const {c, fixed, suits, rules, seen, hard, left} = ctx
+  const [a,b] = suits
+  let x = 0, y = 0, pairs = 0, triples = 0, doubles = 0, roots = 0, off = 0, main = 0
+  for (let i = 0; i < 9; i++) {
+    x += powers[i] * c[a+i]
+    y += powers[i] * c[b+i]
+    main += c[a+i] + fixed[a+i]
+    off += c[b+i] + fixed[b+i]
+    for (const t of [a+i,b+i]) {
+      pairs += c[t] >> 1
+      if (c[t] === 3) triples++
+      if (c[t] === 2) doubles++
+      if (c[t] + fixed[t] === 4) roots++
+    }
+  }
+  const d = distance(x, y, open, pairs)
+  const seven = !open && 6 - pairs === d
+  const pure = Math.min(main, off) === 0
+  let outs = 0, sevenOuts = 0, waitMask = 0, callable = 0, value = 0, max = 0
+  if (hard || d === 0) {
+    for (const base of suits) for (let i = 0; i < 9; i++) {
+      const t = base+i, held = c[t]+fixed[t], live = 4-seen[t]
+      if (held === 4 || (d && !live)) continue
+      const after = distance(x + (base === a ? powers[i] : 0),
+        y + (base === b ? powers[i] : 0), open, pairs + (c[t] & 1))
+      if (after >= d) continue
+      outs += live
+      if (c[t] >= 2) callable += live
+      if (d) continue
+      if (live) waitMask |= 1 << t
+      const sevenWin = seven && (c[t] & 1)
+      if (sevenWin) sevenOuts += live
+      const pung = (c[t] === 1 && triples + open === 4) ||
+        (c[t] === 2 && doubles === 2 && triples + open === 3)
+      const flush = base === a ? !off : !main
+      const fan = (sevenWin ? 2 : Number(pung)) + 2 * flush +
+        (rules.roots ? roots + Number(held === 3) : 0) + Number(rules.hook && open === 4)
+      const paid = 2 ** Math.min(fan, rules.cap)
+      max = Math.max(max, paid)
+      value += live * paid
+    }
+  }
+  // A wait exhausted in public can still count for 查大叫. A fifth-copy
+  // pseudo-wait can never count, even if the hand splits into legal groups.
+  const ready = !d && !!max
+  let score = -100 * d
+  if (!d && !ready) score = -130
+  if (ready && !outs) score -= left < 10 && rules.ready ? 15 : 95
+  if (hard) {
+    // Pairs have another route to a group via 碰. Keep the hint count raw.
+    score += d ? Math.min(72, (outs + .6 * callable) * (d === 1 ? 2.5 : 1.6)) :
+      Math.min(105, 5 * outs + 2.2 * value) + (rules.ready && left < 8 ? max * 3 : 0)
+    if (ready && pure) score += 4
+    if (d) {
+      if (seven) score += 32
+      if (pure) score += 24
+      else if (Math.min(main, off) <= 2) score += 7
+      score += (triples + open) * 2
+    }
+  }
+  // No further draws or calls are possible on the last discard. Even a
+  // wait with zero unseen copies counts for settlement, at its best value.
+  if (hard && left === 0)
+    score = ready ? (rules.ready ? 120 + 14 * max : rules.refund ? 120 : 0) : 0
+  return {score, d, outs, ready, seven, sevenOuts, pure, max, waitMask}
+}
+
+function discard(ctx, open, tiles) {
+  const {c, risk, hard, left, missing} = ctx
+  let best
+  for (const t of tiles) {
+    const bad = family(t) === missing
+    const keep = bad ? 0 : support(c,t)
+    c[t]--
+    const pos = evaluate(ctx, open)
+    c[t]++
+    const defense = hard ? risk[t] * (left === 0 ? 18 : pos.ready ? 3 : left <= 12 ? 18 : 7) : 0
+    const score = pos.score - (hard ? keep * .35 : keep) - defense
+    if (!best || score > best.score) best = {...pos, t, score, bad}
+  }
+  return best
+}
+
+function call(ctx, action, open, t) {
+  const {c, fixed, missing} = ctx
+  const pung = action === "碰", upgrade = action.startsWith("补杠")
+  const used = pung ? 2 : upgrade ? 1 : action === "杠" ? 3 : 4
+  const added = pung || action === "杠" ? used+1 : used
+  c[t] -= used
+  fixed[t] += added
+  let pos
+  if (pung) {
+    // Match game.take and actions(): remove the first two copies, then
+    // keep the original hand order when breaking ties between discards.
+    const hand = ctx.hand.slice()
+    for (let i = 0; i < 2; i++) hand.splice(hand.indexOf(t), 1)
+    const all = [...new Set(hand)], bad = all.filter(k => family(k) === missing)
+    pos = discard(ctx, open+1, bad.length ? bad : all)
+  } else {
+    pos = evaluate(ctx, open + Number(!upgrade))
+  }
+  fixed[t] -= added
+  c[t] += used
+  return pos
+}
+
+function kongReason(action, rules, ready) {
+  if (rules.rob && action.startsWith("补杠")) return "补杠可能被抢，没人抢胡才能补摸一张。"
+  return ready ? "杠后仍能听牌，还能补摸一张。" : "开杠后补摸一张，继续凑牌。"
+}
+
+function beginner(view, c, tiles, kongs) {
+  if (kongs.length) return {action:kongs[0], reason:kongReason(kongs[0], view.rules, false)}
+  if (view.phase === "ask") return {action:"碰", reason:"用手里的对子碰成一组。"}
+  const t = tiles.reduce((x,y) => support(c,x) <= support(c,y) ? x : y)
+  if (!view.left) return {action:"打"+t, reason:"牌墙已空，打出后只需等其他人回应。"}
+  const bad = family(t) === view.players[view.me].missing
+  return {action:"打"+t, reason:bad ? "先打缺门，避免留下花猪。" : "先打"+face(t)+"，尽量保留对子和连张。"}
+}
+
+function botAdvice(view, level) {
+  const {actions, phase, left, rules} = view
+  if (!actions.length) return null
+  if (phase === "wait") return actions.includes("准备") ? {action:"准备", reason:"准备好后等待同桌开局。"} : null
+  if (actions.includes("自摸")) return {action:"自摸", reason:"已经自摸，其余未胡的玩家都要付分。"}
+  if (actions.includes("胡")) return {action:"胡", reason:view.rob ? "抢杠胡加一番，最多计"+rules.cap+"番。" : "这张正好能胡，先收下这手。"}
+  const c = new Uint8Array(27)
+  for (const t of view.hand) c[t]++
+  if (phase === "choose" || phase === "swap") return opening(view, level, c)
+  const tiles = actions.filter(a => a.startsWith("打")).map(a => +a.slice(1))
+  const kongs = actions.filter(a => a.includes("杠"))
+  if (level === "easy") return beginner(view, c, tiles, kongs)
+
+  const {meld, missing} = view.players[view.me]
+  const open = meld.length, hard = level === "hard"
+  const fixed = new Uint8Array(27)
+  for (const m of meld) fixed[m.t] = m.kind === "碰" ? 3 : 4
+  const suits = [0,9,18].filter(t => family(t) !== missing)
+  const ctx = {c, fixed, missing, suits, rules, hard, left, hand:view.hand, ...publicTable(view,c)}
+  const ask = phase === "ask"
+  const base = ask ? evaluate(ctx, open) : discard(ctx, open, tiles)
+  let best = base.score, advice
+  for (const action of kongs) {
+    const t = ask ? view.last.t : +action.slice(2)
+    const pos = call(ctx, action, open, t)
+    const paid = rules.kong && !(rules.refund && left < 6 && !pos.ready)
+    const rob = hard && rules.rob && action.startsWith("补杠") ? ctx.risk[t] * 11 : 0
+    // A direct kong has just one payer. An upgrade or concealed kong
+    // collects from every live opponent, subject to the refund rule.
+    const bonus = hard ? (ask ? 80 : 112) : 40
+    const score = pos.score + (paid ? bonus : rules.roots ? 14 : 3) - rob
+    if (score > best && (!base.ready || pos.ready)) {
+      best = score
+      advice = {action, reason:kongReason(action, rules, pos.ready)}
+    }
+  }
+  if (ask && actions.includes("碰")) {
+    const next = hard ? {...ctx, ...publicTable(view, c, view.turn)} : ctx
+    const pos = call(next, "碰", open, view.last.t)
+    const margin = hard ? (pos.bad ? -10 : 3) : 8
+    if (pos.score > best + margin && (!base.ready || pos.ready)) {
+      advice = {action:"碰", reason:pos.ready ? "碰后打掉"+face(pos.t)+"就能听牌。" :
+        pos.bad ? "碰成一组，还能顺手打掉缺门。" : "碰成一组后打掉"+face(pos.t)+"，保留其余搭子。"}
+    }
+  }
+  if (advice) return advice
+  if (ask) return {action:"过", reason:base.seven && (!base.ready || base.sevenOuts) ? "保留对子，继续做七对。" :
+    base.ready ? "已经听牌，保留现在的听口。" : "先保留手里的搭子，等下一次摸牌。"}
+  const {t, ready, outs, seven, sevenOuts, pure, bad} = base
+  if (left === 0) {
+    const last = ready ? (rules.ready ? "保听，若查大叫按"+base.max+"分计算" : "保留听口") :
+      bad ? "仍须优先打缺门" : "这手未听，注意点炮风险"
+    return {action:"打"+t, reason:"打"+face(t)+"。牌墙已空，"+last+"。"}
+  }
+  const shape = pure ? "清一色听牌" : sevenOuts && sevenOuts === outs ? "七对听牌" : "听牌"
+  const why = ready ? (outs ? shape+"，还有"+outs+"张未见" : "保留理论听口") :
+    bad ? "优先清掉缺门" : seven ? "保留对子做七对" : pure ? "保留清一色机会" :
+      hard && outs ? "有"+outs+"张未见牌能让牌形更近一步" : "尽量保留对子和搭子"
+  // The player can verify the count directly, even in a saved lesson.
+  // Only list visible, non-exhausted waits, never speculate on the wall.
+  const waits = []
+  if (ready && outs) for (let i = 0; i < 27; i++)
+    if (base.waitMask & (1 << i)) waits.push(face(i)+"×"+(4-ctx.seen[i]))
+  return {action:"打"+t, reason:why+(waits.length ? "（"+waits.join("、")+"）" : "")+"。"}
+}
+return botAdvice})()
+// The tab can replay a seed and the human's choices instead of serializing
+// anyone's concealed hand. Bump format if a deal or policy change affects replay.
+const rivalsPool=['青禾','阿满','子墨','南风']
+const levels=['easy','normal','hard']
+const validName=n=>typeof n==='string'&&/^[\p{L}\p{N}_-]{1,10}$/u.test(n)
+function requireValid(ok){
+ if(!ok)throw Error('陪练进度无效')
+}
+function validate(input){
+ const {format,id,level,name,avatar,seed,steps,moves,rivals}=input
+ requireValid(format===1&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
+ requireValid(validName(name)&&Number.isInteger(avatar)&&avatar>=0&&avatar<=3)
+ requireValid(Array.isArray(seed)&&seed.length===4&&seed.some(n=>n>0)&&
+   [...seed].every(n=>Number.isInteger(n)&&n>=0&&n<4294967296))
+ requireValid(Array.isArray(rivals)&&rivals.length===3&&new Set([name,...rivals]).size===4&&
+   [...rivals].every(n=>rivalsPool.includes(n)))
+ requireValid(Number.isInteger(steps)&&steps>=0&&steps<=384&&Array.isArray(moves)&&
+   moves.length<=steps&&[...moves].every(a=>typeof a==='string'&&a.length<=12))
+ return {format,id,level,name,avatar,seed:[...seed],rivals:[...rivals],steps,moves:[...moves]}
+}
+
+function newSession(level,name,avatar){
+ const words=globalThis.crypto.getRandomValues(new Uint32Array(7))
+ const seed=Array.from(words.slice(0,4))
+ if(!seed.some(Boolean))seed[0]=1
+ const id=Array.from(words.slice(4),x=>x.toString(16).padStart(8,'0')).join('')
+ const rivals=rivalsPool.filter(n=>n!==name).slice(0,3)
+ return validate({format:1,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
+}
+
+// Local games only. xorshift128 drives a reproducible Fisher–Yates shuffle
+// and a separately drawn swap direction. It never runs in a network room.
+function seeded(seed){
+ let [a,b,c,d]=seed
+ return max=>{
+  const cutoff=4294967296-4294967296%max
+  do{
+   const t=a^(a<<11)
+   a=b;b=c;c=d
+   d=(d^(d>>>19)^t^(t>>>8))>>>0
+  }while(d>=cutoff)
+  return d%max
+ }
+}
+function dealWith(next){
+ const tiles=Array.from({length:108},(_,i)=>i%27)
+ for(let i=107;i>0;i--){
+  const j=next(i+1),t=tiles[i]
+  tiles[i]=tiles[j];tiles[j]=t
+ }
+ return tiles
+}
+
+// Build a lesson from the position *before* a decision. The hint is the
+// same one offered at the table. Equivalent copies of a tile compare equal.
+function lessonFor(view,action,frame){
+ const tip=botAdvice(view,'hard')
+ const tile=t=>String(t%9+1)+'万筒条'[Math.floor(t/9)]
+ function describe(a){
+  if(a.startsWith('换'))return '换出 '+a.slice(1).split(',').map(i=>view.hand[+i])
+    .sort((a,b)=>a-b).map(tile).join('、')
+  if(a.startsWith('缺'))return '缺'+'万筒条'[+a[1]]
+  if(a.startsWith('打'))return '打出 '+tile(+a.slice(1))
+  if(a.length>2&&a.includes('杠'))return a.slice(0,2)+' '+tile(+a.slice(2))
+  if(view.phase==='ask')return (view.rob&&a==='胡'?'抢杠胡':a)+' '+tile(view.last.t)
+  return a
+ }
+ return [frame,describe(action),describe(tip.action),tip.reason]
+}
+
+function rebuild(input){
+ const data=validate(input)
+ const {level,avatar,name,rivals,id,seed}=data
+ const next=seeded(seed)
+ const g={phase:'wait',code:'AI · '+['初级','中级','高级'][levels.indexOf(level)],
+  rules:roomRules({rounds:1}),wall:[],turn:0,version:0,log:[],ledger:[],
+  players:[name,...rivals].map((n,i)=>({i,name:n,avatar:i===0?avatar:i===avatar?0:i,points:0,
+    hand:[],river:[],meld:[],seen:0}))}
+ let frame
+ const notes=[]
+ const play=(p,action)=>{
+  act(g,p,action,()=>dealWith(next),()=>1+next(3))
+  g.version++
+  frame=recordTurn(g,()=>id,p.i,action)
+ }
+ for(const p of g.players)play(p,'准备')
+ const me=g.players[0]
+ const clone=value=>JSON.parse(JSON.stringify(value))
+ // The policy sees exactly the JSON one seat would receive over HTTP. It
+ // cannot reach the local engine, upcoming draws or another player's reply.
+ const visible=p=>clone(project(g,p,0))
+ function view(){
+  const out=visible(me)
+  out.solo=true;out.level=level
+  if(g.phase==='end'){
+   out.replay=clone(seatReel(g,0))
+   out.notes=clone(notes)
+  }
+  return out
+ }
+ function advice(){return botAdvice(visible(me),'hard')}
+ function step(action){
+  if(g.phase==='end')throw Error('本局已结束')
+  if(actions(g,me).length){
+   if(typeof action!=='string')throw Error('等你选择')
+   const before=visible(me)
+   requireValid(before.actions.includes(action))
+   const note=before.actions.length>1?lessonFor(before,action,frame):null
+   play(me,action)
+   if(note)notes.push(note)
+   data.moves.push(action)
+  }else{
+   if(action!==undefined)throw Error('尚未轮到你操作')
+   const bot=g.players.find(p=>p.i!==0&&actions(g,p).length)
+   if(!bot)throw Error('当前没有可行动的席位')
+   const suggestion=botAdvice(visible(bot),level)
+   play(bot,suggestion.action)
+  }
+  data.steps++
+ }
+ const {steps,moves}=data
+ data.steps=0;data.moves=[]
+ for(let i=0;i<steps;i++){
+  if(actions(g,me).length)step(moves[data.moves.length])
+  else step()
+ }
+ requireValid(data.moves.length===moves.length)
+ return {view,step,advice,save:()=>validate(data)}
+}
+function openSession(input){
+ let match=rebuild(input)
+ return Object.freeze({
+  view:()=>match.view(),step:a=>match.step(a),advice:()=>match.advice(),save:()=>match.save(),
+  rename(name,avatar){
+   // Rebuild the same turns so earlier event captions, the running log and
+   // the eventual personal replay all refer to the same player.
+   match=rebuild({...match.save(),name,avatar})
+  }
+ })
+}
+return {newSession,openSession}})()
 
 const voiceAtlas={"sichuan":{"path":"/voice/c9c4526345d23c55d2bd1cdc.mp3","clips":{"start":[0,0.7965],"swap":[0.7965,0.6865],"choose":[1.483,0.9815],"peng":[2.4645,0.5715],"gang":[3.036,0.6915],"hidden":[3.7275,0.5365],"added":[4.264,0.5565],"hu":[4.8205,0.6115],"self":[5.432,0.7815],"two":[6.2135,1.114833],"three":[7.328333,1.02425],"draw":[8.352583,0.8465],"tile0":[9.199083,0.6215],"tile1":[9.820583,0.708375],"tile2":[10.528958,0.8615],"tile3":[11.390458,0.7365],"tile4":[12.126958,0.628167],"tile5":[12.755125,0.790792],"tile6":[13.545917,0.7565],"tile7":[14.302417,0.71725],"tile8":[15.019667,0.8415],"tile9":[15.861167,0.5515],"tile10":[16.412667,0.6115],"tile11":[17.024167,0.5565],"tile12":[17.580667,0.86975],"tile13":[18.450417,0.632167],"tile14":[19.082583,0.7065],"tile15":[19.789083,0.9415],"tile16":[20.730583,0.7765],"tile17":[21.507083,0.5165],"tile18":[22.023583,0.550667],"tile19":[22.57425,0.4915],"tile20":[23.06575,0.5465],"tile21":[23.61225,0.6865],"tile22":[24.29875,0.5415],"tile23":[24.84025,0.6665],"tile24":[25.50675,0.793],"tile25":[26.29975,0.708167],"tile26":[27.007917,0.4785]},"end":27.486417},"mandarin":{"path":"/voice/5bd13201fe688a0a0a7f38f5.mp3","clips":{"start":[0,0.7265],"swap":[0.7265,0.6565],"choose":[1.383,0.543],"peng":[1.926,0.3465],"gang":[2.2725,0.4415],"hidden":[2.714,0.4865],"added":[3.2005,0.4465],"hu":[3.647,0.6215],"self":[4.2685,0.7465],"two":[5.015,1.4215],"three":[6.4365,0.9015],"draw":[7.338,0.7465],"tile0":[8.0845,0.8115],"tile1":[8.896,0.8115],"tile2":[9.7075,0.9415],"tile3":[10.649,0.9915],"tile4":[11.6405,0.8765],"tile5":[12.517,0.8815],"tile6":[13.3985,0.9165],"tile7":[14.315,0.8515],"tile8":[15.1665,0.9665],"tile9":[16.133,0.7915],"tile10":[16.9245,0.8165],"tile11":[17.741,0.9215],"tile12":[18.6625,0.8815],"tile13":[19.544,0.8115],"tile14":[20.3555,0.8665],"tile15":[21.222,0.8965],"tile16":[22.1185,0.8215],"tile17":[22.94,0.8965],"tile18":[23.8365,0.6565],"tile19":[24.493,0.6665],"tile20":[25.1595,0.7115],"tile21":[25.871,0.7165],"tile22":[26.5875,0.6865],"tile23":[27.274,0.6815],"tile24":[27.9555,0.7215],"tile25":[28.677,0.6715],"tile26":[29.3485,0.7165]},"end":30.065}}
 
@@ -1856,7 +2817,7 @@ function finishMotion(g){
  // The final public turn has settled on the server. Complete the actual
  // physical push before swapping the desk for the result sheet.
  const layout=cardLayout(g)
- table3D.update(g,layout)
+ if(!table3D.update(g,layout))return false
  $('.moveLayer')?.replaceChildren?.()
  root.setAttribute('data-finishing','')
  const timer=setTimeout(()=>{
@@ -1879,15 +2840,16 @@ function shout(s){
 function effects(g){
  motion=''
  const prev=lastView
- const quiet=skipEffects||broken||globalThis.document?.hidden
+ const quiet=skipEffects||broken||tableHidden||globalThis.document?.hidden
  skipEffects=false
- const opening=prev?.phase==='wait'||prev?.phase==='end'||(!prev&&demo)
+ const opening=prev?.phase==='wait'||prev?.phase==='end'||(!prev&&(demo||g.solo))
  const scene=eventSnapshot(g)
  tableEvent=tableTransition(g,prev?.scene,opening,quiet)
  const tail=g.log.at(-1)||''
  const stamp=[g.round,g.left,g.log.length,tail.split(' ')[1]].join('|')
  const discard=mostRecent(g)?[g.round,g.log.length,g.last.i,g.last.t].join('|'):''
  justDiscarded=!!(!quiet&&prev&&discard&&prev.discard!==discard)
+ if(!prev||prev.phase!==g.phase||prev.stamp!==stamp)refreshAtmosphere()
  lastView={phase:g.phase,n:g.hand.length,stamp,round:g.round,discard,scene}
  if(g.phase==='wait'||quiet)return
  const call=publicCall(g,prev,tableEvent,justDiscarded)
@@ -1999,6 +2961,12 @@ function saveProfile(){
  if(!validNick(name))return profileError('请填 1–10 个文字、数字、下划线或短横线')
  if(!validFace(avatar))return profileError('请选择头像')
  if(state?.players.some((p,i)=>i!==state.me&&p.name===name))return profileError('同桌昵称已被使用，请换一个')
+ if(state?.solo){
+  training.rename(name,avatar)
+  rememberProfile(name,avatar,!savedNick&&name===guestNick)
+  pop('');reflectTraining()
+  return toast('资料已保存')
+ }
  if(state&&!demo){
   if(broken)return profileError('正在重连，请稍后保存')
   if(state.profileVersion!==draftVersion)return profileError('资料已更新，请取消后重新打开')
@@ -2177,9 +3145,9 @@ function lobby(){
  table3D?.reset()
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
-  btn('wait',symbol(lobbyIcons.practice)+'入座试一局','hot mainChoice')+
+  practiceEntry(false)+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+btn('archive','战绩')+'</div>':
-  `<button class="hot" id="create">${symbol(lobbyIcons.create)}创建房间</button><div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}${btn('archive',symbol('M4 19V12H8V19M10 19V5H14V19M16 19V9H20V19M2 19H22')+'战绩','smallBtn')}<div id="resume"></div></div>`
+  practiceEntry(true)+`<div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}${btn('archive',symbol('M4 19V12H8V19M10 19V5H14V19M16 19V9H20V19M2 19H22')+'战绩','smallBtn')}<div id="resume"></div></div>`
  $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}　·　血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')
@@ -2236,11 +3204,11 @@ function archiveDialog(panel){
   const players=g.players.map((p,i)=>'<span>'+safe(p.name)+(g.me===i?'（我）':'')+' '+signed(p.points)+'</span>').join('')
   const detail=g.rules.rounds===1?'单局':'第 '+g.round+' / '+g.rules.rounds+' 局'
   return '<section class="matchRow" data-record="'+g.key+'"><div class="recordHead">'+
-   '<div><b>'+(g.solo?'AI 陪练':'好友房')+' · '+detail+'</b><small>'+time+'　'+(g.frames.length)+' 步</small></div>'+
+   '<div><b>'+(g.solo?'AI 陪练'+(g.level?' · '+trainingLabels[g.level]:''):'好友房')+' · '+detail+'</b><small>'+time+'　'+(g.frames.length)+' 步</small></div>'+
    '<div><b class="recordScore'+(q.points<0?' neg':'')+'">'+signed(q.points)+'</b><small>'+safe(q.won||q.finish||'未胡')+'</small></div>'+
    btn('reviewRecord','复盘','hot')+btn('deleteRecord','删除')+'</div>'+
    '<details><summary>'+safe(roomSummary(g.rules))+'　·　查看得分</summary><div class="stampSeats">'+players+'</div>'+
-    profitBreakdown(g)+bills(g,g.ledger)+'</details></section>'
+    (g.notes?btn('pastCoach','本局建议　›','coachLink'):'')+profitBreakdown(g)+bills(g,g.ledger)+'</details></section>'
  }).join('')
  const note=archiveTransient()?'存储受限，部分记录仅本页有效':'战绩仅存本浏览器，最多保留最近 32 局'
  panel.innerHTML='<div class="menu archiveBox" role="dialog" aria-label="本机战绩" aria-modal="true">'+
@@ -2263,9 +3231,10 @@ function archiveCommand(id,b){
    archiveScroll=0
    return pop('archive')
   }
-  if(['reviewRecord','deleteRecord','deleteAll'].includes(id)){
+  if(['reviewRecord','pastCoach','deleteRecord','deleteAll'].includes(id)){
    archiveScroll=$('.archiveBox .read').scrollTop
    const key=b.closest('.matchRow')?.dataset.record
+   if(id==='pastCoach')return openLesson(archiveGet(key),'archive')
    if(id==='reviewRecord')return openPlayback(archiveGet(key),'archive')
    pendingDelete=id==='deleteAll'?'*':key
    bookOrigin='archive'
@@ -2315,7 +3284,7 @@ function myResult(g,card){
  const scope=card.cumulative&&card.final?'我的总分':'我的本局得分'
  const peers=card.rows.filter(r=>r.rank===me.rank).length
  const lead=card.ranked?(peers>1?'并列':'')+'第 '+me.rank+' 名':me.status
- const badge=card.demo?'演示':card.practice?'陪练':''
+ const badge=card.demo?'演示':card.practice?(trainingLabels[g.level]||'')+'陪练':''
  return '<section class="myAward" aria-label="我的结算"><div class="awardLabel">'+
   (badge?'<span>'+badge+'</span>':'')+scope+'</div><div class="awardPoints'+(value<0?' debt':'')+'">'+signed(value)+'<small> 分</small></div>'+
   '<div class="awardCaption">'+safe(lead)+'</div><div class="awardTools">'+
@@ -2651,7 +3620,7 @@ function roster(g,waiting,title,seats){
  const corner=waiting?(demo?btn('home','离桌'):btn('leaveConfirm','离桌')):btn('home','返回大厅')
  const actions=waiting?
   (demo?btn('rules','玩法'):btn('rules','本桌房规')+btn('invite','邀请好友'))+(me.ready?action('取消准备','取消准备'):action('准备','准备','hot')):
-  btn('ledger','得分明细')+btn('book','牌局记录')+(g.final?btn('history','各局战绩',demo?'hot':'')+(demo?'':btn('restart','原班重开','restartAction hot')):btn(me.again?'noVote':'vote',me.again?'取消续局':'再来一局',me.again?'':'hot'))
+  btn('ledger','得分明细')+btn('book','牌局记录')+(g.solo?(receivedReplay?.key?btn('coach','本局建议'):'')+btn('againAI','再练一局','restartAction hot'):g.final?btn('history','各局战绩',demo?'hot':'')+(demo?'':btn('restart','原班重开','restartAction hot')):btn(me.again?'noVote':'vote',me.again?'取消续局':'再来一局',me.again?'':'hot'))
  const progress=g.rules?(g.round||1)+' / '+g.rules.rounds+' 局':'第 '+(g.round||1)+' 局'
  const stage=waiting?(g.rules?g.rules.rounds+' 局 · ':'')+countReady+'/4 已准备':(countReady?countReady+'/4 续局':progress)
  const sub=waiting?title:g.final?(ranked?'本场结算 · 排名':'本场结算 · 单局计分'):g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
@@ -2661,7 +3630,7 @@ function roster(g,waiting,title,seats){
  const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
  if(!same){
-  $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${waiting||demo?btn('audio','声音'):btn('menu','设置')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
+  $('#desk').innerHTML=svg(defs())+`<div class="salon summary${waiting?' gathering':' awards'}" data-room="${stamp}">${venue}<div class="soundspot">${corner}${btn('profile','我的资料')}${waiting||demo||g.solo?btn('audio','声音'):btn('menu','设置')}</div>${waiting?roomNumber(g):myResult(g,card)}<div class="bamboo"><div class="cap">${cap}</div><div class="announce" aria-live="polite">${seats}</div><div class="guestList${waiting?'':' scoreList'}">${list}</div><div class="navrow rosterActions">${actions}</div></div></div>`
  }
  // A ready signal updates just the list and counter. Keep the action row mounted
  // when another guest joins so an in-progress tap still lands on the same button.
@@ -2816,10 +3785,13 @@ function pop(k,keep=false,listening){
  if(!demo&&prior==='ballot'&&k!=='ballot')clearTimeout(ballotTimer)
  if(prior==='postcard'&&k!=='postcard')dismissReport()
  layer=k
+ if(state?.solo)scheduleTraining()
+ if(prior==='aiSetup'&&k!=='aiSetup'&&!training)trainingURL(false)
  const panel=$('#overlay');panel.hidden=!k
  $('#desk').inert=!!k
- if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'
+ if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'||k==='aiSetup'||!!training
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(trainingLayers.includes(k))return trainingDialog(panel,k)
  if(!demo&&adminLayers.includes(k))return adminDialog(panel,k)
  if(k==='archive')return archiveDialog(panel)
  if(k==='erase'){
@@ -2841,7 +3813,7 @@ function pop(k,keep=false,listening){
  if(k==='quality')body=qualityPanel()
  if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   '<div class="tableAids">'+line('自动理牌',btn('sort',sortOn?'开':'关'))+line('听牌提示',btn('hint',hints?'开':'关'))+'</div>'+
-  (demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
+  (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
  if(k==='audio')body=soundPanel()
  if(k==='book')body='<div class="read">'+(state.rules?'<b>第 '+state.round+' / '+state.rules.rounds+' 局　'+roomSummary(state.rules)+'</b>':'')+state.players.map(p=>line(safe(p.name)+' · '+(p.online?'在线':'离线'),safe(p.won||'手牌 '+p.n+' 张')+'　'+p.points+' 分'+(p.total!=null?' · 累计 '+signed(p.total):''))).join('')+'<br>'+safe([...state.log].reverse().join('\n')||'本局还没有出牌')+'</div>'
@@ -2873,6 +3845,311 @@ function pop(k,keep=false,listening){
  panel.innerHTML=`<div class="menu ${k}Box" role="dialog" aria-label="${names[k]}" aria-modal="true">${cap}${body}</div>`
  if(expanded.length)panel.querySelectorAll('details').forEach((el,i)=>{el.open=expanded[i]})
  if(scroll&&$('.read'))$('.read').scrollTop=scroll
+}
+
+// The network client and the offline preview share this controller. Only
+// the human projection is ever assigned to the rendering layer.
+const trainingSlot='zhuli-solo-v1'
+const trainingLabels={easy:'初级',normal:'中级',hard:'高级'}
+const trainingLayers=['aiSetup','advice','quitAI','coach']
+const trainingSpeed=v=>[1,2,4].includes(Number(v))?Number(v):1
+let training=null,trainingTimer=null,trainingInvite='',trainingLevel=stored('zhuli-ai-level')
+if(!Object.hasOwn(trainingLabels,trainingLevel))trainingLevel='normal'
+let pace=trainingSpeed(stored('zhuli-ai-pace')),trainingWarning=false
+function trainingURL(on){
+ if(typeof URL==='undefined'||!globalThis.location?.href||location.protocol==='file:')return
+ try{
+  const url=new URL(location.href)
+  if(on){
+   url.hash='';url.searchParams.set('mode','ai')
+   url.searchParams.delete('scene')
+  }else{
+   if(url.searchParams.get('mode')==='ai')url.searchParams.delete('mode')
+   if(trainingInvite)url.hash=trainingInvite
+  }
+  history.replaceState(history.state,'',url)
+ }catch{}
+}
+function checkpoint(){
+ const keep=training&&state?.solo&&state.phase!=='end'
+ try{
+  if(keep)sessionStorage.setItem(trainingSlot,JSON.stringify({
+   ...training.save(),invite:trainingInvite,scene:demo?preview?.get('scene')||'':''
+  }))
+  else sessionStorage.removeItem(trainingSlot)
+ }catch{
+  if(keep&&!trainingWarning){
+   trainingWarning=true
+   toast('浏览器存储受限，本局刷新后可能无法恢复')
+  }
+ }
+}
+function pauseTraining(){
+ clearTimeout(trainingTimer)
+ trainingTimer=null
+}
+function scheduleTraining(){
+ pauseTraining()
+ if(!training||tableHidden||document.hidden||layer||playback||!state?.solo||state.phase==='end'||state.actions.length)return
+ // Keep the visible draw, claim and winning animation legible at normal pace.
+ const ms=state.phase==='swap'||state.phase==='choose'?180:
+  tableEvent?.type==='win'?1170:tableEvent?.type==='meld'?880:state.phase==='ask'?405:700
+ const game=training,position=state
+ trainingTimer=setTimeout(()=>{
+  trainingTimer=null
+  if(game!==training||state!==position||tableHidden||document.hidden||layer||playback)return
+  advanceTraining()
+ },Math.max(60,ms/pace))
+}
+function reflectTraining(){
+ state=training.view()
+ rememberReplay(state)
+ selected=undefined
+ checkpoint()
+ render()
+}
+function advanceTraining(action){
+ if(!training||!state?.solo||state.phase==='end'||layer||playback)return
+ if(action!==undefined&&!state.actions.includes(action))return
+ pauseTraining()
+ // The throw starts at the actual finger release pose. Consume it before
+ // clearing the gesture, just as a confirmed online discard does.
+ try{
+  training.step(action)
+  reflectTraining()
+ }finally{clearPending()}
+}
+function enterTraining(game,restored=false){
+ pauseTraining()
+ pop('')
+ if(demo){clearTimeout(timer);$('.scenes').hidden=true}
+ else{
+  stopWatch()
+  if(!restored&&!training)trainingInvite=code
+  code=''
+ }
+ cancelStroke();cancelFinale()
+ clearTimeout(fxTimeout);$('.fx').textContent=''
+ root.removeAttribute('data-finishing')
+ root.removeAttribute('data-invited')
+ table3D?.reset()
+ picks=[];previousHand=null;lastView=null;drawnTable=null;raised=null;tableEvent=null;launched=null
+ skipEffects=restored
+ training=game;trainingLevel=game.save().level
+ trainingWarning=false
+ root.setAttribute('data-solo',trainingLevel)
+ trainingURL(true)
+ state=null;geometry='';fitTable()
+ reflectTraining()
+ if(restored&&!trainingWarning)toast('已恢复上次陪练')
+}
+function startTraining(){
+ if(!demo&&(busy||watcher||broken||awaiting||queued))return
+ if(state&&(!state.solo||state.phase!=='end'))return
+ const save=trainingEngine.newSession(trainingLevel,profileName(),savedAvatar??0)
+ persist('zhuli-ai-level',trainingLevel)
+ enterTraining(trainingEngine.openSession(save))
+}
+function leaveTraining(){
+ pauseTraining()
+ training=null;checkpoint()
+ root.removeAttribute('data-solo')
+ trainingURL(false)
+ if(demo)change('home')
+ else{code=trainingInvite;home()}
+ trainingInvite=''
+ geometry='';fitTable()
+}
+function resumeTraining(){
+ if(typeof URLSearchParams==='undefined'||!globalThis.location)return
+ const url=new URLSearchParams(location.search)
+ if(location.hash&&!demo)return
+ const direct=url.get('mode')==='ai'||url.get('scene')==='ai'
+ const file=location.protocol==='file:'
+ if(!file&&!direct)return
+ let raw,restored
+ try{raw=sessionStorage.getItem(trainingSlot)}catch{}
+ if(raw){
+  try{
+   if(raw.length>16384)throw Error()
+   const data=JSON.parse(raw)
+   if(file&&data.scene!==(url.get('scene')||''))return
+   // A duplicate tab gets a copy of sessionStorage. Its eventual decisions
+   // may diverge, so reserve a new replay key while retaining the exact deal.
+   const fork=trainingEngine.newSession(data.level,data.name,data.avatar)
+   restored=trainingEngine.openSession({...data,id:fork.id})
+   trainingInvite=!demo&&typeof data.invite==='string'&&/^[1-9]\d{7}$/.test(data.invite)?data.invite:''
+  }catch{checkpoint();toast('上次陪练进度无法恢复，可开始新局')}
+ }
+ if(restored)return enterTraining(restored,true)
+ if(direct)pop('aiSetup')
+}
+function syncTraining(){
+ if(!training)return
+ if(tableHidden||document.hidden){pauseTraining();table3D?.sync()}
+ else if(!trainingTimer)scheduleTraining()
+}
+document.addEventListener?.('visibilitychange',syncTraining)
+globalThis.addEventListener?.('pageshow',syncTraining)
+globalThis.addEventListener?.('pagehide',pauseTraining)
+
+function trainingAction(id){
+ if(id==='ai'&&!state){
+  if(!demo&&(busy||queued))return true
+  if(!demo&&(broken||awaiting||watcher)){
+   stopWatch();awaiting=false;broken=false;notice=undefined;faults=0
+   paintConnection(false)
+  }
+  bookOrigin=''
+  pop('aiSetup');return true
+ }
+ if(layer==='aiSetup'){
+  if(id.startsWith('level-')&&Object.hasOwn(trainingLabels,id.slice(6))){
+   trainingLevel=id.slice(6);pop('aiSetup',true);return true
+  }
+  if(id==='startAI'){startTraining();return true}
+ }
+ if(layer==='coach'&&(id.startsWith('jumpDecision-')||id==='filterLessons'||id==='changeAI')){
+  lessonAction(id);return true
+ }
+ if(!training||!state?.solo)return false
+ if(id==='coach'&&state.phase==='end'){openLesson(reviewEntry(),'');return true}
+ if(id==='home'&&state.phase==='end'){leaveTraining();return true}
+ if(id==='againAI'&&state.phase==='end'){trainingLevel=state.level;startTraining();return true}
+ if(id==='pace'||id==='menuPace'){
+  pace=pace===4?1:pace*2
+  persist('zhuli-ai-pace',String(pace))
+  paintTraining()
+  if(layer==='menu')pop('menu',true)
+  else scheduleTraining()
+  return true
+ }
+ if(id==='advice'){
+  if(state.actions.length)pop('advice')
+  return true
+ }
+ if(id==='selectAI'&&layer==='advice'){
+  const a=training.advice()?.action
+  if(a?.startsWith('换'))picks=a.slice(1).split(',').map(Number)
+  if(a?.startsWith('打'))selected=state.hand.indexOf(+a.slice(1))
+  pop('');render();return true
+ }
+ if(id==='quitAI'&&layer==='menu'){
+  bookOrigin='menu'
+  pop('quitAI');return true
+ }
+ if(id==='confirmQuitAI'&&layer==='quitAI'){leaveTraining();return true}
+ return false
+}
+
+const adviceIcon='M9 18H15M10 21H14M8 15Q5 12 5 9A7 7 0 1 1 19 9Q19 12 16 15L8 15M12 15V9M9 8L12 10L15 8'
+const practiceIcon='M5 4H13Q15 4 15 6V20H5Q3 20 3 18V6Q3 4 5 4ZM9 8V16M6 12H12M18 5L20 6Q22 7 21 10L18 20'
+function practiceEntry(online){
+ const room=online?'<button class="hot" id="create">'+symbol(lobbyIcons.create)+'创建房间</button>':
+  btn('wait','入座试一局','hot mainChoice')
+ return '<div class="entryPair">'+room+btn('ai',symbol(practiceIcon)+'AI 陪练','aiEntry')+'</div>'
+}
+function trainingRail(g){
+ return '<div class="controls aiRail" aria-label="陪练助手"><span>'+trainingLabels[g.level]+'</span>'+
+  btn('advice',symbol(adviceIcon)+'提示')+
+  '<button data-ui="pace" aria-label="切换陪练速度">'+pace+'×</button></div>'
+}
+function paintTraining(){
+ const hint=$('.aiRail [data-ui=advice]'),speed=$('.aiRail [data-ui=pace]')
+ if(hint)hint.disabled=!state?.actions.length
+ if(speed){
+  speed.textContent=pace+'×'
+  speed.setAttribute('aria-label','陪练速度 '+pace+' 倍，轻触切换')
+ }
+}
+function practiceOptions(){
+ return '<div class="networkRow soloOptions">'+line(trainingLabels[state.level]+'陪练',btn('menuPace','速度 '+pace+'×'))+
+  btn('quitAI','退出陪练')+'</div>'
+}
+function trainingDialog(panel,k){
+ if(k==='coach')return lessonDialog(panel)
+ const heading=(title,extra='',cancel='返回')=>'<div class="menuCap"><h3>'+title+'</h3>'+extra+btn('close',cancel)+'</div>'
+ const tiles=faces=>'<div class="adviceFaces" aria-hidden="true">'+faces.map(t=>'<svg viewBox="0 0 80 111">'+use('z'+t,'')+'</svg>').join('')+'</div>'
+ let body,title
+ if(k==='aiSetup'){
+  title='AI 陪练'
+  const choices=[['easy','熟悉玩法','熟悉牌型',[0,1,2]],['normal','练习取舍','尽快听牌',[9,10,11]],['hard','实战进阶','攻守兼顾',[22,22,22]]]
+  const levels=choices.map(([id,hint,desc,faces])=>'<button type="button" data-ui="level-'+id+'" aria-pressed="'+
+    (trainingLevel===id)+'" title="'+hint+'">'+tiles(faces)+'<b>'+trainingLabels[id]+'</b><small>'+desc+'</small></button>').join('')
+  body=heading(title,viewButton())+
+   '<div class="aiBrief"><b>单局血战到底</b><span>你坐庄 · 换三张 · 定缺 · 3 番封顶</span></div>'+
+   '<div class="aiLevels" role="group" aria-label="三位陪练的难度">'+levels+'</div>'+
+   '<div class="aiFoot"><small>三位对手只看自己的手牌和公开信息。<br>本机运行，可随时查看出牌建议。</small>'+
+   btn('startAI','开始陪练','hot')+'</div>'
+ }else if(k==='quitAI'){
+  title='退出本局陪练？'
+  body=heading(title,'','继续打牌')+'<div class="orderText">未打完的牌局不会计入战绩，退出后本局进度会清除。</div>'+
+   '<div class="navrow">'+btn('confirmQuitAI','退出并回大厅','win')+'</div>'
+ }else{
+  const tip=training?.advice()
+  if(!tip)return pop('')
+  const a=tip.action,swap=a.startsWith('换'),discard=a.startsWith('打')
+  const faces=swap?a.slice(1).split(',').map(i=>state.hand[+i]):discard?[+a.slice(1)]:
+   a.startsWith('缺')?[]:isSelfKong(a)?[+a.slice(2)]:state.phase==='ask'?[state.last.t]:[]
+  const text=swap?'换出 '+faces.map(label).join('、'):discard?'打出 '+label(faces[0]):caption(a)
+  title='这手怎么打'
+  body=heading(title)+'<div class="suggestion">'+(faces.length?tiles(faces):'')+
+    '<div><b>'+safe(text)+'</b><p>'+safe(tip.reason)+'</p></div></div>'+
+    '<div class="aiFoot"><small>根据你的手牌和桌面公开信息判断。<br>未见的牌也可能在其他人手里。</small>'+
+    (swap||discard?btn('selectAI',swap?'选中这三张':'选中这张','hot'):'')+'</div>'
+ }
+ panel.innerHTML='<div class="menu '+(k==='aiSetup'?'aiSetup':k+'Box')+'" role="dialog" aria-modal="true" aria-label="'+title+'">'+body+'</div>'
+}
+
+// Read only the already saved perspective. No seed, new simulation or
+// access to the live table is required to review a practice decision.
+let lesson=null
+function openLesson(record,origin){
+ if(!record?.solo||!record.notes?.length)return toast('这局没有可回看的建议')
+ const count=record.notes.filter(([,a,b])=>a!==b).length
+ lesson={key:record.key,origin,count,filtered:count>0,scroll:0}
+ pop('coach')
+}
+function lessonDialog(panel){
+ const g=lesson&&archiveGet(lesson.key)
+ if(!g?.notes?.length){
+  pop('')
+  return toast('这局建议已从本机删除')
+ }
+ bookOrigin=lesson.origin
+ const rows=g.notes.map(([frame,actual,proposed,why])=>{
+  const same=actual===proposed
+  if(lesson.filtered&&same)return ''
+  const pick=same?'与建议相同':'建议 '+safe(proposed)
+  return '<section class="lessonRow"><div><b>你'+safe(actual)+'</b><span>'+pick+
+    '</span><small>'+safe(why)+'</small></div>'+
+    btn('jumpDecision-'+frame,'第 '+(frame+1)+' 步　›')+'</section>'
+ }).join('')
+ const filter=lesson.count?btn('filterLessons',lesson.filtered?'看全部':'只看不同选择'):''
+ const choose=lesson.origin?'':btn('changeAI','换难度')
+ panel.innerHTML='<div class="menu coachBox" role="dialog" aria-modal="true" aria-label="本局建议">'+
+  '<div class="menuCap"><h3>本局建议</h3>'+choose+btn('close','返回','hot')+'</div>'+
+  '<div class="lessonSummary"><span>'+trainingLabels[g.level]+'陪练 · '+g.notes.length+' 次选择　'+
+  (lesson.count?lesson.count+' 次与建议不同':'全部与建议相同')+'</span>'+filter+'</div>'+
+  '<div class="read">'+rows+'</div><small>点步数回看当时的牌面。建议只用当时能看到的信息，不保证最优。</small></div>'
+ panel.querySelector('.read').scrollTop=lesson.scroll
+}
+function lessonAction(id){
+ if(!lesson)return
+ if(id==='filterLessons'){
+  lesson.filtered=!lesson.filtered;lesson.scroll=0
+  return pop('coach')
+ }
+ lesson.scroll=$('.coachBox .read')?.scrollTop||0
+ if(id==='changeAI'&&state?.solo&&state.phase==='end'){
+  trainingLevel=state.level;bookOrigin='coach'
+  return pop('aiSetup')
+ }
+ const frame=Number(id.slice('jumpDecision-'.length))
+ const g=archiveGet(lesson.key)
+ if(!g?.notes?.some(row=>row[0]===frame))return toast('本局建议已不可用')
+ openPlayback(g,'coach')
+ if(playback)seekFrame(frame)
 }
 
 // Match the confirmed hand to its previous physical slots. Remove only
@@ -2908,7 +4185,7 @@ function bridgeHand(g,layout){
 // Retain the tablecloth, vector tile library and stable touch targets between
 // actions. Replacing a pressed button between taps can lose the second tap on iOS.
 function mountTable(g,layout,art,pieces,buttons,ui,announce){
- const key=geometry+skin+(g.review?'review':'')
+ const key=geometry+skin+(g.review?'review':g.solo?'solo':'')
  const faces=pieces.join('')
  const field=$('.fieldLayer')
  const layers=[['.fieldLayer',art],['.handLayer',faces],['.portraitLayer',portraits(g)],
@@ -2917,8 +4194,8 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
  if(!same){
   const bg=group('translate(0 '+(-bleedT)+') scale(1 '+((tableH+bleedT+bleedB)/750)+')',felt())
   const scene=defs()+(use3D?group('',bg,'class="matArt"'):bg)+group('',art,'class="fieldLayer" data-table="'+key+'"')+group('',faces,'class="handLayer"')
-  const toggle=demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
-  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+(demo?'':signalBadge())+'</div>'
+  const toggle=g.solo?trainingRail(g):demo?'<button class="sceneSwitch" data-ui="toggleScenes" aria-label="'+($('.scenes')?.hidden?'展开底栏':'收起底栏')+'"></button>':''
+  const controls=g.review?'':toggle+'<div class="controls">'+btn('book',symbol(signs.book)+'记录')+btn('menu',symbol(signs.menu)+'设置')+(demo||g.solo?'':signalBadge())+'</div>'
   $('#desk').innerHTML=svg(scene)+'<div class="portraitLayer">'+layers[2][1]+'</div>'+
    '<div class="boardInfo announce" aria-live="polite">'+announce+'</div>'+controls+
    '<div class="keyLayer">'+buttons+'</div><div class="moveLayer">'+ui+'</div>'
@@ -2950,6 +4227,7 @@ function mountTable(g,layout,art,pieces,buttons,ui,announce){
  if(table3D?.hasMotion())releasedIndex=-1
  else bridgeHand(g,layout)
  if(g.review)return
+ if(g.solo)paintTraining()
  for(const {x,i} of layout){
   const key=$('[data-pick="'+i+'"]')
   const left=(x-step/2)/16+'%'
@@ -2996,7 +4274,7 @@ function render(){
  const pressed=i=>swap?picks.includes(i):i===selected
  const buttons=layout.map(({i,t})=>`<button class="handKey" data-pick="${i}" aria-label="${label(t)}" aria-pressed="${pressed(i)}" ${(swap?!locked:g.actions.includes('打'+t))?'':'disabled'}></button>`).join('')
  let moves=swap?locked?'':btn('resetSwap','重选')+(picks.length===3?action(swapKey(picks),'确认换牌','hot'):'<button disabled>确认换牌</button>'):actionRow(g)
- if(demo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
+ if(demo&&!g.solo&&phase==='play'&&g.turn!==g.me&&!g.pendingDemo)moves=btn('step',p.won?'观战 · 下一手':'下一手','hot')
  if(selected!=null&&can)moves=action('打'+g.hand[selected],'打出 '+label(g.hand[selected]),'hot')+btn('undo','重选')
  const absent=g.players.filter(q=>!q.online&&!q.won)
  const shortName=q=>[...q.name].slice(0,4).join('')+([...q.name].length>4?'…':'')
@@ -3010,12 +4288,13 @@ function render(){
  if(phase==='choose'&&!g.direction&&moves)tip=`<div class="tips">${title}</div>`
  const shortcut=!swap&&phase!=='choose'?'<button class="readRiver" aria-label="放大查看四家出牌" data-ui="river"></button>':''
  const dragHint=can?'<div class="stat dragHint" hidden></div>':''
- const replay=use3D&&demo&&['play','ask'].includes(phase)?
+ const replay=use3D&&demo&&!g.solo&&['play','ask'].includes(phase)?
   (ordered(g).at(-1)?.drawn?btn('replayDraw','↻ 重演摸牌','replayDraw'):btn('play','↻ 重新试打','replayDraw')):''
  const tools=replay+shortcut+tip+dragHint+(moves?'<div class="move'+(phase==='ask'?(g.actions.length===4?' askMoves fourMoves':' askMoves'):'')+'">'+moves+'</div>':'<div class="stat" data-signal="'+(can?(missing?'missing':'act'):p.won?'won':who?'away':'wait')+'">'+info+'</div>')
  mountTable(g,layout,art,faces,buttons,tools,'<h2>'+safe(title)+'</h2>'+seats)
  }
  if(layer)pop(layer,true,listen)
+ else if(g.solo)scheduleTraining()
  else if(demo&&typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(!layer)measureDemo()})
 }
 
@@ -3030,7 +4309,7 @@ function submitTile(i,up=0,dx=0){
  const distance=clamp(up,0,h*1.48)
  const y=card.y-(selected===i?lift:0)-distance
  launched={geometry,x:card.x+dx,y,i,seat:state.me,t:card.t,room:state.code,round:state.round}
- if(demo)selected=i
+ if(demo||state.solo)selected=i
  else{
   const face=$('[data-hand="'+i+'"]')
   face?.setAttribute?.('data-pending','')
@@ -3169,6 +4448,22 @@ for(const k of ['pointercancel','lostpointercapture']){
 globalThis.addEventListener?.('blur',()=>cancelStroke())
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancelStroke()})
 
+// Ambient motion is decorative. After thirty seconds without a turn or
+// input, hold each ornament at its current pose until someone plays again.
+let restTimer
+function refreshAtmosphere(){
+ if(!globalThis.document?.visibilityState||!root.toggleAttribute)return
+ clearTimeout(restTimer)
+ const off=document.hidden||tableHidden
+ root.toggleAttribute('data-resting',off)
+ if(!off)restTimer=setTimeout(()=>root.toggleAttribute('data-resting',true),30000)
+}
+document.addEventListener?.('visibilitychange',refreshAtmosphere)
+document.addEventListener?.('pointerdown',refreshAtmosphere,{passive:true})
+document.addEventListener?.('keydown',refreshAtmosphere)
+globalThis.addEventListener?.('pageshow',refreshAtmosphere)
+refreshAtmosphere()
+
 root.addEventListener('click',e=>{
  if(swallowed&&e.detail){swallowed=false;e.preventDefault();return}
  const b=e.target.closest('button')
@@ -3194,9 +4489,10 @@ root.addEventListener('click',e=>{
  }
  const id=b.dataset.ui
  if(!id)return
+ if(trainingAction(id))return
  if(!demo&&adminClick(id))return adminAction(id)
  if(id==='archive'||id==='currentReplay'||id.startsWith('archive-')||
-    ['reviewRecord','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
+    ['reviewRecord','pastCoach','deleteRecord','deleteAll','confirmDelete'].includes(id))return archiveCommand(id,b)
  if(id==='postcard'&&state?.phase==='end')return pop('postcard')
  if(id==='showNames'&&layer==='postcard')return printPanel($('#overlay'),false,!reportJob?.show)
  if(id==='sharePrint'&&layer==='postcard')return sharePrint()
@@ -4575,7 +5871,9 @@ function tileDamage(before,after){
  // unchanged meshes keep their identity even when their index changes.
  const dirty=new Set(before)
  for(const p of after)if(!dirty.delete(p))dirty.add(p)
- if(!dirty.size||dirty.size>56)return null
+ // false retains the displayed surface; null means a full repaint.
+ if(!dirty.size)return false
+ if(dirty.size>56)return null
  for(const p of dirty)include(p)
  return {sun:[(l0+1)/2,(t0+1)/2,(l1+1)/2,(t1+1)/2],
   camera:[x0/1600,1-y1/tableH,x1/1600,1-y0/tableH]}
@@ -4768,6 +6066,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   if(baked!==key){furnish(scene,level);bake(w,h,scene?.gifts[0]);baked=key}
   const rect=surface&&tileDamage(previous,parts)
   previous=surface?parts:null
+  if(rect===false)return
   if(solids?.length!==parts.length*12){
    solids=new Float32Array(parts.length*12)
    blobs=new Float32Array(solids.length)
@@ -5169,6 +6468,7 @@ function declareFilm(cue,prev,next){
    hide.add(id)
   }
  }
+ if(!motions.length)return null
  const win=cue.type==='win'
  return {hide,duration:win?628:551,
   frame(parts,ms){
@@ -5304,7 +6604,7 @@ function createTable3D(){
   queueMicrotask(()=>{if(table3D?.failed())setView(false,false)})
  }
  function queue(){
-  if(gpu&&!disabled&&!raf&&canvas.isConnected)raf=requestAnimationFrame(paint)
+  if(gpu&&!disabled&&!raf&&!tableHidden&&!document.hidden&&canvas.isConnected)raf=requestAnimationFrame(paint)
  }
  const nowPose=(item,now)=>item.from&&now>=item.start?
   movingTile(item.to,item.from,item.kind,(now-item.start)/item.duration):item.from||item.to
@@ -5322,7 +6622,7 @@ function createTable3D(){
  }
  function paint(now){
   raf=0
-  if(!frame||disabled||!canvas.isConnected)return
+  if(!frame||disabled||tableHidden||document.hidden||!canvas.isConnected)return
   try{
    const parts=[]
    let active=''
@@ -5406,11 +6706,12 @@ function createTable3D(){
   const key=[g.code,g.me,g.round,geometry,skin].join('|')
   const now=performance.now()
   const next=tablePieces(g,layout)
-  const continuous=prior?.key===key&&!skip&&!document.hidden&&!reduced.matches&&!broken&&
+  const continuous=prior?.key===key&&!skip&&!tableHidden&&!document.hidden&&!reduced.matches&&!broken&&
    (demo||g.version===prior.version||g.version===prior.version+1)
   const prev=continuous?frame:null
   const items=new Map()
   const pool=prev?[...prev.items].filter(([id])=>id.startsWith('h')&&id!=='h'+releasedIndex):[]
+  const sample=demo&&!g.solo&&!g.review
   const newDraw=ordered(g).at(-1)?.drawn?'h'+(g.hand.length-1):''
   const discard=justDiscarded&&mostRecent(g)
   const who=discard?(discard.i+4-g.me)%4:-1
@@ -5425,7 +6726,7 @@ function createTable3D(){
    const item={to}
    items.set(id,item)
    if(reduced.matches)continue
-   if(id===newDraw&&(replay||demo&&!prior||prev&&motion==='draw')){
+   if(id===newDraw&&(replay||sample&&!prior||prev&&motion==='draw')){
     take(item,now,who>=0?238:0,prev?.origins[0]||next.origins[0])
    }else if(prev&&id===target&&!old){
     const source=prev.items.get('h'+releasedIndex)
@@ -5460,17 +6761,18 @@ function createTable3D(){
   const pending=film?.opening&&film.start==null&&g.phase==='swap'&&!picks.length&&!skip
   const cue=tableEvent||(pending?{type:'deal'}:null)
   if(!continuous||stamp!==prior?.stamp||cue)film=null
-  if(cue&&!document.hidden&&!reduced.matches&&!broken){
+  if(cue&&!tableHidden&&!document.hidden&&!reduced.matches&&!broken){
    film=turnFilm(cue,prev,next,g)
    if(film)for(const id of film.hide){
     const item=items.get(id)
     if(item)item.from=null
    }
   }
-  frame={items,origins:next.origins,newDraw,decor:stillLife()}
+  frame={items,origins:next.origins,newDraw,sample,decor:stillLife()}
   prior={key,version:g.version,stamp}
   skip=false
   queue()
+  return !!film
  }
  function reset(){
   air.clear()
@@ -5483,6 +6785,7 @@ function createTable3D(){
   raf=0
  }
  function move(i,dx,dy){
+  if(i==null&&!drag)return
   if(i!=null)film=null
   if(i==null&&drag&&frame&&!reduced.matches&&!launched){
    const item=frame.items.get(drag.id)
@@ -5509,7 +6812,7 @@ function createTable3D(){
   buildTileAtlas().then(atlas=>{
    if(disabled)return
    gpu=tableGPU(canvas,gl,atlas,queue)
-   if(frame?.newDraw&&demo&&!reduced.matches)take(frame.items.get(frame.newDraw),performance.now())
+   if(frame?.newDraw&&frame.sample&&!reduced.matches)take(frame.items.get(frame.newDraw),performance.now())
    queue()
   }).catch(fallback)
  }
@@ -5521,7 +6824,12 @@ function createTable3D(){
   if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
  }
  return {update,move,reset,replay,dispose,setQuality,quality:()=>governor.level,failed:()=>disabled,
-  sync(){skip=true;lastFrame=0;film=null},hasMotion:()=>gpu&&!disabled&&!reduced.matches&&!skip}
+  sync(){
+   skip=true;lastFrame=0;film=drag=null
+   if(raf)cancelAnimationFrame(raf)
+   raf=0
+   if(frame)for(const item of frame.items.values())item.from=null
+  },hasMotion:()=>gpu&&!disabled&&!tableHidden&&!reduced.matches&&!skip}
 }
 // END WEBGL TABLE
 
@@ -5632,7 +6940,7 @@ function entryAttempt(op,room,name,avatar,autoNick,rules){
  }}
 }
 function lockLobby(lock){
- for(const el of root.querySelectorAll?.('#code,#join,#create,#resume button,.profileTag,[data-ui="confirmRoom"]')||[])el.disabled=lock
+ for(const el of root.querySelectorAll?.('#code,#join,#create,[data-ui="ai"],#resume button,.profileTag,[data-ui="confirmRoom"]')||[])el.disabled=lock
 }
 function connection(down){
  if(broken===down)return
@@ -5660,7 +6968,10 @@ function change(id){
  else if(id==='vote'||id==='noVote')api('vote',id==='vote')
  else if(id==='leave')api('leave')
 }
-function send(action){api('act',action)}
+function send(action){
+ if(state?.solo)return advanceTraining(action)
+ api('act',action)
+}
 function home(){bookOrigin='';pop('');state=null;picks=[];selected=undefined;lobby()}
 // A second tab can rejoin after removal while an old long poll is in flight.
 // Never use the new credential to act from an old view or delete its seat.
@@ -5857,11 +7168,12 @@ function stopWatch(){
 }
 function watchAgain(){
  clearTimeout(retryTimer)
- if((!state&&!awaiting)||document.hidden||busy||watcher)return
+ if(training||(!state&&!awaiting)||document.hidden||busy||watcher)return
  const pause=broken?Math.min(5000,650*2**Math.min(3,faults)):notice?45:850
  retryTimer=setTimeout(()=>api('state',undefined,true),pause)
 }
 async function api(op,action,watch=false,room=state?.code||awaiting||code) {
+ if(training||state?.solo)return
  if(watch&&(busy||watcher||document.hidden))return
  if(!watch)stopWatch()
  if(busy){
@@ -5965,7 +7277,9 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   }
   if(edit){if(layer==='profile')pop('');toast('资料已保存')}
   rememberReplay(data)
-  if((data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
+  // A foreground refresh consumes the silent frame even when no one
+  // moved. Otherwise it would suppress the very next live discard.
+  if((skipEffects&&!document.hidden)||(data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
    if(state?.version!==data.version)selected=undefined
    if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]
    const old=state
@@ -6020,12 +7334,15 @@ loadLook()
 home()
 watchTable()
 if(code&&token())api('state')
+else resumeTraining()
 window.onhashchange=()=>location.reload()
 const sync=()=>{
+ if(training)return
  if(document.hidden){suspend();return}
  if(state||awaiting)api('state')
 }
 function suspend(){
+ if(training)return
  skipEffects=true
  table3D?.sync()
  stopWatch()
@@ -6035,4 +7352,4 @@ window.addEventListener?.('pagehide',suspend)
 document.addEventListener('visibilitychange',sync)
 window.addEventListener?.('pageshow',sync)
 window.addEventListener?.('online',sync)
-window.addEventListener?.('offline',()=>{if(state){stopWatch();connection(true);watchAgain()}})
+window.addEventListener?.('offline',()=>{if(state&&!state.solo){stopWatch();connection(true);watchAgain()}})

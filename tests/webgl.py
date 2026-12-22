@@ -75,10 +75,20 @@ def check_partial_display(browser,url):
         const ctx=layer.getContext('2d')
         window.pixels=()=>ctx.getImageData(0,0,layer.width,layer.height).data
         window.before=pixels()
+        const canvas=document.querySelector('.table3d')
+        const steam=document.querySelector('.gardenBreath')
+        window.atmosphere=[]
+        new MutationObserver(()=>{
+            const nodes=steam.querySelectorAll('g,i')
+            const states=Array.from(nodes,n=>getComputedStyle(n).animationPlayState)
+            atmosphere.push([canvas.dataset.motion,...states])
+        }).observe(canvas,{attributes:true,attributeFilter:['data-motion']})
     }""")
     p.locator('[data-ui=replayDraw]').tap()
     expect(p.locator('.table3d')).to_have_attribute('data-motion','draw')
     idle(p)
+    states=p.evaluate('atmosphere')
+    assert ['draw']+['paused']*6 in states and ['idle']+['running']*6 in states, states
     mismatches=p.evaluate("""()=>{
         const data=pixels()
         let wrong=0, ivory=0

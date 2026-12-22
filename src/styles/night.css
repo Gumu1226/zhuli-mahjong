@@ -39,3 +39,15 @@
   100%{transform:translate(-.62cqw,-3.8cqw) scale(.47);opacity:0}
  }
 }
+
+#jade[data-resting] :is(.gardenBreath g,.gardenBreath i,.nightLight i,.courtyard i){
+ animation-play-state:paused
+}
+
+/* On a slow compositor the union of a moving tile and a distant wisp
+   can repaint most of the table. Hold only the decoration during motion.
+   The same animation continues from its prior pose as the tile settles. */
+#jade[data-gl] .table3d.partial[data-motion]:not([data-motion=idle]) ~ :is(.gardenBreath,.nightLight) *,
+#jade[data-gl][data-dragging] .table3d.partial ~ :is(.gardenBreath,.nightLight) *{
+ animation-play-state:paused
+}

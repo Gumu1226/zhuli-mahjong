@@ -33,17 +33,44 @@ function shader(name,path){
   return 'const '+name+'=`'+text+'`'
 }
 
+// Use exactly the same legality, scoring and projection code as the server.
+// The local controller always supplies a seeded deal and exchange direction.
+// Keep Node, the hidden state and the policy in separate lexical scopes.
+function training(){
+  const engine=source('game.mjs')
+  const imports='import { randomInt } from "node:crypto";'
+  const controller=read('ai/match.mjs')
+  const header=[
+    "import {act, actions, project, roomRules} from '../../game.mjs'",
+    "import {recordTurn, seatReel} from '../reel.mjs'",
+    "import {botAdvice} from './policy.mjs'"
+  ].join('\n')
+  if(!engine.startsWith(imports)||!controller.startsWith(header))throw Error('请核对陪练引擎导入')
+  const shared=s=>s.replace(/^export /gm,'').trim()
+  return [
+    'const trainingEngine=(()=>{',
+    'const {act,actions,project,roomRules}=(()=>{',
+    'function randomInt(){throw Error("陪练需要指定牌序")}',
+    shared(engine.slice(imports.length)),
+    'return {act,actions,project,roomRules}})()',
+    'const botAdvice=(()=>{',shared(read('ai/policy.mjs')),'return botAdvice})()',
+    shared(controller.slice(header.length)),
+    'return {newSession,openSession}})()'
+  ].join('\n')
+}
+
 function client(audio){
   const code=[
     '// '+banner,
     group('table',['faces','material','layout','cloth','racks','river','hand']),
     scoring(source('game.mjs')),
     group('client',['storage','archive','playback']),
-    reels(),
+    reels(),training(),
     'const voiceAtlas='+JSON.stringify(audio.index),
     group('audio',['acoustics','score','voices','mixer']),
     group('client',['events','cues']),
     group('ui',['profile','themes','rules','lobby','archive','result','postcard','print','roster','ledger','swap','components','panels']),
+    group('ai',['controller','panels','coach']),
     group('client',['render','gestures','commands']),
     'const rules='+JSON.stringify(source('public/rules.txt').trim()),
     group('gl',['mesh','atlas','teaware','garden','koi','lantern','night']),
@@ -58,7 +85,7 @@ function client(audio){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal'],'css')
+  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training'],'css')
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 

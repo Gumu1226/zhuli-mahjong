@@ -146,6 +146,21 @@ test('四座重连只补全本人本局复盘，逐帧核对换牌、定缺、�
       await move(0, '自摸')
       assert.equal(views[0].phase, 'end')
     }
+    if (n === 2) {
+      // Both the player who upgraded and the payer in two win captions
+      // switch names. A different seat then acquires the vacated name.
+      for (const [i, name] of [[1,'阿明'], [2,'玩家1']]) {
+        const s = await post({...credentials[i], op:'profile', profileVersion:0, name, avatar:i})
+        version = s.version
+        assert.equal(s.players[i].name, name)
+      }
+      for (const list of expected) for (const frame of list)
+        frame[6] = frame[6].replaceAll('玩家1','阿明').replaceAll('玩家2','玩家1')
+      views = await Promise.all(seats.map(j => state(j)))
+      const captions = expected[0].map(row => row[6])
+      assert.ok(captions.includes('阿明 尝试补杠'))
+      assert.ok(captions.some(line => line.includes('玩家1 胡了 · 阿明点炮')))
+    }
     // Play out the second wall to include the final draw settlement.
     while (views[0].phase !== 'end') {
       assert.ok(expected[0].length < 160)

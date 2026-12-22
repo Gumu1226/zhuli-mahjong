@@ -14,9 +14,9 @@ function lobby(){
  table3D?.reset()
  lastView=null;raised=null;launched=null;previousHand=null;drawnTable=null
  const entry=demo?
-  btn('wait',symbol(lobbyIcons.practice)+'入座试一局','hot mainChoice')+
+  practiceEntry(false)+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+btn('archive','战绩')+'</div>':
-  `<button class="hot" id="create">${symbol(lobbyIcons.create)}创建房间</button><div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}${btn('archive',symbol('M4 19V12H8V19M10 19V5H14V19M16 19V9H20V19M2 19H22')+'战绩','smallBtn')}<div id="resume"></div></div>`
+  practiceEntry(true)+`<div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入</button></div><div class="navrow quickLinks">${btn('rules',symbol(signs.book)+'玩法','smallBtn')}${btn('practice',symbol(lobbyIcons.practice)+'试一局','smallBtn')}${btn('archive',symbol('M4 19V12H8V19M10 19V5H14V19M16 19V9H20V19M2 19H22')+'战绩','smallBtn')}<div id="resume"></div></div>`
  $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}　·　血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')

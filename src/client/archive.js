@@ -90,7 +90,21 @@ function archiveEntry(key,ts,g,frames){
   for(const k of ['self','transferred'])if(row[k]!==undefined){check(typeof row[k]==='boolean');item[k]=row[k]}
   return item
  })
- return {key,ts,me,round,final,solo:!!g.solo,rules,players,ledger,frames}
+ const entry={key,ts,me,round,final,solo:!!g.solo,rules,players,ledger,frames}
+ if(g.solo&&['easy','normal','hard'].includes(g.level)){
+  entry.level=g.level
+  if(Array.isArray(g.notes)&&g.notes.length&&g.notes.length<=frames.length){
+   const notes=[]
+   for(const row of g.notes){
+    if(!Array.isArray(row)||row.length!==4||!Number.isInteger(row[0])||
+      row[0]<0||row[0]>=frames.length-1||row[0]<=(notes.at(-1)?.[0]??-1)||
+      !row.slice(1).every(label))break
+    notes.push([...row])
+   }
+   if(notes.length===g.notes.length)entry.notes=notes
+  }
+ }
+ return entry
 }
 function archiveParse(key,raw){
  if(!raw||raw.length>archiveLimit||archiveMarker(raw))return null

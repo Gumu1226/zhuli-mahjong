@@ -158,6 +158,7 @@ function declareFilm(cue,prev,next){
    hide.add(id)
   }
  }
+ if(!motions.length)return null
  const win=cue.type==='win'
  return {hide,duration:win?628:551,
   frame(parts,ms){
