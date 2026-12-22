@@ -1,10 +1,13 @@
 """Exercise the browser probe's statistics without a browser or Playwright."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 if __package__:
-    from .webgl_perf import distribution, segment, summarize
+    from .webgl_perf import distribution, interruption_states, save_report, segment, summarize
 else:
-    from webgl_perf import distribution, segment, summarize
+    from webgl_perf import distribution, interruption_states, save_report, segment, summarize
 
 
 def frame(time, motion='cast', quality='high', partial=False):
@@ -13,6 +16,39 @@ def frame(time, motion='cast', quality='high', partial=False):
 
 
 class FrameMetrics(unittest.TestCase):
+    def test_interrupt_requires_a_single_live_draw_to_cast_transition(self):
+        def record(*states):
+            return interruption_states([frame(i, m) for i, m in enumerate(states)])
+        self.assertEqual(record('draw', 'cast', 'cast', 'idle'), ['draw', 'cast', 'idle'])
+        for states in [(), ('draw', 'idle', 'cast', 'idle'), ('draw', 'cast'),
+                       ('draw', 'idle'), ('draw', 'cast', 'draw', 'idle'),
+                       ('draw', 'cast', 'slide', 'cast', 'idle')]:
+            with self.subTest(states=states), self.assertRaises(AssertionError):
+                record(*states)
+
+    def test_partial_samples_survive_failure_and_full_report_only_replaces_on_success(self):
+        with TemporaryDirectory() as root:
+            output = Path(root) / 'run' / 'perf.json'
+            partial = output.with_name('perf.partial.json')
+            prior = {'results': [{'engine': 'previous'}]}
+            save_report(output, prior, complete=True)
+            report = {'results': [{'engine': 'chromium'}]}
+            save_report(output, report)
+            current = {'engine': 'webkit', 'samples': []}
+            for i in (1, 2):
+                current['samples'].append({'round': i})
+                save_report(output, report, current)
+                self.assertEqual(json.loads(partial.read_text(encoding='utf-8')),
+                                 {**report, 'status': 'partial', 'in_progress': current})
+            with self.assertRaises(AssertionError):
+                interruption_states([frame(1, 'draw'), frame(2, 'idle'), frame(3), frame(4, 'idle')])
+            self.assertEqual(json.loads(output.read_text(encoding='utf-8')), prior)
+            self.assertEqual(json.loads(partial.read_text(encoding='utf-8'))['in_progress'], current)
+            report['results'].append(current)
+            save_report(output, report, complete=True)
+            self.assertEqual(json.loads(output.read_text(encoding='utf-8')), report)
+            self.assertEqual(list(output.parent.iterdir()), [output])
+
     def test_first_motion_after_click_to_first_idle_only(self):
         sample = segment([
             frame(1), frame(12, 'idle'), frame(19), frame(99),

@@ -6,6 +6,7 @@ Run from the repo root: python tests/webgl_perf.py [--base-url http://127.0.0.1:
 
 Omit --quality for comparison with the original release. Explicit presets
 require the renderer to confirm the mode and report its effective quality.
+An output of perf.json retains perf.partial.json until every check passes.
 """
 import argparse
 from contextlib import nullcontext
@@ -37,6 +38,13 @@ proto.drawElementsInstanced = function(...args) {
             tableFrames.push({time, motion, quality,
                 partial:this.canvas.classList.contains('partial'),
                 buffer:[this.drawingBufferWidth, this.drawingBufferHeight]})
+            // Only the separate interruption check arms this one-shot callback.
+            // Run after the real draw RAF submitted, before another RAF can run.
+            if (motion === 'draw' && window.interruptOnDraw) {
+                const interrupt = window.interruptOnDraw
+                window.interruptOnDraw = null
+                interrupt()
+            }
         })
     }
     return submit.apply(this, args)
@@ -49,6 +57,20 @@ def server(base_url):
         return nullcontext(base_url.rstrip('/'))
     from webgl_rooms import loopback
     return loopback()
+
+
+def save_report(output, report, current=None, *, complete=False):
+    """An interrupted matrix must not replace a previous successful report."""
+    if output is None:
+        return
+    partial = output.with_name(output.stem + '.partial' + output.suffix)
+    temporary = partial.with_name(partial.name + '.tmp')
+    payload = report if complete else {**report, 'status': 'partial', 'in_progress': current}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temporary.write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8')
+    temporary.replace(partial)
+    if complete:
+        partial.replace(output)
 
 
 def distribution(values):
@@ -124,6 +146,15 @@ def cycle(page, tile_index):
     return {'draw': draw, 'cast': cast}
 
 
+def interruption_states(frames):
+    states = [f['motion'] for i, f in enumerate(frames)
+              if not i or f['motion'] != frames[i-1]['motion']]
+    assert states and states[0] == 'draw' and states[-1] == 'idle', states
+    assert 'idle' not in states[:-1], states
+    assert states.count('cast') == states.count('draw') == 1, states
+    return states
+
+
 def interrupt_draw(page):
     """Separate correctness probe, with synthetic clicks, after all timing runs."""
     from playwright.sync_api import expect
@@ -132,20 +163,16 @@ def interrupt_draw(page):
     # discard or replay the interrupted flight after the new hand is mounted.
     page.evaluate("""() => {
         tableFrames.length = 0
-        document.querySelector('[data-ui=replayDraw]').click()
-        requestAnimationFrame(() => {
+        window.interruptOnDraw = () => {
             const tile = document.querySelector('.handKey[data-pick="13"]')
             tile.click()
             tile.click()
-        })
+        }
+        document.querySelector('[data-ui=replayDraw]').click()
     }""")
     page.wait_for_function("""() => tableFrames.some(f => f.motion === 'cast')
         && tableFrames.at(-1).motion === 'idle'""", polling=50)
-    frames = page.evaluate('tableFrames')
-    states = [f['motion'] for i, f in enumerate(frames)
-              if not i or f['motion'] != frames[i-1]['motion']]
-    assert states[0] == 'draw' and 'idle' not in states[:-1], states
-    assert states.count('cast') == states.count('draw') == 1, states
+    states = interruption_states(page.evaluate('tableFrames'))
     expect(page.locator('.handKey')).to_have_count(13)
     expect(page.locator('.riverCard[data-side="0"]')).to_have_count(8)
     animate(page, page.locator('.replayDraw[data-ui=play]'), 'draw')
@@ -154,7 +181,7 @@ def interrupt_draw(page):
     return states
 
 
-def measure(browser, url, width, height, dpr, rounds, tile_index=13, quality=None):
+def measure(browser, url, width, height, dpr, rounds, tile_index=13, quality=None, checkpoint=None):
     from playwright.sync_api import expect
     from webgl_rooms import check_gl
     page = browser.new_page(viewport={'width': width, 'height': height},
@@ -181,7 +208,12 @@ def measure(browser, url, width, height, dpr, rounds, tile_index=13, quality=Non
         assert info['quality_mode'] == quality, (quality, info)
         assert info['initial_quality'] in QUALITIES[1:], info
     warmup = cycle(page, tile_index)
-    samples = [cycle(page, tile_index) for _ in range(rounds)]
+    samples = []
+    for _ in range(rounds):
+        samples.append(cycle(page, tile_index))
+        # Only write once the hand has settled, never during the measured draws.
+        if checkpoint:
+            checkpoint({**info, 'warmup': warmup, 'samples': samples})
     final_quality = canvas.get_attribute('data-quality')
     page.wait_for_timeout(350)
     page.evaluate('tableFrames.length = 0')
@@ -232,15 +264,18 @@ def main():
                     for quality in args.quality or [None]:
                         target = url + ('&quality=' + quality if quality else '')
                         print(engine, browser.version, device, size, quality or 'default', flush=True)
-                        result = measure(browser, target, *size, args.rounds, args.tile, quality)
-                        report['results'].append({'engine': engine, 'version': browser.version,
-                                                  'device': device, 'url': target, **result})
+                        case = {'engine': engine, 'version': browser.version,
+                                'device': device, 'url': target}
+                        def checkpoint(current):
+                            save_report(args.output, report, {**case, **current})
+                        result = measure(browser, target, *size, args.rounds, args.tile, quality,
+                                         checkpoint=checkpoint)
+                        report['results'].append({**case, **result})
+                        save_report(args.output, report)
                         print(result['initial_buffer'], result['summary'], 'idle draws 0', flush=True)
             finally:
                 browser.close()
-    if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    save_report(args.output, report, complete=True)
 
 
 if __name__ == '__main__':
