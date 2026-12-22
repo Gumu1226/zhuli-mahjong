@@ -13,7 +13,7 @@ function opening(level) {
   assert.match(progress.id, /^[a-f0-9]{24}$/)
   assert.deepEqual(Object.keys(progress).sort(),
     ["avatar", "format", "id", "level", "moves", "name", "rivals", "seed", "steps"])
-  assert.equal(progress.format, 2)
+  assert.equal(progress.format, 3)
   assert.equal(progress.level, level)
   assert.equal(progress.name, "竹影")
   assert.equal(progress.avatar, 3)
@@ -280,6 +280,22 @@ test("单胡从胡家下家摸牌，多响由点炮者本人摸牌，旧存档�
   }
 })
 
+test("旧陪练恢复原出牌，新局从未见张数中扣除他家自摸亮出的三条", () => {
+  const input = {...opening("hard"), seed:[3,12345678,87654321,31415926], steps:45,
+    moves:"换7,9,10 摇骰子 缺2 打19 过 打20 碰 打0 打24 打18 打3 打26 碰 打6 打6".split(" ")}
+  for (const [format, discard] of [[2,25], [3,20]]) {
+    const session = openSession({...input, format})
+    const view = session.view()
+    assert.equal(view.turn, 3)
+    assert.equal(view.players[2].winTile, 20)
+    assert.ok(view.ledger.some(row => row.kind === "胡牌" && row.winner === 2 && row.self))
+    session.step()
+    assert.equal(session.view().players[3].river.at(-1), discard)
+    assert.equal(session.save().format, format)
+    assert.deepEqual(openSession(session.save()).view(), session.view())
+  }
+})
+
 test("进度、视图与内部牌局相互隔离，错误操作不能跳过本人或替陪练作答", () => {
   const input = opening("normal"), original = json(input)
   const session = openSession(input)
@@ -362,7 +378,7 @@ test("拒绝非法进度、伪造指令、漏记和多记的真人操作", () =>
   const action = openSession(p).view().actions[0]
   for (const bad of [null, [], {}, ""]) assert.throws(() => openSession(bad))
   for (const patch of [
-    {format: 3}, {format: "2"}, {level: "other"}, {id: "z".repeat(24)}, {id: "0".repeat(23)},
+    {format: 4}, {format: "2"}, {level: "other"}, {id: "z".repeat(24)}, {id: "0".repeat(23)},
     {name: p.rivals[1]}, {name: "过长的昵称超过十个汉字"}, {avatar: "0"}, {avatar: 12}, {avatar: -1},
     {rivals: [p.rivals[0], ...p.rivals.slice(0, 2)]}, {rivals: []},
     {seed: [0, 0, 0, 0]}, {seed: [1, 2, 3]}, {seed: [1, 2, 3, 2 ** 32]},

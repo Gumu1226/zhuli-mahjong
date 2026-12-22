@@ -86,6 +86,24 @@ test('已有一家抢杠胡，另一家待回应时仍扣除第四张',()=>{
  }
 })
 
+test('他家自摸亮出最后一张五万后，听牌不再显示五万，点炮多响不重复扣牌',()=>{
+ const g={phase:'play',turn:1,wall:[10,15],rules:roomRules(),log:[],players:Array.from('甲乙丙丁',
+  (name,i)=>({name,i,missing:2,points:0,river:[],meld:[],hand:[]}))}
+ const [me,winner,c,d]=g.players
+ me.hand=[0,0,0,9,9,9,12,12,12,15,15,15,4]
+ winner.hand=[5,6,7,7,7,8,8,8,10,10,10,11,11,4]
+ c.river=[4];d.river=[4]
+ assert.deepEqual(waits(project(g,me)),['5万×1'])
+ act(g,winner,'自摸')
+ const view=project(g,me)
+ assert.equal(view.players[1].winTile,4)
+ assert.deepEqual(waits(view),[])
+ const shared=structuredClone(view)
+ shared.ledger=[1,2].map(winner=>({kind:'胡牌',winner,self:false,payers:[3]}))
+ for(const i of [1,2])Object.assign(shared.players[i],{won:'丁点炮',winTile:4})
+ assert.deepEqual(waits(shared),['5万×1'])
+})
+
 test('选牌预览仍扣除拟打的牌，普通出牌只扣一次，其他人的暗牌不计',()=>{
  const g={me:0,hand:[0,0,1,2,3,4,5,6,9,10,11,12,13,14],players:[
   {missing:2,river:[],meld:[]},{river:[],meld:[{kind:'暗杠'}]}

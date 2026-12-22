@@ -112,6 +112,18 @@ test("高级按可见张数改听，提示张数与规则逐张验胡一致", ()
   }
 })
 
+test("自摸亮牌计入未见张数，点炮多响只计牌河中的一张", () => {
+  const v = position([0,1,2,3,4,5,9,10,11,13,13,14,15,17], {river:[16,16,16]})
+  Object.assign(v.players[1], {won:"自摸", winTile:16})
+  v.ledger = [{kind:"胡牌", winner:1, self:true}]
+  check(v, "打13", ["hard"])
+  assert.doesNotMatch(botAdvice(v, "hard").reason, /8筒/)
+  for (const i of [1,3]) Object.assign(v.players[i], {won:"玩家2点炮", winTile:16})
+  v.ledger = [1,3].map(winner => ({kind:"胡牌", winner, self:false, payers:[2]}))
+  check(v, "打17", ["hard"])
+  assert.match(botAdvice(v, "hard").reason, /8筒×1/)
+})
+
 test("等宽听口下，高级先出对手定缺的安全牌，已胡座位不参与防守", () => {
   const h = [0,1,2,3,4,5,9,10,11,12,13,14,8,17]
   for (const missing of [0,1]) {

@@ -223,7 +223,7 @@ def run(browser, origin, name):
     frame(page, name+'-discard')
     page.emulate_media(reduced_motion='reduce')
     page.set_viewport_size({'width':1180,'height':820})
-    for skin in ('jade','moon','silk'):
+    for skin in ('jade','moon','pals','coast','silk'):
         page.goto(url.replace('jade',skin))
         check_gl(page)
         idle(page)
@@ -277,7 +277,7 @@ def run(browser, origin, name):
     hit_areas(preview)
     preview.close()
     check_partial_display(browser,url)
-    print('PASS', name, '摸牌、点按出牌、上滑取消和提交、三套横屏主题、静帧、减弱动画、降级', '丢失测试', lost)
+    print('PASS', name, '摸牌、点按出牌、上滑取消和提交、五套横屏主题、静帧、减弱动画、降级', '丢失测试', lost)
     page.close()
 
 

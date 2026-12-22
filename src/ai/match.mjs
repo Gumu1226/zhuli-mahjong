@@ -13,7 +13,7 @@ function requireValid(ok){
 }
 function validate(input){
  const {format,id,level,name,avatar,seed,steps,moves,rivals}=input
- requireValid((format===1||format===2)&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
+ requireValid([1,2,3].includes(format)&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
  requireValid(validName(name)&&validFace(avatar))
  requireValid(Array.isArray(seed)&&seed.length===4&&seed.some(n=>n>0)&&
    [...seed].every(n=>Number.isInteger(n)&&n>=0&&n<4294967296))
@@ -30,7 +30,7 @@ export function newSession(level,name,avatar){
  if(!seed.some(Boolean))seed[0]=1
  const id=Array.from(words.slice(4),x=>x.toString(16).padStart(8,'0')).join('')
  const rivals=rivalsPool.filter(n=>n!==name).slice(0,3)
- return validate({format:2,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
+ return validate({format:3,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
 }
 
 // Local games only. xorshift128 drives a reproducible Fisher–Yates shuffle
@@ -102,6 +102,9 @@ function rebuild(input){
  function decisionView(p){
   const seat=project(g,p,0)
   delete seat.watchHands
+  // V1/V2 opponents did not count revealed self-draws. Reproduce their
+  // decisions without suppressing the player's own hints or visible tiles.
+  if(data.format<3&&p!==me)for(const q of seat.players)delete q.winTile
   return clone(seat)
  }
  function view(){

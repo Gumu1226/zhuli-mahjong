@@ -1,5 +1,5 @@
 #jade .salon.summary.openHands{
- display:grid;place-items:center;padding:.8cqw max(1.6cqw,var(--safe-r)) .8cqw max(1.6cqw,var(--safe-l));
+ display:grid;place-items:center;padding:max(.8cqw,var(--safe-t)) max(1.6cqw,var(--safe-r)) max(.8cqw,var(--guard-b)) max(1.6cqw,var(--safe-l));
  background:linear-gradient(120deg,#03101877,#030818ad);overflow:auto
 }
 #jade .showdown{
@@ -21,7 +21,11 @@
 #jade .showdown .scoreList .guest{width:100%;height:100%;min-width:0;min-height:0;border-color:var(--edge);font-size:inherit;gap:.75cqw;padding-inline:.35cqw}
 #jade .showdown .guest:last-child{border:0}
 #jade .showdown .guest .portrait{width:min(4.6cqw,68px);height:min(4.6cqw,68px)}
-#jade .showdown .openName{width:11%;line-height:1.26}
+#jade .showdown .openName{width:12%;min-width:4.6em;line-height:1.16;white-space:nowrap}
+#jade .showdown .openName :is(em,.nextDealer){display:block;font-size:.86em;line-height:1.2}
+#jade[data-tight] .showdown .scoreList .guest{font-size:clamp(12px,min(1.86cqw,var(--safe-h)*.05),26px)}
+#jade[data-tight] .showdown .guest .portrait{width:min(4.6cqw,var(--safe-h)*.12);height:auto;aspect-ratio:1}
+#jade[data-tight] .showdown .winExplain{line-height:1.16}
 #jade .openName b,#jade .winExplain>*{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #jade .showdown .nextDealer{color:var(--gold)}
 #jade .showdown .winExplain{width:17%;line-height:1.4;font-size:.94em;color:var(--light)}

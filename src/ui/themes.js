@@ -1,4 +1,6 @@
 const skinIcons={
+ pals:'M5 16Q4 21 10 19Q12 18 14 19Q20 21 19 16Q12 5 5 16ZM4 7a1.6 2.3 0 1 0 .1 0M9 3a1.6 2.3 0 1 0 .1 0M15 3a1.6 2.3 0 1 0 .1 0M20 7a1.6 2.3 0 1 0 .1 0',
+ coast:'M12 2V15H3ZM15 7L21 15H15ZM2 18Q5 21 8 19T14 19T22 18',
  jade:'M3 21Q11 14 12 4Q3 5 6 14M8 19Q12 10 22 9Q19 19 8 19',
  moon:'M20 16A9 9 0 0 1 8 3A9.7 9.7 0 1 0 20 16M16 3V9M13 6H19',
  silk:'M12 2C7 6 7 14 12 19C17 14 17 6 12 2M12 20C4 20 2 13 2 8C8 9 9 11 12 20C20 20 22 13 22 8C16 9 15 11 12 20Z'
@@ -12,17 +14,52 @@ const signs={
 function symbol(s){
  return '<svg class="tiny" viewBox="0 0 24 24" aria-hidden="true">'+path(s,'none',edge('currentColor',1.9))+'</svg>'
 }
-function looks(place){
- return '<div class="looks '+place+'" role="group" aria-label="牌桌风格">'+
-  Object.entries(themes).map(([id,q])=>'<button type="button" data-ui="look-'+id+'" title="'+q.note+'" aria-pressed="'+(skin===id)+'">'+symbol(skinIcons[id])+'<span>'+q.title+(place==='choices'?'<small class="feature">'+q.note.split(' · ')[1]+'</small>':'')+'</span></button>').join('')+'</div>'
+function paletteMark(){
+ const swatches=['#f08b62','#f7c457','#70ccb3','#669be1']
+ return '<svg aria-hidden="true" viewBox="0 0 32 32">'+
+  path('M28 19C25 23 18 19 20 24Q23 30 15 29A13 13 0 1 1 29 15Q29 17 28 19Z','#fff5dc',edge('#ffebbe',1.5))+
+  range(4,i=>disk([8,12,19,24][i],[17,10,9,14][i],2.7,swatches[i]))+
+  disk(12,23,2.1,'#754c32')+'</svg>'
+}
+function themeEntry(place){
+ const home=place==='foyer'
+ return '<div class="'+place+'"><button type="button" data-ui="theme" aria-haspopup="dialog" aria-label="切换主题，当前'+
+  tint().title+'" title="切换主题">'+paletteMark()+(home?'':'<span>牌桌主题</span><b>'+tint().title+'</b>'+symbol('M9 5L16 12L9 19'))+'</button></div>'
+}
+function themePicker(panel){
+ const cards=Object.entries(themes).map(([id,q])=>{
+  const current=skin===id
+  return '<button type="button" data-ui="look-'+id+'" aria-pressed="'+current+'">'+
+    '<i class="sceneWindow" aria-hidden="true">'+(current?symbol('M5 12L10 17L20 6'):'')+'</i>'+
+    '<b>'+symbol(skinIcons[id])+q.title+'</b><small>'+q.note.split(' · ')[0]+'</small></button>'
+ }).join('')
+ panel.innerHTML='<div class="menu themePicker" role="dialog" aria-modal="true" aria-label="选择主题">'+
+  '<div class="menuCap"><h3>选择主题</h3>'+btn('close','返回')+'</div>'+
+  '<div class="themeShelf">'+cards+'</div></div>'
+ panel.querySelector?.('.themeShelf [aria-pressed=true]')?.focus?.({preventScroll:true})
+}
+function closeThemes(key){
+ const back=bookOrigin
+ bookOrigin=''
+ if(key)setLook(key)
+ pop(back)
+ const button=back==='menu'?'.menuBox [data-ui=theme]':'#desk [data-ui=theme],.scenes [data-ui=theme]'
+ root.querySelector?.(button)?.focus?.({preventScroll:true})
+}
+function moveThemeFocus(e){
+ const options=[...root.querySelectorAll('.themeShelf button')]
+ if(!options.length)return
+ const i=options.indexOf(e.target)
+ e.preventDefault()
+ options[i<0?0:(i+(e.key==='ArrowLeft'?-1:1)+options.length)%options.length].focus({preventScroll:true})
 }
 function setLook(key,redraw=true){
  if(!Object.hasOwn(themes,key))return
  skin=key
  if(audioCtx)audioScene()
  root.setAttribute?.('data-skin',skin)
- document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
- for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))
+ document.querySelector?.('meta[name="theme-color"]')?.setAttribute?.('content',tint().dim)
+ root.querySelector?.('.foyer button')?.setAttribute?.('aria-label','切换主题，当前'+tint().title)
  if(!redraw)return
  persist('zhuli-look',skin)
  cancelStroke()

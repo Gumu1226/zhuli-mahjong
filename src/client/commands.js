@@ -73,6 +73,7 @@ root.addEventListener('click',e=>{
  if(id==='saveProfile')return saveProfile()
  if(id==='resetSwap'){picks=[];return render()}
  if(id==='close'){
+  if(layer==='themes')return closeThemes()
   if(!demo&&!adminDismiss())return
   const back=bookOrigin;bookOrigin='';return pop(back)
  }
@@ -91,10 +92,10 @@ root.addEventListener('click',e=>{
   return
  }
  if(id==='theme'){
-  setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
-  return toast(tint().title+' · '+tint().note.split(' · ')[1])
+  bookOrigin=layer==='menu'?'menu':''
+  return pop('themes')
  }
- if(id.startsWith('look-'))return setLook(id.slice(5))
+ if(id.startsWith('look-')&&layer==='themes')return closeThemes(id.slice(5))
  if(id==='sort')sortOn=!sortOn
  else if(id==='hint')hints=!hints
  else if(id==='undo')selected=undefined
@@ -113,6 +114,10 @@ root.addEventListener('keydown',e=>{
   return
  }
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
+ if(layer==='themes'){
+  if(e.key==='Escape')return closeThemes()
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')return moveThemeFocus(e)
+ }
  if(e.key==='Escape'&&layer&&!savingProfile){
   if(!demo&&!adminDismiss())return
   bookOrigin='';return pop('')

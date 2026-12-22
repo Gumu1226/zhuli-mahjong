@@ -96,14 +96,13 @@
  #jade[data-tight] .entrance .brand .smallline{display:none}
  #jade[data-tight] .entrance .brand h1 svg{max-height:calc(var(--safe-h)*.166)}
 }
-#jade[data-tight] .entrance .looks.foyer{bottom:calc(2.4% + var(--guard-b))}
 #jade[data-tight] .entrance .brand .entryPair #create{min-height:6.1cqw}
 #jade .entrance button :is(.tiny,.entryMark,.entryEtching){pointer-events:none}
 #jade :is(button,a,input):focus-visible{outline:2px solid var(--light);outline-offset:.16cqw}
 @media(hover:hover){
  #jade .entrance .brand .entryPair button:enabled:hover{filter:brightness(1.09)}
  #jade .entrance .brand .navrow.quickLinks button:hover,#jade .entrance .soundspot button:hover,
- #jade .entrance .looks.foyer button:hover{color:var(--tint)}
+ #jade .foyer button:hover{border-color:var(--light);filter:brightness(1.13)}
 }
 @media(prefers-reduced-motion:no-preference){
  #jade .entrance .entryPair button{transition:transform .16s ease-out,filter .19s}
@@ -112,7 +111,6 @@
 #jade .entrance .entryPair button:enabled:active{filter:brightness(.93)}
 @container(max-width:735px){
  #jade .entrance .brand .smallline:before,#jade .entrance .brand .smallline:after{width:2.8cqw;margin-inline:.35em}
- #jade .entrance .looks.foyer button{padding-inline:1.05cqw;font-size:11px}
  #jade .entryMark{width:1.15em;height:1.15em}
  #jade .entrance .brand .quickLinks #resume button{padding-inline:.48em;min-width:0}
  #jade .entrance .profileTag span small{font-size:11px}

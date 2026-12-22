@@ -2,6 +2,7 @@
 precision highp float;
 in vec3 world;
 uniform vec2 size;
+uniform int daylight;
 uniform sampler2D cloth;
 uniform vec3 baize;
 uniform vec3 teaCenter;
@@ -57,9 +58,9 @@ float reed(vec2 q){
 void main(){
  vec2 uv=vec2(gl_FragCoord.x/size.x,1.-gl_FragCoord.y/size.y);
  vec2 p=world.xy;
- vec2 warp=vec2(uv.x+(.5-uv.x)*(.16*uv.y),uv.y);
+ vec2 warp=daylight>0?uv:vec2(uv.x+(.5-uv.x)*(.16*uv.y),uv.y);
  vec3 art=hasArt?texture(cloth,warp).rgb:baize;
- bool moon=baize.b>.3,silk=baize.r>.3;
+ bool moon=daylight==0&&baize.b>.3,silk=daylight==0&&baize.r>.3;
  vec3 tint=moon?vec3(.52,.86,1.):silk?vec3(1.,.62,.31):vec3(.97,.94,.64);
  vec2 spot=(uv-vec2(.358,.34))*vec2(1.36,1.);
  float pool=exp(-4.5*dot(spot,spot));
@@ -70,7 +71,7 @@ void main(){
  panes*=.36+.64*smoothstep(.0,.028,abs(diagonal-.09));
  float window=panes*(1.-smoothstep(.07,.76,uv.y))*(.76+.24*broken);
  float shade=0.;
- bool jade=!moon&&!silk;
+ bool jade=daylight==0&&!moon&&!silk;
  if(jade){
   if(uv.x<.51&&uv.y<.65)shade=reed(uv+vec2(.008,.013)*soft)*
     (1.-smoothstep(.285,.51,uv.x))*(1.-smoothstep(.38,.65,uv.y));
@@ -116,6 +117,29 @@ void main(){
    float ao=1.-smoothstep(.67,1.04,length(tc));
    float pool=1.-smoothstep(.81,1.37,length(tc-vec2(.08,.09)));
    felt*=1.-.64*ao-.186*pool;
+  }
+ }
+ // Daylight scenes leave the woven markings visible in the side gutters.
+ if(daylight>0){
+  light=.36*pool+.21*window+.14*broken;
+  felt=mix(art,baize,.073)*(.88+.34*light-.38*border);
+  felt+=vec3(.036,.043,.01)*window;
+  if(teaCenter.z>0.){
+   vec2 q=(p-teaCenter.xy)/teaCenter.z;
+   if(daylight==1){
+    // The paws and the curve of the tail touch the cloth beyond the haunch.
+    q=mat2(.993,.12,-.12,.993)*q;
+    float body=length((q-vec2(.12,-.19))*vec2(1.03,.98))-.32;
+    float cheek=length((q-vec2(-.3,.31))*vec2(.86,1.))-.21;
+    float paws=length((q-vec2(-.38,.664))*vec2(.57,1.))-.115;
+    float tail=abs(length(q-vec2(.067,-.064))-.72);
+    tail+=max(0.,max(-q.y-.29,-q.x-.06));
+    float touch=min(min(body,cheek),min(paws*2.,tail*1.47));
+    felt*=1.-.58*(1.-smoothstep(.005,.46,touch));
+   }else{
+    q=mat2(.858,.514,-.514,.858)*q*vec2(.9,2.26);
+    felt*=1.-.39*(1.-smoothstep(.39,.85,length(q)));
+   }
   }
  }
  // Short fibres lie across the warp. Reduce high frequencies at grazing angles.

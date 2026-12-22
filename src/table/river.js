@@ -11,7 +11,7 @@ function compass(g,d,left,ask=false){
  // Parallel insets keep the rim even as the playfield changes height.
  const plate=(inset,fill,more='')=>{
   const x=half-inset,y=a-inset,k=cut-inset*.586
-  if(!silk)return rect(-x,-y,x*2,y*2,moon?y:20-inset,fill,more)
+  if(!silk)return rect(-x,-y,x*2,y*2,moon?y:skin==='pals'?Math.min(y,38-inset):20-inset,fill,more)
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
@@ -20,7 +20,7 @@ function compass(g,d,left,ask=false){
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())
  const tx=last?(moon?h*.46:radius*.92):0
- const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
+ const z=moon?'#91eaff':silk?'#ffdc87':c.trim
  const title=last?(g.rob?'抢杠 ':source+' ')+label(last.t):'血战到底'
  const slot=-half+(moon?a:radius+17)
  const rim=clamp(h*.024,2.8,4.4)

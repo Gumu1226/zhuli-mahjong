@@ -68,6 +68,11 @@ test('按需合成，重复开关与快速换桌不遗留定时器或旧音轨',
  assert.equal(timers.size,1)
  advance(.43)
  score.play('silk')
+ advance(.51)
+ score.play('pals')
+ advance(.55)
+ score.play('coast')
+ assert.equal(timers.size,1)
  advance(1.2)
  assert.ok(first.every(s=>s.to===null))
  score.stop();score.stop()
@@ -113,10 +118,10 @@ function levels(sources,duration,channel){
  return {peak,rms:Math.sqrt(power/pcm.length)}
 }
 
-test('三首原曲各有八十秒以上乐句，离线排谱与实时循环共用缓存且有混音余量',()=>{
+test('五首原曲各有八十秒以上乐句，离线排谱与实时循环共用缓存且有混音余量',()=>{
  const {score,sources,buffers,timers}=studio()
  const signatures=new Set()
- for(const [theme,bars,beats,bpm] of [['jade',24,4,68],['moon',24,3,52],['silk',32,4,90]]){
+ for(const [theme,bars,beats,bpm] of [['jade',24,4,68],['moon',24,3,52],['silk',32,4,90],['pals',40,3,84],['coast',32,4,86]]){
   const cycle=bars*beats*60/bpm,from=sources.length
   score.render(theme,cycle+1)
   const notes=sources.slice(from)
@@ -137,7 +142,7 @@ test('三首原曲各有八十秒以上乐句，离线排谱与实时循环共�
    assert.ok(peak<1&&rms>.045&&rms<.2,theme+' '+JSON.stringify({ch,peak,rms}))
   }
  }
- assert.equal(signatures.size,3)
+ assert.equal(signatures.size,5)
  assert.equal(buffers.length,6)
  for(const b of buffers){
   const [l,r]=b.channels
@@ -145,4 +150,26 @@ test('三首原曲各有八十秒以上乐句，离线排谱与实时循环共�
   assert.ok(l.some((x,i)=>Math.abs(x-r[i])>.02))
  }
  score.dispose()
+})
+
+test('草地与海浪分段合成，首尾静音且音量适合循环',()=>{
+ const air=readFileSync(new URL('../src/audio/acoustics.js',import.meta.url),'utf8')
+ const generate=runInNewContext(air+'\n;buildAir',{Math})
+ const {ctx}=studio()
+ const clips=[]
+ for(const theme of ['pals','coast']){
+  const builder=generate(ctx,theme)
+  let part=builder.next(),chunks=0
+  while(!part.done){chunks++;part=builder.next()}
+  const data=part.value.getChannelData(0)
+  assert.ok(chunks>=18)
+  assert.equal(part.value.duration,19)
+  assert.ok(data[0]===0&&Math.abs(data.at(-1))<.0001)
+  let peak=0,power=0
+  for(const x of data){peak=Math.max(peak,Math.abs(x));power+=x*x}
+  const rms=Math.sqrt(power/data.length)
+  assert.ok(peak<.1&&rms>.004&&rms<.015,theme+' '+JSON.stringify({peak,rms}))
+  clips.push(data)
+ }
+ assert.ok(clips[0].some((v,i)=>Math.abs(v-clips[1][i])>.01))
 })

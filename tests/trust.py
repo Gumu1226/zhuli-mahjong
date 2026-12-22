@@ -104,7 +104,11 @@ def play(browser, origin, output):
     discard = seat['river'][0]
     assert discard in (required or hand)
     hand.remove(discard)
-    expect(badge).to_contain_text('托管')
+    marker = observer.locator('.boardFaces .at2 .careMark')
+    expect(marker).to_be_visible()
+    expect(marker).to_have_text('托管')
+    missing = '缺' + '万筒条'[seat['missing']]
+    expect(badge).to_contain_text(missing)
     observer.screenshot(path=output / 'discard.png')
 
     dealer = open_seat(0)
@@ -116,6 +120,8 @@ def play(browser, origin, output):
     dealer.screenshot(path=output / 'resume.png')
     take_back.tap()
     expect(take_back).to_have_count(0)
+    expect(marker).to_have_count(0)
+    expect(badge).to_contain_text(missing)
     expect(badge).not_to_contain_text('托管')
     assert all(not p.get('trust') for p in state(observer)['players'])
     assert not errors, errors

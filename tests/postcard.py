@@ -6,6 +6,7 @@ from studio_views import ROOT, local_server, settle
 
 SIZES = ((568, 320), (844, 283), (1180, 820))
 NAMES = ('阿竹', '小满', '阿川', '青禾')
+DAYLIGHT = {'pals': ('奶油野餐', [255, 249, 236, 255]), 'coast': ('晴空海岸', [244, 251, 255, 255])}
 
 PROBE = """
 (() => {
@@ -20,6 +21,7 @@ PROBE = """
   const share = async data => {
     probe.calls.push(data)
     if (probe.mode === 'abort') throw new DOMException('Cancelled', 'AbortError')
+    if (probe.mode === 'hold') await new Promise((_,reject) => {probe.reject = reject})
   }
   const supported = !window.noFileShare
   Object.defineProperties(navigator, {
@@ -66,6 +68,16 @@ def verify_image(page, box, named):
     text = page.evaluate("cardProbe.text.splice(0).join('')")
     assert text and '63859217' not in ''.join(text.split()), text
     assert all((name in text) == named for name in NAMES), text
+    theme = page.locator('#jade').get_attribute('data-skin')
+    if theme in DAYLIGHT:
+        title, paper = DAYLIGHT[theme]
+        assert title in text, text
+        # A valid new theme name could still be printed on the fallback jade card.
+        assert image.evaluate("""img => {
+          const ctx = document.createElement('canvas').getContext('2d')
+          ctx.drawImage(img, 4, 670, 1, 1, 0, 0, 1, 1)
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data)
+        }""") == paper
     layout(box, 'img.reportPrint, button, a[download]')
 
 
@@ -143,11 +155,83 @@ def exercise(page, size, supported):
     expect(opener).to_have_count(0)
 
 
-def case(browser, origin, theme, size, supported=True):
+def delayed_export(page):
+    box = page.locator('#overlay .postcardBox')
+    share = box.locator('button[data-ui=sharePrint]')
+    opener = page.locator('#desk .summary [data-ui=postcard]')
+    expect(opener).to_be_visible()
+    # Hold PNG callbacks indefinitely. Keep an independent record of which
+    # drawings actually needed the fallback, including superseded requests.
+    page.evaluate("""() => {
+      const p = cardProbe, proto = HTMLCanvasElement.prototype
+      const encode = proto.toBlob, url = proto.toDataURL
+      p.pending = []
+      p.exports = []
+      proto.toBlob = function(callback,...args) {
+        if (this.width !== 1080 || this.height !== 1440) return encode.call(this,callback,...args)
+        const id = p.pending.push(callback)-1
+        this.toDataURL = (...options) => {
+          const png = url.apply(this,options)
+          p.exports.push({id,png})
+          return png
+        }
+      }
+      p.mode = 'hold'
+    }""")
+    # Two actions in the same task guarantee that the old timer cannot fire first.
+    opener.evaluate("""button => {
+      button.click()
+      cardProbe.text.length = 0
+      document.querySelector('.postcardBox [data-ui=showNames]').click()
+    }""")
+    verify_image(page, box, True)
+    share.tap()
+    verify_file(page, 1)
+    box.locator('button[data-ui=showNames]').tap()
+    verify_image(page, box, False)
+    # A named PNG arriving last must never replace the anonymous preview or file.
+    page.evaluate("""() => {
+      const p = cardProbe
+      p.pending[2](null)
+      p.pending[0](null)
+      p.pending[1](p.calls[0].files[0])
+      p.reject(new Error('Old share failed'))
+    }""")
+    settle(page)
+    expect(box.locator('.printMessage')).to_have_text('也可长按图片保存')
+    assert page.evaluate("""() => {
+      const [named,anonymous] = cardProbe.exports
+      return named.png !== anonymous.png &&
+        document.querySelector('.reportPrint').src === anonymous.png &&
+        document.querySelector('.postcardBox a[download]').href === anonymous.png
+    }""")
+    share.tap()
+    verify_file(page, 2)
+    box.evaluate("""panel => {
+      panel.querySelector('[data-ui=showNames]').click()
+      document.querySelector('.postcardBox [data-ui=close]').click()
+      cardProbe.text.length = 0
+    }""")
+    expect(box).to_be_hidden()
+    opener.tap()
+    verify_image(page, box, False)
+    page.evaluate("""() => {
+      cardProbe.pending[3](cardProbe.calls[0].files[0])
+      cardProbe.reject(new Error('Closed share failed'))
+    }""")
+    settle(page)
+    expect(box.locator('.printMessage')).to_have_text('也可长按图片保存')
+    assert page.evaluate('cardProbe.exports.map(e => e.id)') == [1, 2, 4]
+    assert page.evaluate('cardProbe.calls.length') == 2
+    assert page.evaluate("""document.querySelector('.reportPrint').src === cardProbe.exports[2].png &&
+        document.querySelector('.postcardBox a[download]').href === cardProbe.exports[2].png""")
+
+
+def case(browser, origin, theme, size, supported=True, delayed=False):
     offline = origin is None
     base = (ROOT / 'preview.html').as_uri() if offline else origin + '/practice'
     print(browser.browser_type.name, theme, size, 'offline' if offline else 'http',
-          'share' if supported else 'fallback', flush=True)
+          'delayed' if delayed else 'share' if supported else 'fallback', flush=True)
     context = browser.new_context(viewport=dict(width=size[0], height=size[1]), has_touch=True,
                                   reduced_motion='reduce', service_workers='block', offline=offline)
     errors = []
@@ -175,7 +259,10 @@ def case(browser, origin, theme, size, supported=True):
         if not offline:
             assert response.ok and response.headers.get('content-security-policy')
         expect(page.locator('#jade')).to_have_attribute('data-skin', theme)
-        exercise(page, size, supported)
+        if delayed:
+            delayed_export(page)
+        else:
+            exercise(page, size, supported)
         assert not errors, errors
     finally:
         context.close()
@@ -186,10 +273,11 @@ if __name__ == '__main__':
         for engine in (pw.chromium, pw.webkit):
             browser = engine.launch(**({'channel': 'chromium'} if engine == pw.chromium else {}))
             try:
-                for theme in ('moon', 'jade', 'silk'):
+                for theme in ('moon', 'jade', 'silk', *DAYLIGHT):
                     for size in SIZES:
                         case(browser, origin, theme, size)
                 case(browser, origin, 'jade', SIZES[1], supported=False)
+                case(browser, origin, 'pals', SIZES[1], delayed=True)
                 if (ROOT / 'preview.html').is_file():
                     case(browser, None, 'silk', SIZES[0], supported=False)
             finally:

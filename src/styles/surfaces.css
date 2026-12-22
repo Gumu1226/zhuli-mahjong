@@ -63,14 +63,6 @@
 }
 #jade .panel .menu .line{border-top-color:var(--fine)}
 #jade .menu .read{scrollbar-color:var(--panel-rim) transparent}
-#jade .menu.menuBox .looks.choices{
- border:0;background:#000b152e;padding:.36cqw;gap:.48cqw;border-radius:var(--curve);margin-block:.94cqw
-}
-#jade .menu.menuBox .looks button{line-height:1.3}
-#jade .menu.menuBox .looks button[aria-pressed=true]{
- color:var(--light);background:linear-gradient(#fff2,#ffffff0d);border:1px solid var(--shell)
-}
-#jade .menu.menuBox .looks button[aria-pressed=true] .feature{color:var(--paper)}
 #jade .panel .menu.menuBox .navrow button{flex:auto}
 #jade .panel .menu .tableAids button[aria-pressed],
 #jade .panel .menu .soundToggle[aria-pressed]{

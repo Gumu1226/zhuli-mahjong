@@ -14,7 +14,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
  if(!watch)stopWatch()
  if(busy){
   if(state&&['act','vote','leave','profile',...adminOps].includes(op)&&busy==='state'&&!queued){
-    queued={op,action,version:state.version,code:state.code,round:state.round,me:state.me}
+    queued={op,action,version:state.version,inputVersion:state.inputVersion,code:state.code,
+     round:state.round,matchStart:state.matchStart,me:state.me}
     root.toggleAttribute('data-sending',true)
     if(op==='profile')profileBusy(true)
   }else if(op==='profile')profileError('正在同步牌局，请稍后保存')
@@ -117,8 +118,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   // A foreground refresh consumes the silent frame even when no one
   // moved. Otherwise it would suppress the very next live discard.
   if((skipEffects&&!document.hidden)||(data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
-   if(state?.version!==data.version)selected=undefined
-   if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]
+   if((state?.inputVersion??state?.version)!==(data.inputVersion??data.version))selected=undefined
+   if(data.phase==='swap'&&(!sameHand(state,data)||state?.phase!=='swap'))picks=[]
    const old=state
    state=data
    adminSync(old,data,op,Number(r.headers?.get?.('X-Table-Now')))
@@ -150,8 +151,10 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   const n=queued;queued=null
   if(edit)profileBusy(false)
   const sameSeat=n&&state&&n.code===state.code&&n.me===state.me
-  const stillLegal=sameSeat&&!n.cancelled&&n.round===state.round&&
-   (n.op==='trust'?n.action.revision===(state.trustRevision??0):n.version===state.version)&&
+  const stillLegal=sameSeat&&!n.cancelled&&sameHand(n,state)&&
+   (n.op==='trust'?n.action.revision===(state.trustRevision??0):
+    n.op==='act'||n.op==='vote'?(n.inputVersion??n.version)===(state.inputVersion??state.version):
+    n.version===state.version)&&
    (n.op!=='act'||state.actions.includes(n.action))
   if(done&&sameSeat&&(n.op==='profile'||stillLegal&&!document.hidden&&!broken))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
@@ -185,7 +188,7 @@ function suspend(){
  skipEffects=true
  table3D?.sync()
  stopWatch()
- if(queued?.op==='act'||adminOps.includes(queued?.op))queued.cancelled=true
+ if(queued?.op==='act'||queued?.op==='vote'||adminOps.includes(queued?.op))queued.cancelled=true
 }
 window.addEventListener?.('pagehide',suspend)
 document.addEventListener('visibilitychange',sync)

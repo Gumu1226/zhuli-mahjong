@@ -22,6 +22,10 @@ function tableLight(moon,silk){
     path('M0 0Q43 -13 103 23Q62 26 0 0','#01251a'))).join(''),'opacity=".22"')
 }
 function felt(){
+ if(skin==='pals'||skin==='coast'){
+  return grad('daylight','#ffffff20 #ffffff00 #09484e30',false,true)+
+   rect(0,0,1600,750,0,'url(#daylight)')
+ }
  const silk=skin==='silk',moon=skin==='moon'
  // Light follows the illustrated bamboo, brocade and water. Transparent
  // stops keep the original weave visible through the middle of the mat.

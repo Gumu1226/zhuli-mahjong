@@ -1,0 +1,64 @@
+/* One thumb target in the lobby, the same choice sheet everywhere. */
+#jade .foyer{
+ position:absolute;left:max(2.8cqw,calc(var(--safe-l) + 1.05cqw));bottom:calc(5% + var(--guard-b))
+}
+#jade .foyer button{
+ display:grid;place-items:center;width:clamp(44px,6.42cqw,82px);aspect-ratio:1;padding:0;
+ background:linear-gradient(135deg,var(--glaze),var(--deep));border-radius:50%;
+ border:1px solid var(--foil);box-shadow:0 .27em .68em #02091154,inset 0 1px #fff4
+}
+#jade .foyer svg{width:65%;display:block}
+#jade .foyer button:active{transform:scale(.94)}
+#jade .themeSetting{margin-block:.55cqw}
+#jade .menu .themeSetting button{
+ display:flex;align-items:center;gap:.6em;width:100%;padding:0 .7em;
+ min-height:clamp(32px,5.4cqw,70px);color:var(--paper);background:#ffffff0b;border-color:var(--quiet-edge);
+ box-shadow:none;font-size:clamp(12px,1.81cqw,28px);font-weight:500
+}
+#jade .themeSetting svg{width:1.57em;flex:none}
+#jade .themeSetting b{margin-left:auto;color:var(--light)}
+#jade .themeSetting .tiny{width:.95em;height:.95em;margin:0}
+#jade .panel .menu.themePicker{
+ width:min(94%,1300px);padding:1.6cqw 2cqw 2.1cqw;
+ border-radius:clamp(14px,2cqw,30px);background:linear-gradient(135deg,var(--glaze),var(--deep))
+}
+#jade .themePicker .menuCap{margin:0 0 min(1.6cqw,calc(var(--safe-h)*.04));padding-bottom:.75cqw}
+#jade .themeShelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.22cqw}
+#jade .themePicker .themeShelf button{
+ display:flex;flex-direction:column;justify-content:start;align-items:stretch;
+ box-shadow:0 .22em .46em #02091628;overflow:hidden;min-width:0;padding:.32cqw .32cqw .88em;
+ border:1px solid var(--quiet-edge);border-radius:clamp(8px,1.5cqw,22px);
+ background:#ffffff09;color:var(--paper);font:600 clamp(12px,1.92cqw,27px)/1.4 system-ui,sans-serif;
+ letter-spacing:0;text-shadow:none
+}
+#jade .themePicker .themeShelf button[aria-pressed=true]{
+ color:var(--text);background:var(--primary);border-color:var(--light)
+}
+#jade .themePicker .sceneWindow{
+ display:block;position:relative;width:100%;height:clamp(54px,min(18.2cqw,var(--safe-h)*.44),266px);
+ background:var(--lobby) 12% center / cover;overflow:hidden;border-radius:clamp(6px,1.15cqw,18px)
+}
+#jade .themePicker [data-ui=look-pals] i{background-position:6% 50%}
+#jade .themePicker [data-ui=look-coast] i{background-position:3% 50%}
+#jade .themePicker .sceneWindow .tiny{
+ position:absolute;top:.46em;right:.46em;width:1.46em;height:1.46em;margin:0;padding:.17em;
+ box-shadow:0 1px .28em #15110c7a;background:var(--light);color:var(--text);border-radius:50%
+}
+#jade .themePicker b{display:flex;align-items:center;justify-content:center;gap:.32em;margin-top:.68em}
+#jade .themePicker b .tiny{width:1.13em;height:1.13em;margin:0}
+#jade .themePicker .themeShelf small{
+ margin:.29em 0 0;font:500 clamp(10px,1.35cqw,20px)/1.28 system-ui;color:var(--muted);text-align:center
+}
+#jade .themePicker .themeShelf [aria-pressed=true] small{color:var(--text)}
+@container(max-width:660px){
+ #jade .themePicker b .tiny{display:none}
+ #jade .themePicker .themeShelf button{padding-bottom:.5em}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #jade .themePicker .themeShelf button:hover{transform:translateY(-.27cqw);border-color:var(--light)}
+}
+@media(max-height:270px){
+ #jade .themePicker .themeShelf small{display:none}
+ #jade .themePicker .themeShelf b{margin-top:.3em}
+ #jade .themePicker .themeShelf button{padding-bottom:.35em}
+}

@@ -37,7 +37,7 @@ function winBadge(p,cx,cy,s,h,flip){
 function seat(p,side,i,active,reveal=false){
  const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
  const mini=side%2&&miniPanel()
- const status=p.won?'已胡':p.trust?'托管':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
+ const status=p.won?'已胡':p.missing!=null?'缺'+'万筒条'[p.missing]:p.trust?'托管':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.chosen?'已选':'定缺'
  const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
  const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
@@ -74,7 +74,8 @@ function seat(p,side,i,active,reveal=false){
    (tower&&p.total==null?path('M-40 -12H40','none',edge('#ffffff38',1)):'')+
    group('translate(-24 -1)',range(3,k=>group('rotate('+((k-1)*19)+' 0 11)',rect(-7,-9,14,19,3,'url(#bone)',edge(c.dim,1.8)))))+
    txt(18,8,p.n+' 张',19,c.light,'sans-serif',550),'class="countRow" aria-label="手牌 '+p.n+' 张"'):''
- return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"')
+ return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"'+
+   (p.trust&&!p.won&&p.missing!=null?' aria-label="'+safe(p.name)+' 托管 '+status+'"':''))
 
 }
 // Project standing tiles on an oblique table. Two endpoints on the long

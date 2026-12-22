@@ -1,5 +1,29 @@
 """Shared browser assertions for generated, public-only test layouts."""
 
+from playwright.sync_api import expect
+
+
+def choose_theme(page, target=None, entry='.menuBox [data-ui=theme]'):
+    """Choose a table or use Back, then check the originating screen."""
+    button = page.locator(entry)
+    expect(button).to_be_visible()
+    table = page.locator('#jade')
+    current = table.get_attribute('data-skin')
+    button.tap()
+    panel = page.locator('.themePicker')
+    expect(panel).to_be_visible()
+    options = panel.locator('[data-ui^="look-"]')
+    expect(options).to_have_count(5)
+    assert sorted(options.evaluate_all('els => els.map(e => e.dataset.ui)')) == [
+        'look-coast', 'look-jade', 'look-moon', 'look-pals', 'look-silk']
+    expect(panel.locator('[data-ui^="look-"][aria-pressed=true]')).to_have_attribute('data-ui', 'look-' + current)
+    action = 'close' if target is None else 'look-' + target
+    panel.locator(f'[data-ui="{action}"]').tap()
+    expect(panel).to_be_hidden()
+    expect(button).to_be_visible()
+    expect(table).to_have_attribute('data-skin', current if target is None else target)
+
+
 def overlaps(p):
     return p.evaluate("""()=>{
       const rows=s=>Array.from(document.querySelectorAll(s))
@@ -49,7 +73,7 @@ def overlaps(p):
           }else if(Math.abs(face.x+face.width/2-x)>2||y<face.top||y>face.bottom)
              problems.push('face '+size(box)+' vs '+size(face))
         }
-        for(const e of rows('.controls button,.move button,.stat,.tips,.handKey,.boardFaces i,.brand :is(button,input),.bamboo :is(button,h2),.soundspot button')){
+        for(const e of rows('.controls button,.move button,.stat,.tips,.handKey,.boardFaces i,.brand :is(button,input),.bamboo :is(button,h2),.soundspot button,.foyer button,.venue')){
          const b=rect(e)
          if(b.top< -1||b.left< -1||b.bottom>innerHeight+1||b.right>innerWidth+1)
           problems.push('outside '+e.className+' '+size(b))

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="800" viewBox="0 0 1600 800">
+ <defs>
+  <radialGradient id="felt" cx=".42" cy=".32" r=".82">
+   <stop stop-color="#67b69a"/><stop offset=".68" stop-color="#409982"/><stop offset="1" stop-color="#287667"/>
+  </radialGradient>
+  <pattern id="check" width="54" height="54" patternUnits="userSpaceOnUse">
+   <path fill="#ffe8be" d="M0 0h54v54H0z"/>
+   <path fill="#ec9658" opacity=".44" d="M0 0h27v54H0z"/><path fill="#e68a57" opacity=".41" d="M0 0h54v27H0z"/>
+  </pattern>
+  <pattern id="fiber" width="7" height="7" patternUnits="userSpaceOnUse">
+   <path stroke="#e7ffde" stroke-width=".52" d="M0 0l7 7M7 0L0 7" opacity=".18"/>
+  </pattern>
+  <g id="paw" fill="#feffda">
+   <ellipse cx="-14" cy="-4" rx="4.7" ry="6.6" transform="rotate(-25 -14 -4)"/>
+   <ellipse cx="-5" cy="-13" rx="4.7" ry="6.9"/><ellipse cx="6" cy="-13" rx="4.7" ry="6.9"/>
+   <ellipse cx="15" cy="-4" rx="4.7" ry="6.6" transform="rotate(25 15 -4)"/>
+   <path d="M-13 12C-17 6-8 4-5 0Q1-6 7 1C10 5 17 7 14 13Q11 18 2 15Q-9 19-13 12"/>
+  </g>
+  <g id="bud"><g fill="#fff7d5">
+   <ellipse cy="-13" rx="7.5" ry="11"/><ellipse cy="13" rx="7.5" ry="11"/>
+   <ellipse cy="-13" rx="7.5" ry="11" transform="rotate(60)"/><ellipse cy="13" rx="7.5" ry="11" transform="rotate(60)"/>
+   <ellipse cy="-13" rx="7.5" ry="11" transform="rotate(120)"/><ellipse cy="13" rx="7.5" ry="11" transform="rotate(120)"/>
+   </g><circle r="8" fill="#efaf52"/><circle cx="-2" cy="-2" r="4" fill="#ffda70"/>
+  </g>
+  <g id="border">
+   <path d="M0 0H64L18 800H0Z" fill="url(#check)"/>
+   <path d="M64 0L18 800" stroke="#235946" stroke-width="11" opacity=".48"/>
+   <path d="M65 0L19 800" stroke="#ffe7b7" stroke-width="6"/>
+   <path d="M80 0L34 800" stroke="#fff0b3" stroke-width="3" opacity=".78" stroke-linecap="round" stroke-dasharray="8 10"/>
+  </g>
+ </defs>
+ <path fill="url(#felt)" d="M0 0h1600v800H0z"/>
+ <g opacity=".18">
+  <use xlink:href="#paw" transform="translate(288 64) rotate(-32) scale(.86)"/>
+  <use xlink:href="#paw" transform="translate(339 95) rotate(-48) scale(.69)"/>
+  <use xlink:href="#paw" transform="translate(1264 615) rotate(22) scale(.75)"/>
+  <use xlink:href="#paw" transform="translate(1317 581) rotate(46)"/>
+  <use xlink:href="#paw" transform="translate(1366 528) rotate(31) scale(.88)"/>
+ </g>
+ <use xlink:href="#border"/><use xlink:href="#border" transform="translate(1600 0) scale(-1 1)"/>
+ <g opacity=".85">
+  <use xlink:href="#bud" transform="translate(1524 137) rotate(12) scale(1.22)"/>
+  <use xlink:href="#bud" transform="translate(1492 166) rotate(-4) scale(.61)"/>
+  <use xlink:href="#bud" transform="translate(56 518) rotate(31) scale(1.21)"/>
+  <use xlink:href="#bud" transform="translate(96 531) rotate(5) scale(.63)"/>
+ </g>
+ <path fill="url(#fiber)" d="M0 0h1600v800H0z"/>
+</svg>

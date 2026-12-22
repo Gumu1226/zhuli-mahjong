@@ -36,10 +36,10 @@ function dotFace(n){
  if(n===3)return pip(21,21,15.6,ink)+pip(40,51,15.6,red)+pip(59,81,15.6,green)
  if(n<6)return range(4,i=>pip(21+38*(i%2),23+56*(i>>1),15.6,i===0||i===3?green:ink))+
   (n===5?pip(40,51,15.6,red):'')
- if(n===6)return range(6,i=>pip(26+28*(i%2),[19,55,83][i>>1],14.4,i<2?green:red))
+ if(n===6)return range(6,i=>pip(26.35+27.3*(i%2),[19,55.35,82.65][i>>1],14.4,i<2?green:red))
  if(n===7)return range(3,i=>pip(17+23*i,15+9*i,12.6,green))+
-  range(4,i=>pip(27+26*(i%2),58+26*(i>>1),13.4,red))
- if(n===8)return range(8,i=>pip(28.7+22.6*(i%2),17.1+22.6*(i>>1),11.6,ink))
+  range(4,i=>pip(27.3+25.4*(i%2),58.3+25.4*(i>>1),13.4,red))
+ if(n===8)return range(8,i=>pip(28.95+22.1*(i%2),17.95+22.1*(i>>1),11.6,ink))
  return range(9,i=>pip(17+23*(i%3),21+30*Math.floor(i/3),11.7,[green,red,ink][Math.floor(i/3)]))
 }
 function stem(x,y,c=green,width=1,height=1){
@@ -107,7 +107,7 @@ const redWan=
  'M31 72L31.5 75L37 74L37 71Z M43 70.5L43 73L47.5 72L49 69Z'
 function wan(n){
  const carve=(d,fill)=>path(d,fill,edge('url(#cutRim)',1.6)+' fill-rule="evenodd" paint-order="stroke fill"')
- return carve(blackRanks[n-1],ink)+carve(redWan,'url(#lacquerVermilion)')
+ return carve(blackRanks[n-1],ink)+group('translate(0 1.72) scale(1 .96)',carve(redWan,'url(#lacquerVermilion)'))
 }
 
 const themes={
@@ -116,7 +116,11 @@ const themes={
  moon:{title:'月下锦鲤',note:'蓝湖月色 · 正向横排',trim:'#a4e9ff',dim:'#101c43',light:'#b9eeff',
   gilt:'#d8ffff #809ce3 #a3ffff #6685da',panel:'#253e77 #132e61 #121c43',back:'#a4e4fc #4e90d4 #434ea7',toe:'#486db4 #132688',face:'#ffffff #ffffff #f4fbff #d1e5f9',edge:'#ebf5ff #bfd7e9 #7688ab'},
  silk:{title:'锦城灯火',note:'朱红蜀锦 · 四方牌面',trim:'#ffdb8c',dim:'#3e1520',light:'#ffd6a6',
-  gilt:'#fffcbb #e1943d #ffe898 #91461f',panel:'#682837 #4b1023 #2b0717',back:'#ffce6a #e38422 #ae451a',toe:'#b7431f #772025',face:'#fffffc #fffef4 #fff3da #ffe9bf',edge:'#fff8cf #d9b769 #9c572f'}
+  gilt:'#fffcbb #e1943d #ffe898 #91461f',panel:'#682837 #4b1023 #2b0717',back:'#ffce6a #e38422 #ae451a',toe:'#b7431f #772025',face:'#fffffc #fffef4 #fff3da #ffe9bf',edge:'#fff8cf #d9b769 #9c572f'},
+ pals:{title:'奶油野餐',note:'猫咪草地 · 蜂蜜猫爪',trim:'#ffda90',dim:'#294d44',light:'#e7f6d6',
+  gilt:'#fff7dc #ffce82 #ffdfae #d99657',panel:'#336657 #244f45 #193f38',back:'#ffe6a4 #ffc172 #ed8748',toe:'#e58b4d #bd652e',face:'#fffefd #fff8ea #f7ecd0',edge:'#fff3d8 #f1cf8d #c89556'},
+ coast:{title:'晴空海岸',note:'海风蓝湾 · 白帆浪花',trim:'#ffdc8b',dim:'#0c3656',light:'#c1efff',
+  gilt:'#eeffff #9ed3ed #fff6cc #9bcade',panel:'#1c6485 #135575 #103c5f',back:'#87ecf6 #0fa4cc #1371ad',toe:'#1978ae #0e5287',face:'#ffffff #f5fbff #daedf3',edge:'#effdff #a9ccda #6893b0'}
 }
 const defaultSkin='moon'
 let skin=defaultSkin
@@ -154,14 +158,19 @@ function materialDefs(){
   '<pattern id="'+id+'Map" width="'+w+'" height="'+h+'" patternUnits="userSpaceOnUse">'+
    '<image width="'+w+'" height="'+h+'" preserveAspectRatio="none" xlink:href="'+tileMaps[name]+'"/></pattern>'+
   rect(0,0,w,h,0,'url(#'+id+'Map)','id="'+id+'"')
- return bitmap(skin,'resin')+bitmap(skin+'-back','resinBack')+bitmap('shadow','penumbra',112,150)+
+ const daylight=skin==='pals'||skin==='coast'
+ const face=skin==='pals'?'jade':skin==='coast'?'moon':skin
+ const back=daylight?'<g id="resinBack">'+rect(1,0,78,105,9,'url(#toe)')+
+  rect(1.7,1,76.6,96,9,'url(#glaze)',edge('#fffae3aa',1.6))+'</g>':bitmap(face+'-back','resinBack')
+ return bitmap(face,'resin')+back+bitmap('shadow','penumbra',112,150)+
   tileInks()+
   grad('skyBounce','#f7feff00 #f8ffff15 #eaffff69 #ffffff0e #ffffff00',false,true)+
   grad('coolFalloff','#2b426900 #2138654a #16245195',false,true)+
   grad('railCap',skin==='moon'?'#89a3c6 #fbffff #c4d9ed':'#aa8860 #fff8de #e0c493',false,true)+
   grad('railSide',tint().back+' '+tint().toe,false,true)+
   // Keep a contained ivory silhouette underneath while the WebP decodes.
-  '<g id="shell">'+rect(1.5,4,77,103,9,'url(#toe)')+rect(1.5,2,77,95,8,'url(#bone)')+use('resin','')+'</g>'
+  '<g id="shell">'+rect(1.5,4,77,103,9,'url(#toe)')+rect(1.5,2,77,95,8,'url(#bone)')+(daylight?
+   '<clipPath id="dayLip">'+rect(0,0,80,101,8,'white')+'</clipPath>'+use('resin','','clip-path="url(#dayLip)"'):use('resin',''))+'</g>'
 }
 function tiles(){
  return range(27,t=>{
@@ -188,10 +197,10 @@ function defs(){
 function instrumentDefs(){
  // Shared metals reflect the same broad light across the hub and all four seats.
  const moon=skin==='moon',silk=skin==='silk'
- const metal=moon?'#9ccbe9 #f4ffff #8ab4ce #49688c #b5d9eb #52729a':
+ const metal=skin==='pals'?'#fff3d9 #ffc989 #d48b4a #ffe0ac':skin==='coast'?'#deffff #8fd6e8 #f5f5de #8dbbdd':moon?'#9ccbe9 #f4ffff #8ab4ce #49688c #b5d9eb #52729a':
   silk?'#f6b867 #fff0bc #cc8c46 #864522 #f4c36c #87401b':
   '#d6ab68 #fff1bf #c29653 #79502c #e6c682 #835d37'
- const enamel=moon?'#26476a #102846 #081933 #0b203d':
+ const enamel=skin==='pals'?'#406e60 #2d594a #21443b':skin==='coast'?'#266489 #134766 #0b324f':moon?'#26476a #102846 #081933 #0b203d':
   silk?'#723442 #471525 #2b0a16 #411321':
   '#24534c #0d3734 #062320 #0a302e'
  return grad('instMetal',metal,false,true)+grad('instEnamel',enamel,false,true)+
@@ -200,9 +209,17 @@ function instrumentDefs(){
   '<stop stop-color="#fff" stop-opacity=".24"/><stop offset=".43" stop-color="#fff" stop-opacity=".055"/>'+
   '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
 }
+// Use the same 32-unit insignia on SVG backs and on the 3D atlas.
+function travelSeal(theme){
+ const cream='#fff9e6'
+ return theme==='pals'?
+  path('M-10 9C-13 4-8 2-5-2Q0-8 5-2C8 2 13 4 10 9Q8 13 1 11Q-7 14-10 9Z',cream)+
+  [[-11,-4],[-4.2,-10],[4.2,-10],[11,-4]].map(([x,y])=>disk(x,y,3.35,cream)).join(''):
+  path('M-1-14V4H-13ZM2-10L12 4H2ZM-14 7H14L9 12H-8Z',cream)
+}
 function tableDefs(){
  const c=tint()
- const seal=skin==='silk'?range(4,i=>group('rotate('+i*90+')',path('M0 0Q-7 -6 0 -10Q7 -6 0 0','#fff2af'))):
+ const seal=skin==='pals'||skin==='coast'?travelSeal(skin):skin==='silk'?range(4,i=>group('rotate('+i*90+')',path('M0 0Q-7 -6 0 -10Q7 -6 0 0','#fff2af'))):
   path('M-8 7Q-1 0 0 -11Q6 -2 -8 7M-6 10Q-1 1 10 0Q7 7 -6 10','#e2ffec')
  return '<defs>'+instrumentDefs()+materialDefs()+grad('bone',c.face,false,true)+grad('edgeIvory',c.edge)+grad('toe',c.toe)+
   grad('gilt',c.gilt,false,true)+grad('metal',c.panel)+grad('glaze',c.back,false,true)+
@@ -383,6 +400,10 @@ function tableLight(moon,silk){
     path('M0 0Q43 -13 103 23Q62 26 0 0','#01251a'))).join(''),'opacity=".22"')
 }
 function felt(){
+ if(skin==='pals'||skin==='coast'){
+  return grad('daylight','#ffffff20 #ffffff00 #09484e30',false,true)+
+   rect(0,0,1600,750,0,'url(#daylight)')
+ }
  const silk=skin==='silk',moon=skin==='moon'
  // Light follows the illustrated bamboo, brocade and water. Transparent
  // stops keep the original weave visible through the middle of the mat.
@@ -472,7 +493,7 @@ function winBadge(p,cx,cy,s,h,flip){
 function seat(p,side,i,active,reveal=false){
  const x=seatX(side),y=seatY(side),r=side%2?sideRadius():seatRadius(),c=tint()
  const mini=side%2&&miniPanel()
- const status=p.won?'已胡':p.trust?'托管':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.missing!=null?'缺'+'万筒条'[p.missing]:p.chosen?'已选':'定缺'
+ const status=p.won?'已胡':p.missing!=null?'缺'+'万筒条'[p.missing]:p.trust?'托管':!p.online?'离线':'locked' in p?(p.locked?'已选':'换牌'):p.chosen?'已选':'定缺'
  const nm=[...p.name],flip=side===1,s=flip?-1:1,tower=side%2&&sidePanel()
  const name=nm.slice(0,4).join('')+(nm.length>4?'…':'')
  const count=side>0&&!p.won&&p.n>0&&(side===2?skin==='moon':!showRail())
@@ -509,7 +530,8 @@ function seat(p,side,i,active,reveal=false){
    (tower&&p.total==null?path('M-40 -12H40','none',edge('#ffffff38',1)):'')+
    group('translate(-24 -1)',range(3,k=>group('rotate('+((k-1)*19)+' 0 11)',rect(-7,-9,14,19,3,'url(#bone)',edge(c.dim,1.8)))))+
    txt(18,8,p.n+' 张',19,c.light,'sans-serif',550),'class="countRow" aria-label="手牌 '+p.n+' 张"'):''
- return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"')
+ return group('translate('+x+' '+y+')',bar+badge+badgeRing+footer,'data-seat="'+side+'"'+
+   (p.trust&&!p.won&&p.missing!=null?' aria-label="'+safe(p.name)+' 托管 '+status+'"':''))
 
 }
 // Project standing tiles on an oblique table. Two endpoints on the long
@@ -635,7 +657,7 @@ function compass(g,d,left,ask=false){
  // Parallel insets keep the rim even as the playfield changes height.
  const plate=(inset,fill,more='')=>{
   const x=half-inset,y=a-inset,k=cut-inset*.586
-  if(!silk)return rect(-x,-y,x*2,y*2,moon?y:20-inset,fill,more)
+  if(!silk)return rect(-x,-y,x*2,y*2,moon?y:skin==='pals'?Math.min(y,38-inset):20-inset,fill,more)
   return path('M'+(k-x)+' '+(-y)+'H'+(x-k)+'l'+k+' '+k+'V'+(y-k)+'l-'+k+' '+k+'H'+(k-x)+'l-'+k+' -'+k+'V'+(k-y)+'Z',fill,more)
  }
  const responding=ask&&g.actions.length>0
@@ -644,7 +666,7 @@ function compass(g,d,left,ask=false){
  const bright=responding||d===0&&!ask
  const radius=clamp(h*.405,32,71+9*extraRoom())
  const tx=last?(moon?h*.46:radius*.92):0
- const z=moon?'#91eaff':silk?'#ffdc87':'#ffdf8b'
+ const z=moon?'#91eaff':silk?'#ffdc87':c.trim
  const title=last?(g.rob?'抢杠 ':source+' ')+label(last.t):'血战到底'
  const slot=-half+(moon?a:radius+17)
  const rim=clamp(h*.024,2.8,4.4)
@@ -1983,6 +2005,13 @@ function opening(view, level, c) {
 // signal here: the table allows winning on a tile one has already passed.
 function publicTable(view, c, claimed = -1) {
   const seen = c.slice(), risk = new Float32Array(27)
+  // A self-draw exposes one tile still in the winner's hand. Shared wins
+  // and robbed upgrades already appear once in the discarder’s river.
+  for (const row of view.ledger || []) {
+    if (row.kind !== "胡牌" || !row.self || row.winner === view.me) continue
+    const t = view.players[row.winner].winTile
+    if (t != null) seen[t]++
+  }
   for (const [i, p] of view.players.entries()) {
     for (const t of p.river) seen[t]++
     for (const m of p.meld) if (m.t != null) seen[m.t] += m.kind === "碰" ? 3 : 4
@@ -2208,7 +2237,7 @@ function requireValid(ok){
 }
 function validate(input){
  const {format,id,level,name,avatar,seed,steps,moves,rivals}=input
- requireValid((format===1||format===2)&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
+ requireValid([1,2,3].includes(format)&&typeof id==='string'&&/^[a-f0-9]{24}$/.test(id)&&levels.includes(level))
  requireValid(validName(name)&&validFace(avatar))
  requireValid(Array.isArray(seed)&&seed.length===4&&seed.some(n=>n>0)&&
    [...seed].every(n=>Number.isInteger(n)&&n>=0&&n<4294967296))
@@ -2225,7 +2254,7 @@ function newSession(level,name,avatar){
  if(!seed.some(Boolean))seed[0]=1
  const id=Array.from(words.slice(4),x=>x.toString(16).padStart(8,'0')).join('')
  const rivals=rivalsPool.filter(n=>n!==name).slice(0,3)
- return validate({format:2,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
+ return validate({format:3,id,level,name,avatar,rivals,seed,steps:0,moves:[]})
 }
 
 // Local games only. xorshift128 drives a reproducible Fisher–Yates shuffle
@@ -2297,6 +2326,9 @@ function rebuild(input){
  function decisionView(p){
   const seat=project(g,p,0)
   delete seat.watchHands
+  // V1/V2 opponents did not count revealed self-draws. Reproduce their
+  // decisions without suppressing the player's own hints or visible tiles.
+  if(data.format<3&&p!==me)for(const q of seat.players)delete q.winTile
   return clone(seat)
  }
  function view(){
@@ -2427,13 +2459,14 @@ function makeFoley(ctx,bus){
  return {hit,stop}
 }
 
-// Air through bamboo, a dark moving pond and the rustle of a lantern street.
+// Air through bamboo, a pond, a lantern street, a meadow and the shore.
 // Render only on request. The ends meet at silence to avoid a loop click.
 function* buildAir(ctx,theme){
  const rate=16000,duration=19,n=rate*duration
  const buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
  const rand=acousticSeed(126+theme.charCodeAt(1)),moon=theme==='moon',silk=theme==='silk'
- let lo=0,mid=0,high=0,breath=0,breeze=.7
+ const pals=theme==='pals',coast=theme==='coast'
+ let lo=0,mid=0,high=0,breath=0,breeze=.7,foam=0
  for(let i=0;i<n;i++){
   const t=i/rate,noise=rand()
   lo+=.009*(noise-lo)
@@ -2441,10 +2474,32 @@ function* buildAir(ctx,theme){
   high+=.36*(noise-high)
   if(i%38===0)breath=breath*.992+rand()*.008
   const fade=Math.min(1,t*2,(duration-t)*2)
-  if(!(i%64))breeze=.62+.21*Math.sin(t*1.53)+.12*Math.cos(t*.79)+breath
-  out[i]=fade*((moon?.26:.23)*lo+(moon?.069:.033)*(mid-lo)+
+  if(!(i%64)){
+   if(coast){
+    // A low swell reaches the beach before the brighter wash of foam.
+    const phase=1.33*t+.43*Math.sin(.94*t)
+    breeze=.64+.28*Math.sin(phase)+breath
+    foam=(.5+.5*Math.sin(phase-.8))**2
+   }else if(pals)breeze=.65+.19*Math.sin(.83*t)+.09*Math.sin(3.14*t)+breath
+   else breeze=.62+.21*Math.sin(t*1.53)+.12*Math.cos(t*.79)+breath
+  }
+  if(coast)out[i]=fade*(breeze*(.25*lo+.057*(mid-lo))+.028*foam*(high-mid))
+  else if(pals)out[i]=fade*breeze*(.19*lo+.045*(mid-lo)+.023*breeze*(high-mid))
+  else out[i]=fade*((moon?.26:.23)*lo+(moon?.069:.033)*(mid-lo)+
    (high-mid)*(silk?.008:moon?.019:.03)*breeze)*breeze
   if(i%16384===16383)yield
+ }
+ if(coast)return buffer
+ if(pals){
+  // Two distant birds trading short, rounded whistles.
+  for(const [when,hz,bend] of [[3.1,1530,410],[3.35,1920,-480],[8.9,1300,270],[9.22,1560,-210],[15,1530,370]]){
+   const at=Math.round(when*rate)
+   for(let i=0;i<rate*.18;i++){
+    const u=i/(rate*.18)
+    out[at+i]+=.009*Math.sin(Math.PI*u)**2*Math.sin(2*Math.PI*.18*u*(hz+.5*bend*u))
+   }
+  }
+  return buffer
  }
  const count=moon?26:silk?3:5
  for(let j=0;j<count;j++){
@@ -2470,7 +2525,7 @@ function roomAir(ctx,theme){
  return part.value
 }
 
-// Three chamber pieces. Each digit is a pentatonic step (5 = middle tonic),
+// Each digit is a pentatonic step (5 = middle tonic),
 // a dot lets the string ring or continues the breath, and a space ends a bar.
 function createSalonScore(ctx,bus){
  const samples=new Map(),groups=new Set()
@@ -2526,11 +2581,31 @@ function createSalonScore(ctx,bus){
  }
  function arrange(name){
   const moon=name==='moon',silk=name==='silk'
-  const bpm=moon?52:silk?90:68,beats=moon?3:4,beat=60/bpm
-  const tonic=moon?57:silk?55:62,mode=moon?[0,3,5,7,10]:[0,2,4,7,9]
+  const pals=name==='pals',coast=name==='coast'
+  const bpm=pals?84:coast?86:moon?52:silk?90:68,beats=moon||pals?3:4,beat=60/bpm
+  const tonic=pals?65:coast?60:moon?57:silk?55:62,mode=moon?[0,3,5,7,10]:[0,2,4,7,9]
   const scale=d=>tonic+12*(Math.floor(d/5)-1)+mode[d%5]
-  const roots=moon?[45,40,43,38,41,36]:silk?[43,50,40,47,48,45]:[50,45,47,42,43,40]
-  const bass=moon?'02534010 23450123 02534010':silk?'04102510 23104310 45023121 04102510':'01234010 45230121 01234510'
+  // Picnic and shore roots in order: I V vi iii IV ii.
+  const roots=pals?[41,48,50,45,46,43]:coast?[48,43,45,40,41,50]:
+   moon?[45,40,43,38,41,36]:silk?[43,50,40,47,48,45]:[50,45,47,42,43,40]
+  const bass=pals?'01234010 45025110 23405110 45024110 01234010':
+   coast?'04235110 23045110 42035110 04235110':
+   moon?'02534010 23450123 02534010':silk?'04102510 23104310 45023121 04102510':'01234010 45230121 01234510'
+  // 奶油野餐 · F 宫. A music-box waltz with short plucked answers.
+  const picnic=[
+   '7..58. 6...3. 4.57.. 7..... 9..75. 8.7... 6..34. 5.....',
+   '5.49.. 6...4. 7..58. 9..... 6.94.. 8...6. 3.46.. 5.....',
+   '9..a9. 7.8... 5..49. a..... 9.6..4 6.8... 8..76. 7.....',
+   '9...a. 9.64.. 5.78.. 7..... 5..49. 8.6... 3..46. 5.....',
+   '7..58. 6...3. 4.57.. 7...8. 9..a9. 8.75.. 6..34. 5.....'
+  ]
+  // 晴空海岸 · C 宫. Offbeat paired strings and a lingering flute.
+  const shore=[
+   '7..8..a9 9...5... .4.57..9 8....... 6..49.6. .3.68... 8..76... 5.......',
+   '9...7..5 7..38... .5.78..a 9.....54 6..9..a9 8...6... 3..46.8. 7.......',
+   'a..9..5. .4.79... 8...7..5 7....... 9..64..6 8..96... .6.38... a.......',
+   '7..8..a9 9...5..4 .4.57..9 8.....7. 6..49.6. .3.68... 6..43.4. 5.......'
+  ]
   // 竹影茶庭 · D 宫. The last eight bars answer the opening higher up.
   const jade=[
    '5..67.8. 6...3..4 5.47..6. 3....... 4..58.7. 6...5..3 4.36..4. 5.......',
@@ -2550,7 +2625,7 @@ function createSalonScore(ctx,bus){
    'a..9.8.. 6.9..8.. 7..5.35. 4...6..8 9.7..45. 7.8..7.. 9..a9.7. 8.....34',
    '5.78..7. .5.47... 8..6.43. 5.....78 9.79..8. 6.54..5. 4..36.4. 5.......'
   ]
-  const line=(moon?lake:silk?lights:jade).join(' ').split(' ')
+  const line=(pals?picnic:coast?shore:moon?lake:silk?lights:jade).join(' ').split(' ')
   const chords=bass.replaceAll(' ',''),notes=[]
   for(let i=0;i<line.length;i++){
    const root=roots[chords[i]],cadence=i%8===7,bar=line[i]
@@ -2559,7 +2634,21 @@ function createSalonScore(ctx,bus){
     notes.push({time,id,rate:440*2**((pitch-69)/12)/instruments[id][0],level,length:length*beat})
    }
    add(0,'qin',root,[.37,.28,.32,.265][i%4])
-   if(moon){
+   if(pals){
+    if(!cadence){
+     add(1.03,'pipa',root+12,.2,.74)
+     add(2.04,'pipa',root+19,.15,.66)
+    }
+    if(i%4===3)add(1.46,'zheng',scale(cadence?8:5),.19,1.45)
+   }else if(coast){
+    if(!cadence){
+     add(.53,'pipa',root+12,.18,1.2)
+     add(.56,'pipa',root+19,.14,1.2)
+     add(2.04,'qin',root+7,.2,1.7)
+     if(i%2===0)add(3.51,'pipa',root+12,.15,.6)
+    }
+    if(i%4===3)add(1.32,'xiao',scale(cadence?8:7),.205,2.62)
+   }else if(moon){
     if(bar==='......'){
      const reply=i===2?[6,8,7,6]:[7,9,8,5]
      reply.forEach((d,j)=>add([.25,.74,1,1.97][j],'zheng',scale(d),.3-.027*j))
@@ -2587,7 +2676,11 @@ function createSalonScore(ctx,bus){
     const degree=parseInt(bar[k],16)+(silk?5:0),pitch=scale(degree)
     const at=k/2+(k%2&&silk?.058:.025)+.012*Math.sin(i*3+k)
     const accent=k===0?1:k%2?.77:.93
-    if(moon){
+    if(pals){
+     add(at,i>=8&&i<24?'zheng':'chime',pitch,.33*accent,2.2)
+    }else if(coast){
+     add(at,'zheng',pitch,.34*accent,2.8)
+    }else if(moon){
      const next=bar.slice(k+1).search(/[^.]/)
      add(at,'xiao',pitch,.31*accent,(next<0?bar.length-k:next+1)*.5+.05)
     }else{
@@ -3141,6 +3234,8 @@ function saveProfile(){
 }
 
 const skinIcons={
+ pals:'M5 16Q4 21 10 19Q12 18 14 19Q20 21 19 16Q12 5 5 16ZM4 7a1.6 2.3 0 1 0 .1 0M9 3a1.6 2.3 0 1 0 .1 0M15 3a1.6 2.3 0 1 0 .1 0M20 7a1.6 2.3 0 1 0 .1 0',
+ coast:'M12 2V15H3ZM15 7L21 15H15ZM2 18Q5 21 8 19T14 19T22 18',
  jade:'M3 21Q11 14 12 4Q3 5 6 14M8 19Q12 10 22 9Q19 19 8 19',
  moon:'M20 16A9 9 0 0 1 8 3A9.7 9.7 0 1 0 20 16M16 3V9M13 6H19',
  silk:'M12 2C7 6 7 14 12 19C17 14 17 6 12 2M12 20C4 20 2 13 2 8C8 9 9 11 12 20C20 20 22 13 22 8C16 9 15 11 12 20Z'
@@ -3154,17 +3249,52 @@ const signs={
 function symbol(s){
  return '<svg class="tiny" viewBox="0 0 24 24" aria-hidden="true">'+path(s,'none',edge('currentColor',1.9))+'</svg>'
 }
-function looks(place){
- return '<div class="looks '+place+'" role="group" aria-label="牌桌风格">'+
-  Object.entries(themes).map(([id,q])=>'<button type="button" data-ui="look-'+id+'" title="'+q.note+'" aria-pressed="'+(skin===id)+'">'+symbol(skinIcons[id])+'<span>'+q.title+(place==='choices'?'<small class="feature">'+q.note.split(' · ')[1]+'</small>':'')+'</span></button>').join('')+'</div>'
+function paletteMark(){
+ const swatches=['#f08b62','#f7c457','#70ccb3','#669be1']
+ return '<svg aria-hidden="true" viewBox="0 0 32 32">'+
+  path('M28 19C25 23 18 19 20 24Q23 30 15 29A13 13 0 1 1 29 15Q29 17 28 19Z','#fff5dc',edge('#ffebbe',1.5))+
+  range(4,i=>disk([8,12,19,24][i],[17,10,9,14][i],2.7,swatches[i]))+
+  disk(12,23,2.1,'#754c32')+'</svg>'
+}
+function themeEntry(place){
+ const home=place==='foyer'
+ return '<div class="'+place+'"><button type="button" data-ui="theme" aria-haspopup="dialog" aria-label="切换主题，当前'+
+  tint().title+'" title="切换主题">'+paletteMark()+(home?'':'<span>牌桌主题</span><b>'+tint().title+'</b>'+symbol('M9 5L16 12L9 19'))+'</button></div>'
+}
+function themePicker(panel){
+ const cards=Object.entries(themes).map(([id,q])=>{
+  const current=skin===id
+  return '<button type="button" data-ui="look-'+id+'" aria-pressed="'+current+'">'+
+    '<i class="sceneWindow" aria-hidden="true">'+(current?symbol('M5 12L10 17L20 6'):'')+'</i>'+
+    '<b>'+symbol(skinIcons[id])+q.title+'</b><small>'+q.note.split(' · ')[0]+'</small></button>'
+ }).join('')
+ panel.innerHTML='<div class="menu themePicker" role="dialog" aria-modal="true" aria-label="选择主题">'+
+  '<div class="menuCap"><h3>选择主题</h3>'+btn('close','返回')+'</div>'+
+  '<div class="themeShelf">'+cards+'</div></div>'
+ panel.querySelector?.('.themeShelf [aria-pressed=true]')?.focus?.({preventScroll:true})
+}
+function closeThemes(key){
+ const back=bookOrigin
+ bookOrigin=''
+ if(key)setLook(key)
+ pop(back)
+ const button=back==='menu'?'.menuBox [data-ui=theme]':'#desk [data-ui=theme],.scenes [data-ui=theme]'
+ root.querySelector?.(button)?.focus?.({preventScroll:true})
+}
+function moveThemeFocus(e){
+ const options=[...root.querySelectorAll('.themeShelf button')]
+ if(!options.length)return
+ const i=options.indexOf(e.target)
+ e.preventDefault()
+ options[i<0?0:(i+(e.key==='ArrowLeft'?-1:1)+options.length)%options.length].focus({preventScroll:true})
 }
 function setLook(key,redraw=true){
  if(!Object.hasOwn(themes,key))return
  skin=key
  if(audioCtx)audioScene()
  root.setAttribute?.('data-skin',skin)
- document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
- for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))
+ document.querySelector?.('meta[name="theme-color"]')?.setAttribute?.('content',tint().dim)
+ root.querySelector?.('.foyer button')?.setAttribute?.('aria-label','切换主题，当前'+tint().title)
  if(!redraw)return
  persist('zhuli-look',skin)
  cancelStroke()
@@ -3312,7 +3442,25 @@ function entryMark(room){
   rect(4,6,16,23,3,'none',edge(ink,1.8))+
   group('rotate(15 21 15)',path('M17 3H25Q28 3 28 6V23Q28 26 25 26','none',edge(ink,1.8)))+
   disk(12,17,4.5,'none',edge(ink,1.5))+disk(12,17,2.1,ink)
- return '<svg class="entryMark" viewBox="0 0 32 32" aria-hidden="true">'+art+'</svg>'
+ const home=path('M3 14L14 4Q16 2 18 4L29 14M6 12V26Q6 28 9 28H23Q26 28 26 26V12M16 12V22M11 17H21','none',edge(ink,2.2))
+ return '<svg class="entryMark" viewBox="0 0 32 32" aria-hidden="true">'+
+  (room?group('',art,'class="pavilion"')+group('',home,'class="holidayHome"'):art)+'</svg>'
+}
+// Round ends and a cream keyline keep the picnic lettering legible across devices.
+function picnicMark(){
+ const letters=[
+  'M24 11Q19 31 7 42M19 27H43M30 29L29 86M70 10Q64 29 54 40M64 26H96M82 28L81 79Q81 93 65 87',
+  'M16 16Q50 13 84 16V47Q85 52 79 52H21Q16 52 16 47ZM18 33H83M50 17V87M14 70H86M7 88Q49 86 93 88',
+  'M23 14C24 45 24 68 10 86M52 17Q51 56 52 76M85 10Q83 54 85 89',
+  'M51 7L55 16M95 19Q57 18 18 20Q21 63 7 85M30 43H54M42 32V91M42 46Q35 63 24 74M42 53L53 63M65 42H95M78 31V90M77 45Q70 63 57 77M80 49Q87 67 98 75'
+ ]
+ const ink=(color,extra)=>range(4,i=>group('translate('+(i*114)+' '+[6,0,5,2][i]+') rotate('+[-5,2,-3,4][i]+' 50 50)',
+   path(letters[i],'none',edge(color,[14,12.5,15,11.5][i]+extra))))
+ const pad=group('translate(448 1) rotate(16 17 16)',
+  path('M4 27Q13 7 23 20Q37 36 19 32Q16 31 12 33Q1 35 4 27Z','#ed9653')+
+  range(4,i=>disk([3,10,21,30][i],[15,6,5,13][i],4.1,'#ed9653')))
+ return '<svg class="picnicMark" viewBox="-14 -11 505 126" aria-hidden="true">'+
+  ink('#fffcf0',13)+ink('#6e3925',0)+pad+'</svg>'
 }
 function entryEtching(){
  // Two overlapping mountain ridges and a sprig of bamboo, like a woodcut.
@@ -3344,7 +3492,7 @@ function lobby(){
   lobbyActions(false)+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+btn('archive','战绩')+'</div>':
   lobbyActions(true)+`<div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入${symbol('M9 5L16 12L9 19')}</button></div><div class="navrow quickLinks">${btn('rules',symbol(lobbyIcons.book)+'玩法','smallBtn')}${btn('archive',symbol(lobbyIcons.record)+'战绩','smallBtn')}<div id="resume"></div></div>`
- $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}<i aria-hidden="true"></i>血战到底</div>${entry}</div></div>`
+ $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${themeEntry('foyer')}<div class="brand"><h1>${wordmark()}${picnicMark()}<strong aria-hidden="true">竹里川麻</strong></h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}<i aria-hidden="true"></i>血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')
   input.value=code
@@ -3504,13 +3652,18 @@ function drawPostcard(card){
  canvas.height=1440
  const c=canvas.getContext('2d')
  const moon=card.skin==='moon',silk=card.skin==='silk'
- const [base,sky,mist,accent,light]=moon?
+ const pals=card.skin==='pals',day=pals||card.skin==='coast'
+ const [base,sky,mist,accent,light]=pals?
+  ['#fff9ec','#ffdfa2','#fff5cd','#33715d','#713e27']:day?
+  ['#f4fbff','#66cafa','#d2f6ff','#206687','#103b58']:moon?
   ['#101c39','#254577','#8bc2d5','#b6deff','#d9f6ff']:silk?
   ['#37121e','#892635','#ef9957','#ffb67f','#ffe4b7']:
   ['#092d2a','#17514a','#95bd94','#9cdac0','#e5f7de']
- const gold='#f5d18b',paper='#fff5dc'
- const song='"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif'
+ const gold=day?'#b43e20':'#f5d18b',paper=day?light:'#fff5dc'
+ const rule=day?accent:gold
  const sans='"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'
+ const song=day?sans:'"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif'
+ const digits=day?sans:'Georgia,"Times New Roman",serif'
  let seed=213
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  function shade(g,...colors){
@@ -3554,6 +3707,10 @@ function drawPostcard(card){
   return Math.min(max,c.measureText(str).width)
  }
  function seal(x,y,s){
+  if(day){
+   oval(x,y,24,24,accent)
+   return text(s,x,y,28,base,34,sans,700,'center')
+  }
   at(x,y,1,.055,()=>{
    box(-21,-21,42,42,'#b13325')
    c.lineWidth=1.5
@@ -3614,70 +3771,127 @@ function drawPostcard(card){
    oval(68,-23,1.7,1.7,paper)
   })
  }
- // The distant ridge, lit rooflines and the narrow strips of reflected light.
- box(0,0,1080,1440,base)
- box(0,0,1080,540,wash(0,490,base,sky,mist,base))
- glow(806,196,398,light+'88')
- if(!silk){
-  oval(806,196,134,134,wash(62,330,paper,moon?light:gold))
-  oval(806,196,145,145,'#ffffff06')
-  c.lineWidth=1.5
-  c.strokeStyle=paper+'88'
-  c.stroke()
- }
- for(let i=0;i<30;i++)oval(rand()*1120,240+rand()*170,30+rand()*210,rand()*7,light+'15')
- for(let i=0;i<3;i++){
-  let ridge='M-5 450'
-  for(let x=0;x<=1120;x+=14){
-   const y=329+39*i+Math.sin(x*.018-i*4)*15+Math.sin(x*.039)*7+rand()*6
-   const peak=Math.max(0,1-Math.abs(x-608+i*30)/170)+Math.max(0,1-Math.abs(x-1046)/135)
-   ridge+='L'+x+' '+(y-peak*(125-i*36))
+ function picnic(){
+  c.lineCap='round'
+  for(const y of [402,1410]){
+   box(0,y,1080,60,'#ffe9bd')
+   box(0,y,1080,30,'#ea804358')
+   for(let x=0;x<1080;x+=60)box(x,y,30,60,'#ea804358')
   }
-  mark(ridge+'V470H-5Z',wash(260+i*40,460,sky,base+(i===2?'ff':'70')),gold+'55')
- }
- if(silk){
-  for(let j=5;j<13;j++)pavilion(j*90,443,.4+rand()*.35,1)
-  pavilion(703,444,.9,3)
-  lantern(999,98,.47)
-  lantern(654,69,.53)
-  lantern(839,149,1.08)
- }else if(moon){
-  koi(790,243,1.35,-.66)
-  koi(952,289,.67,-1.18)
- }else{
-  pavilion(815,435,.91,1)
-  bamboo(510,-54,.9,.15)
-  at(1112,-52,1,0,()=>{
-   c.scale(-1,1)
-   bamboo(0,0,1.09,.39)
-   bamboo(-40,179,.65,.13)
+  at(818,273,1,-.09,()=>{
+   mark('M-152 -38Q-184 -217 -134 -189L-53 -143Q0 -154 53 -143L134 -189Q184 -217 152 -38C242 187 -242 187 -152 -38Z',wash(-150,121,'#ffae4c','#ffda94'),light,8)
+   oval(0,52,124,69,base)
+   for(const d of [-1,1])at(0,0,1,0,()=>{
+    c.scale(d,1)
+    mark('M91 -127L136 -163L138 -82','#ff9973')
+    mark('M24 -144Q51 -140 54 -99Q34 -101 24 -144','#dd7534')
+    oval(66,4,16,21,light)
+    oval(61,-3,5,5,base)
+    oval(102,39,25,13,'#ffaf82')
+    mark('M0 33Q15 55 30 30M131 16l56 -11M134 34l49 11',null,light,6)
+   })
+   oval(0,-121,11,24,'#dd7534')
+   oval(0,30,10,7,light)
+  })
+  for(const x of [736,929]){
+   oval(x,397,45,34,light)
+   oval(x,397,39,28,base)
+   at(x,421,1,0,()=>mark('M-11 1v-12M11 1v-12',null,light,5))
+  }
+  for(const [x,y,s] of [[620,149,.8],[992,89,.47],[1023,349,1],[571,390,.5]])at(x,y,s,.24,()=>{
+   for(let j=0;j<6;j++)at(0,0,1,j*1.047,()=>oval(0,23,12,22,'white'))
+   oval(0,0,15,15,'#ffa736')
   })
  }
- box(0,437,1080,84,wash(437,521,sky,base))
- for(let i=0;i<140;i++){
-  const x=rand()*1080
-  box(x,438+rand()*67,rand()*60,rand()*3,Math.abs(x-800)<115?gold+'9a':light+'35')
+ function bay(){
+  oval(906,186,110,110,'#ffdf8c')
+  mark('M588 133q30 -4 44 17q6 -25 39 -35M669 88q22 -2 31 11q7 -18 25 -18',null,'white',7)
+  box(0,390,1080,72,'#148abd')
+  mark('M0 406Q175 370 370 414T740 411T1110 402V462H0Z','#16aec5')
+  box(820,85,7,325,light)
+  mark('M824 84l-77 18l77 17M651 380Q835 398 993 368L952 416H691Z','#ff673e')
+  mark('M807 132Q687 254 689 357L807 370ZM837 110V370L972 350Q896 268 837 110M654 382Q810 401 989 370L982 380Q832 410 660 391Z','white')
+  mark('M837 370L972 350Q886 325 837 110M807 370L689 357Q765 299 807 132',wash(110,370,'white','#a4d8ff'))
+  for(const y of [415,1406])at(0,y,1,0,()=>{
+   mark('M-4 0Q150 52 312 15T680 9T1084 0V52H-4Z','#52d9d5','white',4)
+   for(let i=0;i<35;i++)oval(rand()*1080,25+rand()*19,rand()*26,2,'#ffffffa8')
+  })
  }
- box(0,0,760,522,shade(c.createLinearGradient(0,0,760,0),base,base+'d8',base+'00'))
- box(0,416,1080,112,wash(416,520,base+'00',base))
- for(let i=0;i<215;i++){
-  const x=rand()*1080,y=rand()*485
-  if(x<520&&y>46&&y<365)continue
-  at(x,y,.4+rand()*1.6,rand()*6,()=>box(0,0,rand()*5,2,gold+'93'))
+ function evening(){
+  box(0,0,1080,540,wash(0,490,base,sky,mist,base))
+  glow(806,196,398,light+'88')
+  if(!silk){
+   oval(806,196,134,134,wash(62,330,paper,moon?light:gold))
+   oval(806,196,145,145,'#ffffff06')
+   c.lineWidth=1.5
+   c.strokeStyle=paper+'88'
+   c.stroke()
+  }
+  for(let i=0;i<30;i++)oval(rand()*1120,240+rand()*170,30+rand()*210,rand()*7,light+'15')
+  for(let i=0;i<3;i++){
+   let ridge='M-5 450'
+   for(let x=0;x<=1120;x+=14){
+    const y=329+39*i+Math.sin(x*.018-i*4)*15+Math.sin(x*.039)*7+rand()*6
+    const peak=Math.max(0,1-Math.abs(x-608+i*30)/170)+Math.max(0,1-Math.abs(x-1046)/135)
+    ridge+='L'+x+' '+(y-peak*(125-i*36))
+   }
+   mark(ridge+'V470H-5Z',wash(260+i*40,460,sky,base+(i===2?'ff':'70')),gold+'55')
+  }
+  if(silk){
+   for(let j=5;j<13;j++)pavilion(j*90,443,.4+rand()*.35,1)
+   pavilion(703,444,.9,3)
+   lantern(999,98,.47)
+   lantern(654,69,.53)
+   lantern(839,149,1.08)
+  }else if(moon){
+   koi(790,243,1.35,-.66)
+   koi(952,289,.67,-1.18)
+  }else{
+   pavilion(815,435,.91,1)
+   bamboo(510,-54,.9,.15)
+   at(1112,-52,1,0,()=>{
+    c.scale(-1,1)
+    bamboo(0,0,1.09,.39)
+    bamboo(-40,179,.65,.13)
+   })
+  }
+  box(0,437,1080,84,wash(437,521,sky,base))
+  for(let i=0;i<140;i++){
+   const x=rand()*1080
+   box(x,438+rand()*67,rand()*60,rand()*3,Math.abs(x-800)<115?gold+'9a':light+'35')
+  }
+  box(0,0,760,522,shade(c.createLinearGradient(0,0,760,0),base,base+'d8',base+'00'))
+  box(0,416,1080,112,wash(416,520,base+'00',base))
+  for(let i=0;i<215;i++){
+   const x=rand()*1080,y=rand()*485
+   if(x<520&&y>46&&y<365)continue
+   at(x,y,.4+rand()*1.6,rand()*6,()=>box(0,0,rand()*5,2,gold+'93'))
+  }
+  // Reuse only the four brush paths from the local wordmark. No SVG decoding.
+  const glyphs=typeof wordmark==='function'?[...wordmark().matchAll(/<path d="([^"]+)"/g)]:[]
+  if(glyphs.length===4)glyphs.forEach((g,i)=>at(87+i*54,69,.47,0,()=>{
+   c.transform(1,0,-.07,1,0,0)
+   mark(g[1],gold)
+  }))
+  else text('竹里川麻',85,93,49,gold,209,song,700)
+  seal(329,93,'蜀')
  }
- // Reuse only the four brush paths from the local wordmark. No SVG decoding.
- const glyphs=typeof wordmark==='function'?[...wordmark().matchAll(/<path d="([^"]+)"/g)]:[]
- if(glyphs.length===4)glyphs.forEach((g,i)=>at(87+i*54,69,.47,0,()=>{
-  c.transform(1,0,-.07,1,0,0)
-  mark(g[1],gold)
- }))
- else text('竹里川麻',85,93,49,gold,209,song,700)
- seal(329,93,'蜀')
+ box(0,0,1080,1440,base)
+ if(day){
+  box(0,0,1080,430,wash(0,390,sky,mist))
+  if(pals)picnic()
+  else bay()
+  text('竹里川麻',85,93,49,light,209,sans,700)
+ }else evening()
  if(card.demo||card.practice){
-  box(385,67,148,52,'#ac3125')
-  text(card.demo?'演示局':'练习局',459,94,31,paper,122,sans,700,'center')
+  const x=day?328:385
+  if(day){
+   box(x+26,67,96,52,accent)
+   for(const u of [x+26,x+122])oval(u,93,26,26,accent)
+  }else box(x,67,148,52,'#ac3125')
+  text(card.demo?'演示局':'练习局',x+74,94,31,day?base:paper,122,sans,700,'center')
  }
- text(card.title,80,231,113,wash(166,300,paper,'#ffeab1',gold),507,song,700)
+ text(card.title,80,231,113,day?light:wash(166,300,paper,'#ffeab1',gold),507,song,700)
  text(card.subtitle,87,344,36,paper,508)
  const totals=card.rows.some(r=>r.total!=null)
  const right=(s,x,y,size,color,max,weight=500,font=sans)=>text(s,x,y,size,color,max,font,weight,'right')
@@ -3685,25 +3899,25 @@ function drawPostcard(card){
  text(card.mode,193,552,29,accent)
  right('本局得分',totals?770:995,552,29,accent,180)
  if(totals)right('累计得分',995,552,29,accent,180)
- box(84,593,912,2,gold+'93')
+ box(84,593,912,2,rule+'93')
  card.rows.forEach((row,i)=>{
   const y=670+i*155
   const first=card.ranked&&row.rank===1
   const pos=card.ranked?row.rank:row.seat+1
-  text(String(pos).padStart(2,'0'),83,y,55,first?gold:accent,76,'Georgia,"Times New Roman",serif')
+  text(String(pos).padStart(2,'0'),83,y,55,first?gold:accent,76,digits)
   const self=row.me&&row.name!=='我'
   const w=text(row.name,193,y-22,43,paper,self?340:390,sans,600)
   if(self)seal(230+w,y-22,'我')
   text(row.status||row.won||'',194,y+32,29,accent,390)
   function score(n,x,main){
    const value=n==null?'—':(n>0?'+':'')+n
-   right(value,x,y,main?61:49,n>0?gold:n<0?accent:paper,184,main?700:500,'Georgia,"Times New Roman",serif')
+   right(value,x,y,main?61:49,n>0?gold:n<0?accent:paper,184,main?700:500,digits)
   }
   score(row.points,totals?770:995,!totals||!card.final)
   if(totals)score(row.total,995,card.final)
-  box(84,y+78,912,i===3?2:1,gold+(i===3?'93':'43'))
+  box(84,y+78,912,i===3?2:1,rule+(i===3?'93':'43'))
  })
- for(let i=-2;i<16;i++){
+ if(!day)for(let i=-2;i<16;i++){
   for(let r=8;r<=60;r+=10){
    c.beginPath()
    c.arc(i*96,1450,r,Math.PI,2*Math.PI)
@@ -3725,12 +3939,14 @@ function drawPostcard(card){
 // enter the system picker during that same user activation. No network path.
 let reportJob=null
 function dismissReport(){
+ if(reportJob)clearTimeout(reportJob.timer)
  reportJob=null
 }
 function printPanel(panel,keep,show=false){
  const card=awardSheet(state,show)
  const stamp=JSON.stringify(card)
  if(keep&&reportJob?.stamp===stamp&&$('.postcardBox'))return
+ dismissReport()
  const task=reportJob={stamp,show}
  panel.innerHTML='<div class="menu postcardBox" role="dialog" aria-modal="true" aria-label="分享战报">'+
   '<div class="printPaper"><img hidden class="reportPrint" alt="竹里川麻结算战报"><span>正在绘制…</span></div>'+
@@ -3744,35 +3960,58 @@ function printPanel(panel,keep,show=false){
  const current=()=>reportJob===task&&layer==='postcard'
  const message=$('.printMessage'),paper=$('.printPaper span'),img=$('.reportPrint')
  const failed=()=>{if(current()){paper.textContent='图片生成失败';message.textContent='请返回后重新打开战报'}}
- try{
-  const picture=drawPostcard(card)
-  picture.toBlob(blob=>{
+ function display(url,blob){
+  if(!current()||task.ready)return
+  task.ready=true
+  clearTimeout(task.timer)
+  img.onload=()=>{
    if(!current())return
-   if(!blob)return failed()
-   const reader=new FileReader()
-   reader.onload=()=>{
-    if(!current())return
-    img.onload=()=>{
-     if(!current())return
-     img.hidden=false;paper.hidden=true
-     const link=$('.printActions a')
-     link.href=reader.result
-     link.hidden=false
-     try{
-      const file=new File([blob],link.download,{type:'image/png'})
-      if(navigator.share&&navigator.canShare?.({files:[file]})){
-       task.file=file
-       $('[data-ui=sharePrint]').hidden=false
-      }
-     }catch{}
+   img.hidden=false;paper.hidden=true
+   const link=$('.printActions a')
+   link.href=url
+   link.hidden=false
+   if(!navigator.share||!navigator.canShare)return
+   try{
+    if(!blob){
+     const bytes=atob(url.slice(url.indexOf(',')+1)),raw=new Uint8Array(bytes.length)
+     for(let i=0;i<bytes.length;i++)raw[i]=bytes.charCodeAt(i)
+     blob=raw
     }
-    img.onerror=failed
-    img.src=reader.result
-   }
-   reader.onerror=failed
+    const file=new File([blob],link.download,{type:'image/png'})
+    if(navigator.canShare({files:[file]})){
+     task.file=file
+     $('[data-ui=sharePrint]').hidden=false
+    }
+   }catch{}
+  }
+  img.onerror=failed
+  img.src=url
+ }
+ let picture
+ // Chromium can defer the encoder until an idle period several seconds away.
+ // Reuse this exact drawing and ignore late callbacks, including named prints
+ // from before an anonymity change. Normal exports never block the UI thread.
+ function exportNow(){
+  if(!current()||task.ready)return
+  clearTimeout(task.timer)
+  try{
+   const url=picture.toDataURL('image/png')
+   if(!url.startsWith('data:image/png;base64,'))return failed()
+   display(url)
+  }catch{failed()}
+ }
+ try{
+  picture=drawPostcard(card)
+  task.timer=setTimeout(exportNow,950)
+  picture.toBlob(blob=>{
+   if(!current()||task.ready)return
+   if(!blob)return exportNow()
+   const reader=new FileReader()
+   reader.onload=()=>display(reader.result,blob)
+   reader.onerror=exportNow
    reader.readAsDataURL(blob)
   },'image/png')
- }catch{failed()}
+ }catch{if(picture)exportNow();else failed()}
 }
 async function sharePrint(){
  const task=reportJob
@@ -3816,9 +4055,10 @@ function showHand(g,i){
 function openRow(g,i,rank,person,next,scores){
  const p=g.players[i],row=showHand(g,i)
  const caption=(i===g.me?'我 · ':'')+safe(p.name)
- const tags=(p.again?'已确认续局':!p.online&&!g.final?'离线':'')
+ const status=p.again?'已确认续局':!p.online&&!g.final?'离线':''
+ const tags=next&&status?'<b class="nextDealer" aria-label="下局坐庄，'+status+'">庄 · '+(p.again?'已续局':status)+'</b>':next||(status?'<em>'+status+'</em>':'')
  return '<div class="guest" data-seat-index="'+i+'">'+rank+person+
-  '<div class="openName"><b>'+caption+'</b>'+next+(tags?'<em>'+tags+'</em>':'')+'</div>'+
+  '<div class="openName"><b>'+caption+'</b>'+tags+'</div>'+
   '<button class="openCards" data-ui="showSeat'+i+'" aria-label="放大查看'+safe(p.name)+'的牌">'+row.tiles+'</button>'+
   '<div class="winExplain"><b>'+safe(row.method)+'</b>'+(row.pattern?'<em>'+safe(row.pattern)+'</em>':'')+'</div>'+scores+'</div>'
 }
@@ -3840,7 +4080,7 @@ function openSheet(g,card,stamp,corner,cap,seats,list,actions){
   '<footer><div class="myAward">'+summary+'</div><div class="navrow rosterActions">'+actions+'</div></footer></section></div>'
 }
 
-const portrait=(i,cls='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}"></i>`
+const portrait=(i,cls='',tag='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}">${tag}</i>`
 const signed = n=>n>0?'+'+n:String(n)
 function netCell(n,label){
  return '<strong class="'+(n<0?'neg':'')+'">'+(label?'<i>'+label+'</i>':'')+signed(n)+'</strong>'
@@ -3881,7 +4121,7 @@ function roster(g,waiting,title,seats){
  const stage=waiting?(g.rules?g.rules.rounds+' 局 · ':'')+countReady+'/4 已准备':(countReady?countReady+'/4 续局':progress)
  const sub=waiting?title:g.final?(ranked?'本场结算 · 排名':'本场结算 · 单局计分'):g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
  const stamp=[g.code,g.phase,g.me,g.round||1,skin,g.solo?'solo':'',waiting?g.host:''].join('/')
- const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
+ const venue=btn('theme',symbol(skinIcons[skin])+tint().title+symbol('M7 10L12 15L17 10'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
  const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+(!waiting&&!cumulative?' · 得分':'')+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')
@@ -3973,7 +4213,7 @@ function watchOptions(g){
  const current=watchSeat??g.me
  return '<div class="watchSeats">'+range(4,d=>{
   const i=(g.me+d)%4,p=g.players[i]
-  const status=['自己','下家','对家','上家'][d]+' · '+(p.won?'已胡':p.online?'手牌 '+p.n+' 张':'离线')
+  const status=['自己','下家','对家','上家'][d]+' · '+(p.won?'已胡':p.trust?'托管 · '+p.n+' 张':p.online?'手牌 '+p.n+' 张':'离线')
   return '<button data-ui="watchSeat'+i+'" aria-pressed="'+(current===i)+'">'+portrait(p.avatar??i)+
    '<span>'+safe(p.name)+'<small>'+status+'</small></span>'+(current===i?symbol('M4 12L10 18L20 6'):'')+'</button>'
  })+'</div><small>仅可观战，选择自己即可回到原视角。</small>'
@@ -4133,7 +4373,8 @@ function portraits(g){
   const d=(i-g.me+4)%4,p=g.players[i]
   const turn=i===g.turn&&['play','ask'].includes(g.phase)
   const status=!p.online&&!p.trust?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
-  return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status)
+  const care=p.trust&&!p.won&&p.missing!=null?'<b class="careMark">托管</b>':''
+  return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status,care)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
 
@@ -4208,6 +4449,12 @@ function waits(g,idx){
   for(const t of q.river)left[t]--
   for(const m of q.meld)if(m.t!=null&&(q===p||m.kind!=='暗杠'))left[m.t]-=m.kind==='碰'?3:4
  }
+ // 点炮和抢杠张已在牌河里，多响也只算一次。自摸亮出的牌仍在胡家手中。
+ for(const row of g.ledger||[]){
+  if(row.kind!=='胡牌'||!row.self||row.winner===g.me)continue
+  const t=g.players[row.winner].winTile
+  if(t!=null)left[t]--
+ }
  // 抢杠待决时，公开的第四张仍在补杠者手里。
  if(g.rob&&g.last.i!==g.me)left[g.last.t]--
  const list=[],candidate={...p,hand}
@@ -4263,8 +4510,12 @@ function pop(k,keep=false,listening){
  if(prior==='aiSetup'&&k!=='aiSetup'&&!training)trainingURL(false)
  const panel=$('#overlay');panel.hidden=!k
  $('#desk').inert=!!k
- if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'||k==='aiSetup'||!!training
+ if(demo&&$('.scenes'))$('.scenes').inert=k==='themes'||k==='profile'||k==='aiSetup'||!!training
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='themes'){
+  if(!keep||prior!==k)themePicker(panel)
+  return
+ }
  if(trainingLayers.includes(k))return trainingDialog(panel,k)
  if(!demo&&adminLayers.includes(k))return adminDialog(panel,k)
  if(k==='archive')return archiveDialog(panel)
@@ -4290,7 +4541,7 @@ function pop(k,keep=false,listening){
   names[k]=safe(state.players[i].name)+' · 摊牌'
   body=inspectHand(state,i)
  }
- if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
+ if(k==='menu')body=themeEntry('themeSetting')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   '<div class="tableAids">'+line('自动理牌',switchKey('sort',sortOn))+line('听牌提示',switchKey('hint',hints))+'</div>'+
   (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+trustSetting(state)+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'
@@ -5009,6 +5260,7 @@ root.addEventListener('click',e=>{
  if(id==='saveProfile')return saveProfile()
  if(id==='resetSwap'){picks=[];return render()}
  if(id==='close'){
+  if(layer==='themes')return closeThemes()
   if(!demo&&!adminDismiss())return
   const back=bookOrigin;bookOrigin='';return pop(back)
  }
@@ -5027,10 +5279,10 @@ root.addEventListener('click',e=>{
   return
  }
  if(id==='theme'){
-  setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
-  return toast(tint().title+' · '+tint().note.split(' · ')[1])
+  bookOrigin=layer==='menu'?'menu':''
+  return pop('themes')
  }
- if(id.startsWith('look-'))return setLook(id.slice(5))
+ if(id.startsWith('look-')&&layer==='themes')return closeThemes(id.slice(5))
  if(id==='sort')sortOn=!sortOn
  else if(id==='hint')hints=!hints
  else if(id==='undo')selected=undefined
@@ -5049,6 +5301,10 @@ root.addEventListener('keydown',e=>{
   return
  }
  if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
+ if(layer==='themes'){
+  if(e.key==='Escape')return closeThemes()
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')return moveThemeFocus(e)
+ }
  if(e.key==='Escape'&&layer&&!savingProfile){
   if(!demo&&!adminDismiss())return
   bookOrigin='';return pop('')
@@ -5129,9 +5385,9 @@ function glTileMesh(w=1,h=1.30,d=.70,corner=.132,bevel=.068,steps=5) {
 }
 
 async function buildTileAtlas(){
- // Decode all 28 transparent engravings together. The shader supplies the resin.
+ // Decode all 30 transparent engravings together. The shader supplies the resin.
  const canvas=document.createElement('canvas'),w=224,h=288
- canvas.width=7*w
+ canvas.width=8*w
  canvas.height=4*h
  const inks=tileInks()
  // A pierced bamboo crest. Opposing sprays keep a concealed tile reversible.
@@ -5143,9 +5399,11 @@ async function buildTileAtlas(){
    path('M18 -118H63Q65 -96 92 -94V-12','none',edge(gold,5))))
  const crest=sprig+group('rotate(180)',sprig)+
   path('M0 -13L14 0L0 13L-14 0Z M0 -126L10 -118L0 -110L-10 -118Z M0 126L10 118L0 110L-10 118Z',gold)
- const cells=range(28,t=>{
-  const n=t%9+1,x=(t%7+.5)*w,y=(Math.floor(t/7)+.5)*h
-  const ink=t===27?crest:group('scale(2.63) translate(-40 -51)',t<9?wan(n):t<18?dotFace(n):bamboo(n))
+ const cells=range(30,t=>{
+  const n=t%9+1,x=(t%8+.5)*w,y=(Math.floor(t/8)+.5)*h
+  const ink=t>27?
+   rect(-88,-119,176,238,26,'none',edge(ivory,6))+group('scale(5)',travelSeal(t===28?'pals':'coast')):
+   t===27?crest:group('scale(2.63) translate(-40 -51)',t<9?wan(n):t<18?dotFace(n):bamboo(n))
   return group('translate('+x+' '+y+')',ink)
  })
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+canvas.width+'" height="'+canvas.height+'"><defs>'+inks+'</defs>'+cells+'</svg>'
@@ -5557,6 +5815,146 @@ function lanternGeometry(coarse=false){
  }))
 }
 
+// Centre the projected silhouette above the left portrait. The mast is taller
+// than the cat, so leave extra room for its pennant above the projected centre.
+function keepsakePlace(){
+ if(!showRail()||globalThis.innerWidth<720)return null
+ const cat=skin==='pals',room=clamp((tableH-640)/460,0,1)
+ const top=67,bottom=seatY(3)-sideRadius()-10
+ const y=Math.min((top+bottom)*.5,140+room*64),outer=Math.max(77,padL+9)
+ const edge=800-(800-arena().rackX+112)/onTable(800,y,34)[2]-34
+ const r=Math.min(49+14*room,(edge-outer)*.5,(y-top)/(cat?1.08:1.2),(bottom-y)/1.05)
+ if(r<33)return null
+ const x=outer+r,height=cat?.45:.99
+ let radius=r
+ for(let i=0;i<2;i++)radius=r*onTable(x,y,radius*height)[2]
+ const [wx,wy]=onTable(x,y,radius*height)
+ return {kind:skin,gifts:[{x,y,r,wx,wy,radius,rz:cat?-.12:-.54,secondary:0}]}
+}
+
+// Closed elliptical sections [height, centre X, radius X, radius Y, centre Y].
+// The centres can drift as the section narrows, as on the ears and the sails.
+// Merge all solids sharing a glaze into one indexed draw.
+function keepsakeBuilder(){
+ const parts=new Map()
+ function shape(material,count,path,tilt=0,base=0,forward=0){
+  if(!parts.has(material))parts.set(material,{vertices:[],indices:[]})
+  const {vertices,indices}=parts.get(material)
+  const c=Math.cos(tilt),s=Math.sin(tilt)
+  let prev
+  for(let i=0;i<path.length;i++){
+   const [z,x,w,h,y=0]=path[i],start=vertices.length/6
+   if(!w){
+    const sign=i?1:-1
+    vertices.push(x,forward+c*y-s*z,base+s*y+c*z,0,-sign*s,sign*c)
+   }else for(let j=0;j<count;j++){
+    const a=j*Math.PI*2/count,u=Math.cos(a),v=Math.sin(a)
+    const px=x+w*u,py=y+h*v
+    let nx=0,ny=0,nz=0
+    // Bisect the normals of the adjoining strips, including the slope from
+    // the moving centreline. The other tangent follows the ellipse.
+    for(const sign of [-1,1]){
+     const [t,b,r,d,e=0]=path[i+sign]
+     const dx=b+r*u-px,dy=e+d*v-py,dz=t-z
+     const X=h*u*dz,Y=w*v*dz,Z=-h*u*dx-w*v*dy
+     const k=sign/Math.hypot(X,Y,Z)
+     nx+=X*k;ny+=Y*k;nz+=Z*k
+    }
+    const len=Math.hypot(nx,ny,nz)
+    vertices.push(px,forward+c*py-s*z,base+s*py+c*z,nx/len,(c*ny-s*nz)/len,(s*ny+c*nz)/len)
+   }
+   if(i)for(let j=0;j<count;j++){
+    const k=(j+1)%count
+    if(i===1)indices.push(prev,start+k,start+j)
+    else if(!w)indices.push(prev+j,prev+k,start)
+    else indices.push(prev+j,prev+k,start+k,prev+j,start+k,start+j)
+   }
+   prev=start
+  }
+ }
+ function finish(){
+  return Array.from(parts,([material,{vertices,indices}])=>({
+   material,mesh:{vertices:new Float32Array(vertices),indices:new Uint16Array(indices)}
+  }))
+ }
+ return {shape,finish}
+}
+
+function palsGeometry(coarse=false){
+ const {shape,finish}=keepsakeBuilder(),n=coarse?8:12
+ function oval(id,sides,rings,x,y,z,w,d,h,tilt=0,cheek=0){
+  const sections=[]
+  for(let i=0;i<=rings;i++){
+   const u=-Math.cos(Math.PI*i/rings),r=i===rings?0:Math.sin(Math.PI*i/rings)
+   sections.push([h*u,x,w*r*(1-cheek*u),d*r])
+  }
+  shape(id,sides,sections,tilt,z,y)
+ }
+ // A sleeping kitten. The near cheek rests just above the two mittens,
+ // with the shoulders and rounded haunches rising behind it.
+ oval(19,2*n,n,-.29,.307,.455,.508,.416,.405,.646,.11)
+ for(const side of [-1,1]){
+  shape(19,n,[
+   [.105,-.29+side*.305,0,0],[.182,-.29+side*.311,.164,.126],
+   [.267,-.29+side*.335,.163,.115],[.362,-.29+side*.375,.124,.092],
+   [.498,-.29+side*.43,.066,.057],[.532,-.29+side*.44,.038,.039],
+   [.54,-.29+side*.44,0,0]
+  ],.646,.455,.307)
+ }
+ oval(20,2*n,n,.174,-.242,.332,.668,.708,.332,0,.19)
+ oval(20,n,coarse?6:8,-.512,.644,.157,.181,.202,.157)
+ oval(20,n,coarse?6:8,-.233,.684,.159,.167,.202,.159)
+
+ // A round, tapering tail wraps around the right flank to the front paws.
+ // Bend an indexed tube along an arc, rotating its normals with each ring.
+ const steps=coarse?10:16,tail=[[-.605,0,0,0],[-.55,0,.093,.093]]
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,r=.135+.039*Math.sin(t*2.7)
+  tail.push([-.466+1.626*t,0,r,r])
+ }
+ tail.push([1.196,0,.129,.129],[1.26,0,.079,.079],[1.279,0,0,0])
+ shape(21,n,tail)
+ const parts=finish(),v=parts[2].mesh.vertices
+ for(let i=0;i<v.length;i+=6){
+  const angle=v[i+2]/.721,c=Math.cos(angle),s=Math.sin(angle)
+  const r=.721+v[i],up=.193-v[i+1],rx=v[i+3],ry=v[i+4],rz=v[i+5]
+  v.set([.067+r*c,-.064+r*s,up,rx*c-rz*s,rx*s+rz*c,-ry],i)
+ }
+ return parts
+}
+
+function coastGeometry(coarse=false){
+ const {shape,finish}=keepsakeBuilder(),steps=coarse?16:28
+ shape(22,steps*2,[
+  [0,0,0,0],[0,0,.62,.19],[.035,0,.774,.267],[.157,0,.909,.359],
+  [.32,0,.979,.397],[.386,0,1,.407],[.419,0,.975,.39],
+  [.424,0,.904,.349],[.398,0,.837,.305],[.398,0,0,0]
+ ])
+ // Rake the rig aft, so both curved sails can be seen from the high camera.
+ const rig=(id,n,profile)=>shape(id,n,profile,.49,.39)
+ rig(23,coarse?8:12,[
+  [-.04,-.073,0,0],[0,-.073,.044,.044],[1.67,-.073,.032,.032],
+  [1.696,-.073,.054,.054],[1.75,-.073,.05,.05],[1.782,-.073,0,0]
+ ])
+ rig(23,steps,[
+  [1.408,-.092,0,0],[1.44,-.135,.069,.028],
+  [1.53,-.33,.275,.042],[1.57,-.321,.263,.043],
+  [1.664,-.14,.078,.032],[1.68,-.092,0,0]
+ ])
+ for(const side of [-1,1]){
+  const height=side<0?1.39:1.146,length=side<0?.719:.855
+  const sail=[[.108,-.073+side*.36,0,0]]
+  for(const t of [0,.033,.24,.5,.74,.94,1]){
+   const span=(1-t)*length+.026,bow=Math.sin(t*Math.PI)
+   sail.push([.124+t*(height-.124),-.073+side*(.021+span*.5+.049*bow),
+     span*.5,.022+.052*(1-t)+.031*bow,.088*bow])
+  }
+  sail.push([height+.014,-.073+side*.034,0,0])
+  rig(24,steps,sail)
+ }
+ return finish()
+}
+
 // Project a shallow pool or a lantern into the free space between a rack
 // and the rail. Include the projection of its height when checking the edge.
 // The two sides have different touch targets above them.
@@ -5584,6 +5982,7 @@ function nightPlace(){
  return gifts.length?{kind:lantern?'lantern':'koi',gifts}:null
 }
 function stillLife(){
+ if(skin==='pals'||skin==='coast')return keepsakePlace()
  if(skin!=='jade')return nightPlace()
  const item=teaPlace()
  return item?{kind:'tea',gifts:[{...item,rz:-.32,secondary:0}]}:null
@@ -5601,7 +6000,7 @@ function nightAtmosphere(canvas){
   signature=''
  }
  function update(scene,level){
-  if(!scene||scene.kind==='tea'){if(element)clear();return}
+  if(scene?.kind!=='koi'&&scene?.kind!=='lantern'){if(element)clear();return}
   const {kind,gifts}=scene
   const footprints=gifts.map(({x,y,r})=>[x/1600,y/tableH,r/1600].map(v=>v.toFixed(6)).join(',')).join('|')
   const key=[kind,footprints,level].join('/')
@@ -5679,6 +6078,7 @@ const textileFragment=`#version 300 es
 precision highp float;
 in vec3 world;
 uniform vec2 size;
+uniform int daylight;
 uniform sampler2D cloth;
 uniform vec3 baize;
 uniform vec3 teaCenter;
@@ -5797,9 +6197,9 @@ float reed(vec2 q){
 void main(){
  vec2 uv=vec2(gl_FragCoord.x/size.x,1.-gl_FragCoord.y/size.y);
  vec2 p=world.xy;
- vec2 warp=vec2(uv.x+(.5-uv.x)*(.16*uv.y),uv.y);
+ vec2 warp=daylight>0?uv:vec2(uv.x+(.5-uv.x)*(.16*uv.y),uv.y);
  vec3 art=hasArt?texture(cloth,warp).rgb:baize;
- bool moon=baize.b>.3,silk=baize.r>.3;
+ bool moon=daylight==0&&baize.b>.3,silk=daylight==0&&baize.r>.3;
  vec3 tint=moon?vec3(.52,.86,1.):silk?vec3(1.,.62,.31):vec3(.97,.94,.64);
  vec2 spot=(uv-vec2(.358,.34))*vec2(1.36,1.);
  float pool=exp(-4.5*dot(spot,spot));
@@ -5810,7 +6210,7 @@ void main(){
  panes*=.36+.64*smoothstep(.0,.028,abs(diagonal-.09));
  float window=panes*(1.-smoothstep(.07,.76,uv.y))*(.76+.24*broken);
  float shade=0.;
- bool jade=!moon&&!silk;
+ bool jade=daylight==0&&!moon&&!silk;
  if(jade){
   if(uv.x<.51&&uv.y<.65)shade=reed(uv+vec2(.008,.013)*soft)*
     (1.-smoothstep(.285,.51,uv.x))*(1.-smoothstep(.38,.65,uv.y));
@@ -5858,6 +6258,29 @@ void main(){
    felt*=1.-.64*ao-.186*pool;
   }
  }
+ // Daylight scenes leave the woven markings visible in the side gutters.
+ if(daylight>0){
+  light=.36*pool+.21*window+.14*broken;
+  felt=mix(art,baize,.073)*(.88+.34*light-.38*border);
+  felt+=vec3(.036,.043,.01)*window;
+  if(teaCenter.z>0.){
+   vec2 q=(p-teaCenter.xy)/teaCenter.z;
+   if(daylight==1){
+    // The paws and the curve of the tail touch the cloth beyond the haunch.
+    q=mat2(.993,.12,-.12,.993)*q;
+    float body=length((q-vec2(.12,-.19))*vec2(1.03,.98))-.32;
+    float cheek=length((q-vec2(-.3,.31))*vec2(.86,1.))-.21;
+    float paws=length((q-vec2(-.38,.664))*vec2(.57,1.))-.115;
+    float tail=abs(length(q-vec2(.067,-.064))-.72);
+    tail+=max(0.,max(-q.y-.29,-q.x-.06));
+    float touch=min(min(body,cheek),min(paws*2.,tail*1.47));
+    felt*=1.-.58*(1.-smoothstep(.005,.46,touch));
+   }else{
+    q=mat2(.858,.514,-.514,.858)*q*vec2(.9,2.26);
+    felt*=1.-.39*(1.-smoothstep(.39,.85,length(q)));
+   }
+  }
+ }
  // Short fibres lie across the warp. Reduce high frequencies at grazing angles.
  vec2 w=mat2(.89,-.456,.456,.89)*p;
  float focus=1.-smoothstep(.65,2.65,length(fwidth(p)));
@@ -5879,7 +6302,7 @@ flat in vec3 keyLocal;
 flat in float face;
 uniform sampler2D atlas,litCloth;
 uniform sampler2DShadow depthMap;
-uniform int shadowTaps;
+uniform int shadowTaps,daylight;
 uniform vec4 camera;
 uniform vec3 lacquer,baize;
 uniform vec2 size;
@@ -6122,6 +6545,93 @@ vec3 lanternFinish(int material,vec3 n,vec3 eye,float lit,float visibility,vec3 
  vec3 thread=gold*.83+vec3(.254,.12,.027)+.12*glow*warm;
  return mix(silk,thread,max(line,.88*cord));
 }
+float glazeMark(float d,float aa){return 1.-smoothstep(-aa,aa,d);}
+
+vec3 tabbyGlaze(int material,float aa){
+ vec3 orange=vec3(1.115,.723,.361),cream=vec3(1.09,1.019,.87);
+ vec3 ginger=vec3(.815,.393,.13),cocoa=vec3(.237,.094,.054),pink=vec3(1.08,.449,.328);
+ if(material==21){
+  float angle=atan(local.y+.064,local.x-.067);
+  float band=abs(mod(angle+.143,.551)-.275)-.105;
+  vec3 tail=mix(orange,ginger,.92*glazeMark(band,aa));
+  return mix(tail,cream,glazeMark(1.306-angle,aa));
+ }
+ if(material==20){
+  if(local.y>.327&&local.x<-.04&&local.z<.318){
+   float toe=abs(abs(local.x+(local.x<-.363?.512:.235))-.053);
+   return cream*(1.-.155*glazeMark(toe-.008,aa)*smoothstep(.754,.878,local.y));
+  }
+  vec2 back=local.xy-vec2(.128,-.19);
+  float t=atan(back.y,back.x);
+  float stripe=min(abs(t+.42),min(abs(t+.963),abs(t+1.536)));
+  float taper=.206*smoothstep(.15,.623,length(back));
+  float occlusion=smoothstep(.46,.708,length((local.xy-vec2(-.29,.307))*vec2(.91,1.)));
+  return mix(orange,ginger,.84*glazeMark((stripe-taper)*.515,aa)*smoothstep(.26,.439,length(back)))*
+   (.76+.24*occlusion);
+ }
+ // Rotate the painted face with the cranium, keeping the ears and stripes
+ // anchored to the surface even in the lightweight mesh.
+ vec2 p=vec2(local.x+.29,dot(local.yz-vec2(.307,.455),vec2(-.602,.7985)))/.54;
+ vec2 q=vec2(abs(p.x),p.y);
+ aa*=1.76;
+ vec3 base=mix(orange,cream,.28*smoothstep(.04,.48,-q.y));
+ float bib=min(length((q-vec2(.29,-.529))*vec2(.798,1.))-.414,
+               length((q-vec2(0.,-.301))*vec2(1.04,1.))-.395);
+ base=mix(base,cream,glazeMark(bib,aa));
+ float stripe=min(length(vec2(q.x,(q.y-.766)*.208))-.084,
+                  length(vec2(q.x-.229-.191*(q.y-.56),(q.y-.725)*.223))-.067);
+ stripe=min(stripe,length((q-vec2(.89,.12))*vec2(.303,1.))-.052);
+ base=mix(base,ginger,glazeMark(stripe,aa));
+ float ear=length(vec2(q.x-.719-.39*(q.y-.682),.654*(q.y-.682)));
+ base=mix(base,mix(pink,cream,.28),glazeMark(ear-.119,aa));
+ float blush=length((q-vec2(.578,-.166))*vec2(.695,1.));
+ base=mix(base,pink,.87*(1.-smoothstep(.05,.144,blush)));
+ vec2 lid=q-vec2(.407,.022);
+ float lash=abs(length(lid-vec2(0.,.108))-.173)-.036;
+ base=mix(base,cocoa,glazeMark(max(lash,lid.y-.018),aa*.75));
+ float smile=abs(length(q-vec2(.085,-.088))-.082)-.025;
+ base=mix(base,cocoa,glazeMark(max(smile,q.y+.09),aa*.7));
+ return mix(base,vec3(.657,.214,.109),glazeMark(length(vec2(q.x,(q.y+.078)*1.3))-.06,aa*.75));
+}
+
+vec3 regattaGlaze(int material,float aa){
+ vec3 navy=vec3(.027,.244,.557),blue=vec3(.052,.557,.951);
+ vec3 white=vec3(1.042,1.053,1.013),gold=vec3(1.058,.667,.22),red=vec3(1.13,.225,.11);
+ float z=local.z,x=local.x;
+ if(material==22){
+  float r=length(local.xy*vec2(1.,2.48));
+  vec3 body=mix(navy,white,glazeMark(.152-z,aa));
+  body=mix(body,blue,glazeMark(abs(z-.318)-.041,aa));
+  body=mix(body,gold,glazeMark(.383-z,aa));
+  body=mix(body,white,glazeMark(.409-z,aa));
+  vec3 deck=vec3(.944,.699,.421)*(.945+.055*cos(local.y*52.));
+  return mix(body,deck,glazeMark(r-.846,aa));
+ }
+ float h=dot(local.yz-vec2(0.,.39),vec2(-.470626,.882333));
+ if(material==23){
+  if(x<-.116&&h>1.4&&h<1.687)return red;
+  return h>1.67?gold:vec3(.635,.342,.145);
+ }
+ float band=abs(h-.29)-.058;
+ float hem=abs(h-.155)-.015;
+ if(x>-.073)return mix(blue,white,glazeMark(min(band,hem),aa));
+ vec3 sail=mix(white,navy,glazeMark(min(band,hem),aa));
+ vec2 badge=vec2(x+.291,h-.666);
+ float rope=abs(length(badge)-.077);
+ float tabs=glazeMark(min(abs(badge.x),abs(badge.y))-.022,aa);
+ return mix(sail,mix(red,white,.83*tabs),glazeMark(rope-.033,aa));
+}
+
+vec3 keepsakeFinish(int material,vec3 n,vec3 eye,float lit,float visibility,vec3 reflection,float fresnel,float glint){
+ float aa=clamp(.47*length(fwidth(local)),.003,.041);
+ vec3 base=material<=21?tabbyGlaze(material,aa):regattaGlaze(material,aa);
+ float up=.5+.5*n.z;
+ float fill=.493+.342*up+.093*max(dot(eye,n),0.);
+ float ao=.67+.33*smoothstep(.0,.24,local.z);
+ vec3 light=vec3(fill)+vec3(.29,.255,.219)*lit*visibility+.132*baize*(1.-up);
+ float coat=material<=21?.21:material==24?.19:.69;
+ return base*light*ao+coat*(.195*reflection+.209*glint*visibility+.119*fresnel);
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/size;
  int material=int(detail.x);
@@ -6153,6 +6663,10 @@ void main(){
   frag=vec4(koiFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
   return;
  }
+ if(material>=19){
+  frag=vec4(keepsakeFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
  if(material>=15){
   frag=vec4(lanternFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
   return;
@@ -6174,7 +6688,13 @@ void main(){
   float pane=1.-smoothstep(.035,.14,abs(uv.y-.89-.008*sin(water)));
   vec3 base=material==3?gold:mix(walnut,gold,.55*knot)+(.065*rim+.019*ridge);
   vec3 gleam=.22*reflection+.41*glint+.18*fresnel+pane*(.059+.02*silk);
-  if(baize.b>.3){
+  if(daylight>0){
+   vec3 rimColor=daylight==1?vec3(1.,.88,.648):vec3(.946,.978,1.);
+   vec3 body=daylight==1?vec3(.82,.46,.235):vec3(.046,.34,.53);
+   base=material==3?rimColor:body*(.67+.32*silk)+.072*ridge;
+   base=mix(base,rimColor,.15*rim);
+   gleam*=.73;
+  }else if(baize.b>.3){
    float cloud=.8+.14*sin(.071*y+.81*sin(.017*y))+.075*sin(.53*x+.081*y);
    vec3 inlay=vec3(.622,.876,.977)*cloud;
    vec3 ebony=vec3(.037,.098,.174)*(.71+silk*.35)+.018*ridge+vec3(.062,.16,.242)*rim;
@@ -6193,17 +6713,17 @@ void main(){
  float edge=-box(local.xy,vec2(.5,.65),.132);
  float thin=1.-smoothstep(0.,.164,edge);
  vec2 tc=vec2(local.x,local.y/1.3)+.5;
- float cell=local.z<0.||face<0.?27.:face;
- vec2 st=(vec2(mod(cell,7.),floor(cell/7.))+tc)/vec2(7.,4.);
+ float cell=local.z<0.||face<0.?27.+float(daylight):face;
+ vec2 st=(vec2(mod(cell,8.),floor(cell/8.))+tc)/vec2(8.,4.);
  // Neighbouring coverage defines the slope of the two milled walls.
  // The light is expressed in tile coordinates, so the rim swaps sides on a turn.
- vec2 du=vec2(.00174,0.),dv=vec2(0.,.00236);
+ vec2 du=vec2(.00152,0.),dv=vec2(0.,.00236);
  vec4 paint=texture(atlas,st,-.52);
  vec2 slope=vec2(texture(atlas,st+du).a-texture(atlas,st-du).a,
                  texture(atlas,st+dv).a-texture(atlas,st-dv).a);
  float relief=dot(slope,keyLocal.xy)*top;
  float coverage=smoothstep(.022,.978,paint.a)*top;
- vec3 ink=cell<26.5?paint.rgb:vec3(.998,.809,.425);
+ vec3 ink=cell<26.5?paint.rgb:daylight>0?vec3(1.,.965,.825):vec3(.998,.809,.425);
  float faceLight=.948+.053*tc.x-.109*tc.y+.046*ambient.a;
  vec3 bone=vec3(1.,.984,.943)*faceLight;
  vec3 back=lacquer*(.72+.12*tc.x+.16*tc.y+.13*thin);
@@ -6240,11 +6760,11 @@ void main(){
  float pane=tc.y+.38*tc.x-.417+.54*eye.x-.24*n.y;
  float streak=(1.-smoothstep(.059,.117,abs(pane)))+.55*exp(-sq((pane+.152)*36.));
  color+=(.47*reflection+.26*glint*visibility+.35*fresnel)*coat;
- color+=vec3(.862,.93,1.)*(.079*streak+.082*exp(-sq((pane-.56)*7.)))*top*(1.-.34*coverage);
- color+=(vec3(1.,.976,.88)*bead*.181-vec3(.175,.157,.136)*bevel)*top;
+ color+=vec3(.862,.93,1.)*(.055*streak+.060*exp(-sq((pane-.56)*7.)))*top*(1.-.34*coverage);
+ color+=(vec3(1.,.976,.88)*bead*.146-vec3(.175,.157,.136)*bevel)*top;
  color+=vec3(1.,.971,.875)*(.35*relief-.096*dot(slope,slope)*top);
  color+=vec3(.147,.11,.033)*max(detail.z,0.);
- if(baize.b>.3)color+=vec3(.004,.035,.062)*(.37*thin+side+.35*layer);
+ if(daylight==0&&baize.b>.3)color+=vec3(.004,.035,.062)*(.37*thin+side+.35*layer);
  if(baize.r>.3)color+=vec3(.053,.019,.003)*(.31*thin+side+.44*layer);
  color*=detail.z<-.5?.59:1.;
  vec3 over=max(color-.881,vec3(0.));
@@ -6372,7 +6892,10 @@ function tileDamage(before,after){
 }
 
 const glDistance=2240,glSin=.782,glCos=Math.sqrt(1-glSin**2)
+const daySet=()=>skin==='pals'?1:skin==='coast'?2:0
 const glFinish={
+ pals:[[.976,.588,.235],[.209,.558,.471]],
+ coast:[[.028,.537,.734],[.057,.397,.604]],
  jade:[[.025,.54,.371],[.042,.286,.18]],
  moon:[[.105,.39,.79],[.038,.206,.369]],
  silk:[[.874,.34,.065],[.41,.075,.128]]
@@ -6403,9 +6926,9 @@ function tableGPU(canvas,gl,atlas,refresh){
  gl.uniform1i(gl.getUniformLocation(sun,'sunView'),1)
  gl.useProgram(view)
  const uniforms={}
- for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps','tide'])uniforms[k]=gl.getUniformLocation(view,k)
+ for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps','tide','daylight'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
- for(const k of ['camera','size','cloth','hasArt','baize','teaCenter'])fabric[k]=gl.getUniformLocation(textile,k)
+ for(const k of ['camera','size','cloth','hasArt','baize','teaCenter','daylight'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
   const tex=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit)
@@ -6514,7 +7037,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   const coarse=level==='low'||level==='balanced'
   const key=scene.kind+(coarse?'-low':'')
   if(!models.has(key)){
-   const make={tea:teaGeometry,koi:koiGeometry,lantern:lanternGeometry}[scene.kind]
+   const make={tea:teaGeometry,koi:koiGeometry,lantern:lanternGeometry,pals:palsGeometry,coast:coastGeometry}[scene.kind]
    models.set(key,make(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
   }
   ornaments=models.get(key)
@@ -6538,6 +7061,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.uniform1i(fabric.hasArt,loaded?1:0)
   gl.uniform4f(fabric.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(fabric.size,width,height)
+  gl.uniform1i(fabric.daylight,daySet())
   gl.uniform3fv(fabric.baize,glFinish[skin][1])
   gl.uniform3f(fabric.teaCenter,tea?.wx||0,tea?.wy||0,tea?.radius||0)
   table.draw()
@@ -6596,6 +7120,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.uniform4f(uniforms.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(uniforms.size,canvas.width,canvas.height)
   gl.uniform1i(uniforms.shadowTaps,budget.filter)
+  gl.uniform1i(uniforms.daylight,daySet())
   gl.uniform3fv(uniforms.lacquer,glFinish[skin][0])
   gl.uniform3fv(uniforms.baize,glFinish[skin][1])
   table.draw()
@@ -7553,6 +8078,13 @@ function trustSetting(g){
  const p=g.players[g.me]
  return p.trust?btn('stopTrust','取消托管'):!p.won&&['swap','choose','play','ask'].includes(g.phase)?btn('trust','托管'):''
 }
+function sameHand(a,b){
+ return a?.code===b.code&&a.me===b.me&&a.round===b.round&&a.matchStart===b.matchStart
+}
+function currentTrustPrompt(g){
+ return confirmation&&sameHand(confirmation,g)&&confirmation.revision===(g.trustRevision??0)&&
+  !g.ballot&&!g.players[g.me].trust&&!!trustSetting(g)
+}
 function adminAction(id){
  if(id==='retry'){
   if(!busy&&(state||awaiting)){faults=0;api('state')}
@@ -7564,10 +8096,11 @@ function adminAction(id){
  if(!g)return
  const mine=g.players[g.me]
  if(id==='trust'&&trustSetting(g)&&!mine.trust){
+  confirmation={code:g.code,me:g.me,round:g.round,matchStart:g.matchStart,revision:g.trustRevision??0}
   bookOrigin='menu'
   return pop('trustPrompt')
  }
- if((id==='takeBack'||id==='stopTrust')&&mine.trust||id==='trustRound'&&layer==='trustPrompt'&&!mine.trust){
+ if((id==='takeBack'||id==='stopTrust')&&mine.trust||id==='trustRound'&&layer==='trustPrompt'&&currentTrustPrompt(g)){
   return api('trust',{mode:mine.trust?'off':'round',round:g.round,revision:g.trustRevision??0})
  }
  if(id==='manageRoom'&&g.phase==='wait'&&g.host===g.me)return pop('manager')
@@ -7598,7 +8131,7 @@ function adminDialog(panel,k){
  let title,body
  const close=btn('close',k==='manager'?'返回':'取消')
  if(k==='trustPrompt'){
-  if(!g||!trustSetting(g)||g.players[g.me].trust)return pop('')
+  if(!g||!currentTrustPrompt(g)){bookOrigin='';return pop('')}
   title='开启本局托管？'
   body='<div class="orderText">由中级 AI 代你换牌、定缺、出牌和碰杠胡，坐庄时也会摇骰子。看到「托管中」后就可以关掉网页。</div>'+
    '<small>随时回桌接管。本局结束自动解除，下一局等你本人确认。</small>'+
@@ -7697,7 +8230,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
  if(!watch)stopWatch()
  if(busy){
   if(state&&['act','vote','leave','profile',...adminOps].includes(op)&&busy==='state'&&!queued){
-    queued={op,action,version:state.version,code:state.code,round:state.round,me:state.me}
+    queued={op,action,version:state.version,inputVersion:state.inputVersion,code:state.code,
+     round:state.round,matchStart:state.matchStart,me:state.me}
     root.toggleAttribute('data-sending',true)
     if(op==='profile')profileBusy(true)
   }else if(op==='profile')profileError('正在同步牌局，请稍后保存')
@@ -7800,8 +8334,8 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   // A foreground refresh consumes the silent frame even when no one
   // moved. Otherwise it would suppress the very next live discard.
   if((skipEffects&&!document.hidden)||(data.ballot&&layer!=='ballot')||JSON.stringify(state)!==JSON.stringify(data)){
-   if(state?.version!==data.version)selected=undefined
-   if(data.phase==='swap'&&(state?.code!==data.code||state?.phase!=='swap'))picks=[]
+   if((state?.inputVersion??state?.version)!==(data.inputVersion??data.version))selected=undefined
+   if(data.phase==='swap'&&(!sameHand(state,data)||state?.phase!=='swap'))picks=[]
    const old=state
    state=data
    adminSync(old,data,op,Number(r.headers?.get?.('X-Table-Now')))
@@ -7833,8 +8367,10 @@ async function api(op,action,watch=false,room=state?.code||awaiting||code) {
   const n=queued;queued=null
   if(edit)profileBusy(false)
   const sameSeat=n&&state&&n.code===state.code&&n.me===state.me
-  const stillLegal=sameSeat&&!n.cancelled&&n.round===state.round&&
-   (n.op==='trust'?n.action.revision===(state.trustRevision??0):n.version===state.version)&&
+  const stillLegal=sameSeat&&!n.cancelled&&sameHand(n,state)&&
+   (n.op==='trust'?n.action.revision===(state.trustRevision??0):
+    n.op==='act'||n.op==='vote'?(n.inputVersion??n.version)===(state.inputVersion??state.version):
+    n.version===state.version)&&
    (n.op!=='act'||state.actions.includes(n.action))
   if(done&&sameSeat&&(n.op==='profile'||stillLegal&&!document.hidden&&!broken))api(n.op,n.action)
   else if(n?.op==='profile'){profileBusy(false);profileError('牌桌连接已变更，请重新确认')}
@@ -7868,7 +8404,7 @@ function suspend(){
  skipEffects=true
  table3D?.sync()
  stopWatch()
- if(queued?.op==='act'||adminOps.includes(queued?.op))queued.cancelled=true
+ if(queued?.op==='act'||queued?.op==='vote'||adminOps.includes(queued?.op))queued.cancelled=true
 }
 window.addEventListener?.('pagehide',suspend)
 document.addEventListener('visibilitychange',sync)

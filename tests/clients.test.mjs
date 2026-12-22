@@ -512,6 +512,16 @@ test('点相同牌时从实际选中的那一张出牌，重新选择和取消�
  assert.match(style['--throw-y'],/px$/)
 })
 
+function openThemes(client,current){
+ client.tap({ui:'theme'})
+ const html=client.node('#overlay').innerHTML
+ assert.match(html,/\bthemePicker\b/)
+ const options=html.match(/<button\b[^>]*data-ui="look-[^"]+"[^>]*>/g)||[]
+ assert.deepEqual(options.map(tag=>tag.match(/data-ui="look-([^"]+)"/)[1]).sort(),['coast','jade','moon','pals','silk'])
+ const selected=options.filter(tag=>tag.includes('aria-pressed="true"'))
+ assert.equal(selected.length,1)
+ assert(selected[0].includes('data-ui="look-'+current+'"'))
+}
 test('换桌保留手牌、选牌、轮次和房间号，记住上次风格',()=>{
  const storage=new Map(),localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
  const x=demoHarness(readDemo(),{localStorage})
@@ -520,13 +530,18 @@ test('换桌保留手牌、选牌、轮次和房间号，记住上次风格',()=
  x.tap({pick:'12'})
  const before=JSON.stringify(x.state())
  x.tap({ui:'menu'})
- for(const skin of ['silk','jade','moon']){
+ openThemes(x,'moon')
+ for(const skin of ['silk','jade','moon','pals','coast']){
   x.tap({ui:'look-'+skin})
+  assert.match(x.node('#overlay').innerHTML,/\bmenuBox\b/)
   assert.equal(JSON.stringify(x.state()),before)
   assert.equal(storage.get('zhuli-look'),skin)
   assert.equal((x.node('#desk').innerHTML.match(/aria-pressed="true"/g)||[]).length,2)
-  assert.match(x.node('#overlay').innerHTML,new RegExp('look-'+skin+'[^>]+aria-pressed="true"'))
+  openThemes(x,skin)
  }
+ x.tap({ui:'close'})
+ assert.match(x.node('#overlay').innerHTML,/\bmenuBox\b/)
+ assert.equal(storage.get('zhuli-look'),'coast')
  x.tap({ui:'close'})
  x.tap({pick:'13'})
  x.tap({a:'换11,12,13'})
@@ -536,9 +551,9 @@ test('换桌保留手牌、选牌、轮次和房间号，记住上次风格',()=
  x.tap({a:'摇骰子'})
  assert.equal(x.state().phase,'choose')
  const y=demoHarness(readDemo(),{localStorage})
- assert.match(y.node('#desk').innerHTML,/look-moon[^>]+aria-pressed="true"/)
+ openThemes(y,'coast')
 })
-test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留张数',()=>{
+test('五款桌面各自安排四家弃牌，左右手牌有透视或仅保留张数',()=>{
  const source=readDemo().split('const demo=true')[0]
  const root={querySelector:()=>({style:{}}),addEventListener(){}}
  const c=vm.createContext({document:{getElementById:()=>root}})
@@ -548,7 +563,7 @@ test('三款桌面各自安排四家弃牌，左右手牌有透视或仅保留�
   return {cards:riverPositions(d,n),side:showRail(),z:arena()}
  }
  `).runInContext(c)
- for(const theme of ['jade','moon','silk'])for(const [h,s] of [[400,108],[500,112],[610,102],[696,0],[762,0],[1120,0],[1240,0]]){
+ for(const theme of ['jade','moon','silk','pals','coast'])for(const [h,s] of [[400,108],[500,112],[610,102],[696,0],[762,0],[1120,0],[1240,0]]){
   for(const n of [1,6,7,11,14,19,28,45])for(const d of [0,1,2,3]){
    const {cards,side,z}=c.view(theme,h,s,n,d)
    assert.equal(cards.length,n)
@@ -578,6 +593,6 @@ test('演示直达链接只选择示例，非法参数不会改偏好或进入�
  assert.equal(sample.node('.scenes').hidden,false)
  const unknown=demoHarness(readDemo(),{...options,location:{search:'?table=__proto__&scene=constructor'}})
  assert.equal(unknown.state(),null)
- assert.match(unknown.node('#desk').innerHTML,/look-jade[^>]+aria-pressed="true"/)
+ openThemes(unknown,'jade')
  assert.equal(store.size,1)
 })

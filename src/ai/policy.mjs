@@ -93,6 +93,13 @@ function opening(view, level, c) {
 // signal here: the table allows winning on a tile one has already passed.
 function publicTable(view, c, claimed = -1) {
   const seen = c.slice(), risk = new Float32Array(27)
+  // A self-draw exposes one tile still in the winner's hand. Shared wins
+  // and robbed upgrades already appear once in the discarder’s river.
+  for (const row of view.ledger || []) {
+    if (row.kind !== "胡牌" || !row.self || row.winner === view.me) continue
+    const t = view.players[row.winner].winTile
+    if (t != null) seen[t]++
+  }
   for (const [i, p] of view.players.entries()) {
     for (const t of p.river) seen[t]++
     for (const m of p.meld) if (m.t != null) seen[m.t] += m.kind === "碰" ? 3 : 4

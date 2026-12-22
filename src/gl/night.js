@@ -25,6 +25,7 @@ function nightPlace(){
  return gifts.length?{kind:lantern?'lantern':'koi',gifts}:null
 }
 function stillLife(){
+ if(skin==='pals'||skin==='coast')return keepsakePlace()
  if(skin!=='jade')return nightPlace()
  const item=teaPlace()
  return item?{kind:'tea',gifts:[{...item,rz:-.32,secondary:0}]}:null
@@ -42,7 +43,7 @@ function nightAtmosphere(canvas){
   signature=''
  }
  function update(scene,level){
-  if(!scene||scene.kind==='tea'){if(element)clear();return}
+  if(scene?.kind!=='koi'&&scene?.kind!=='lantern'){if(element)clear();return}
   const {kind,gifts}=scene
   const footprints=gifts.map(({x,y,r})=>[x/1600,y/tableH,r/1600].map(v=>v.toFixed(6)).join(',')).join('|')
   const key=[kind,footprints,level].join('/')

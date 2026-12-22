@@ -2,12 +2,14 @@
 // enter the system picker during that same user activation. No network path.
 let reportJob=null
 function dismissReport(){
+ if(reportJob)clearTimeout(reportJob.timer)
  reportJob=null
 }
 function printPanel(panel,keep,show=false){
  const card=awardSheet(state,show)
  const stamp=JSON.stringify(card)
  if(keep&&reportJob?.stamp===stamp&&$('.postcardBox'))return
+ dismissReport()
  const task=reportJob={stamp,show}
  panel.innerHTML='<div class="menu postcardBox" role="dialog" aria-modal="true" aria-label="分享战报">'+
   '<div class="printPaper"><img hidden class="reportPrint" alt="竹里川麻结算战报"><span>正在绘制…</span></div>'+
@@ -21,35 +23,58 @@ function printPanel(panel,keep,show=false){
  const current=()=>reportJob===task&&layer==='postcard'
  const message=$('.printMessage'),paper=$('.printPaper span'),img=$('.reportPrint')
  const failed=()=>{if(current()){paper.textContent='图片生成失败';message.textContent='请返回后重新打开战报'}}
- try{
-  const picture=drawPostcard(card)
-  picture.toBlob(blob=>{
+ function display(url,blob){
+  if(!current()||task.ready)return
+  task.ready=true
+  clearTimeout(task.timer)
+  img.onload=()=>{
    if(!current())return
-   if(!blob)return failed()
-   const reader=new FileReader()
-   reader.onload=()=>{
-    if(!current())return
-    img.onload=()=>{
-     if(!current())return
-     img.hidden=false;paper.hidden=true
-     const link=$('.printActions a')
-     link.href=reader.result
-     link.hidden=false
-     try{
-      const file=new File([blob],link.download,{type:'image/png'})
-      if(navigator.share&&navigator.canShare?.({files:[file]})){
-       task.file=file
-       $('[data-ui=sharePrint]').hidden=false
-      }
-     }catch{}
+   img.hidden=false;paper.hidden=true
+   const link=$('.printActions a')
+   link.href=url
+   link.hidden=false
+   if(!navigator.share||!navigator.canShare)return
+   try{
+    if(!blob){
+     const bytes=atob(url.slice(url.indexOf(',')+1)),raw=new Uint8Array(bytes.length)
+     for(let i=0;i<bytes.length;i++)raw[i]=bytes.charCodeAt(i)
+     blob=raw
     }
-    img.onerror=failed
-    img.src=reader.result
-   }
-   reader.onerror=failed
+    const file=new File([blob],link.download,{type:'image/png'})
+    if(navigator.canShare({files:[file]})){
+     task.file=file
+     $('[data-ui=sharePrint]').hidden=false
+    }
+   }catch{}
+  }
+  img.onerror=failed
+  img.src=url
+ }
+ let picture
+ // Chromium can defer the encoder until an idle period several seconds away.
+ // Reuse this exact drawing and ignore late callbacks, including named prints
+ // from before an anonymity change. Normal exports never block the UI thread.
+ function exportNow(){
+  if(!current()||task.ready)return
+  clearTimeout(task.timer)
+  try{
+   const url=picture.toDataURL('image/png')
+   if(!url.startsWith('data:image/png;base64,'))return failed()
+   display(url)
+  }catch{failed()}
+ }
+ try{
+  picture=drawPostcard(card)
+  task.timer=setTimeout(exportNow,950)
+  picture.toBlob(blob=>{
+   if(!current()||task.ready)return
+   if(!blob)return exportNow()
+   const reader=new FileReader()
+   reader.onload=()=>display(reader.result,blob)
+   reader.onerror=exportNow
    reader.readAsDataURL(blob)
   },'image/png')
- }catch{failed()}
+ }catch{if(picture)exportNow();else failed()}
 }
 async function sharePrint(){
  const task=reportJob

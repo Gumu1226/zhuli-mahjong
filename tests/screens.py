@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
-from layout_checks import overlaps
+from layout_checks import choose_theme, overlaps
 
 issues=[]
 
@@ -33,7 +33,7 @@ def inspect(page, url):
     page.goto(url)
     expect(page.locator('#create')).to_be_visible()
     capture(page,'lobby')
-    page.locator('.foyer [data-ui="look-jade"]').tap()
+    choose_theme(page, 'jade', '.foyer button[data-ui=theme]')
     for w,h in [(844,390),(1180,820),(667,260),(852,274)]:
         page.set_viewport_size(dict(width=w,height=h))
         if w!=852:capture(page,'home'+str(w))
@@ -120,11 +120,11 @@ def inspect(page, url):
             page.locator('.menu [data-ui="tiles"]').tap()
             capture(page,'tiles')
             page.locator('.menu [data-ui="close"]').tap()
-            page.locator('[data-ui="look-moon"]').tap()
+            choose_theme(page, 'moon')
             page.locator('[data-ui="close"]').tap()
             capture(page,'night')
             page.locator('.controls [data-ui="menu"]').tap()
-            page.locator('[data-ui="look-jade"]').tap()
+            choose_theme(page, 'jade')
             page.locator('[data-ui="close"]').tap()
         if scene=='swap':
             for i in [11,12,13]:page.locator('[data-pick="'+str(i)+'"]').tap()
@@ -192,9 +192,9 @@ def stress(browser,url,errors):
         if scene=='dense':
             # Two or three public sets next to a long river. Test both
             # the narrow Safari layout and a display with room for backs.
-            for room in ('moon','jade','silk'):
+            for room in ('moon','jade','pals','coast','silk'):
                 p.locator('[data-ui=menu]').tap()
-                p.locator('.choices [data-ui=look-'+room+']').tap()
+                choose_theme(p, room)
                 p.locator('.menu [data-ui=close]').tap()
                 for w,h,pad,foot in ((852,274,56,18),(852,371,0,0),(844,390,59,19),(1180,820,0,0)):
                     p.set_viewport_size(dict(width=w,height=h))
@@ -295,17 +295,18 @@ with subprocess.Popen(['node','server.mjs'],env=dict(os.environ,PORT='17845'),st
                 expect(sample.locator('#jade')).to_have_attribute('data-skin','moon')
                 sample.get_by_role('button',name='直达牌桌',exact=True).tap()
                 expect(sample.locator('.handKey')).to_have_count(14)
-                for room in ('jade','silk','moon'):
+                for room in ('jade','silk','pals','coast','moon'):
                     sample.locator('.controls [data-ui="menu"]').tap()
-                    sample.locator('.choices [data-ui="look-'+room+'"]').tap()
+                    choose_theme(sample, room)
                     sample.locator('.menu [data-ui="close"]').tap()
                     expect(sample.locator('#jade')).to_have_attribute('data-skin',room)
-                    assert sample.locator('.floor').evaluate("""async e=>{
+                    media = 'svg+xml,' if room in ('pals','coast') else 'webp;base64,'
+                    assert sample.locator('.floor').evaluate("""async (e,media)=>{
                       const img=new Image()
                       img.src=getComputedStyle(e).backgroundImage.split('"')[1]
                       await img.decode()
-                      return img.src.startsWith('data:image/webp;base64,')&&img.naturalWidth>=1500
-                    }""")
+                      return img.src.startsWith('data:image/'+media)&&img.naturalWidth>=1500
+                    }""",media), room
                     sample.locator('.riverCard[data-side="3"]').first.tap()
                     expect(sample.locator('.oneSeat .publicTiles svg')).to_have_count(7)
                     sample.locator('.menu [data-ui="close"]').tap()

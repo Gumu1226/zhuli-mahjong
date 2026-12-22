@@ -14,6 +14,13 @@ function trustSetting(g){
  const p=g.players[g.me]
  return p.trust?btn('stopTrust','取消托管'):!p.won&&['swap','choose','play','ask'].includes(g.phase)?btn('trust','托管'):''
 }
+function sameHand(a,b){
+ return a?.code===b.code&&a.me===b.me&&a.round===b.round&&a.matchStart===b.matchStart
+}
+function currentTrustPrompt(g){
+ return confirmation&&sameHand(confirmation,g)&&confirmation.revision===(g.trustRevision??0)&&
+  !g.ballot&&!g.players[g.me].trust&&!!trustSetting(g)
+}
 function adminAction(id){
  if(id==='retry'){
   if(!busy&&(state||awaiting)){faults=0;api('state')}
@@ -25,10 +32,11 @@ function adminAction(id){
  if(!g)return
  const mine=g.players[g.me]
  if(id==='trust'&&trustSetting(g)&&!mine.trust){
+  confirmation={code:g.code,me:g.me,round:g.round,matchStart:g.matchStart,revision:g.trustRevision??0}
   bookOrigin='menu'
   return pop('trustPrompt')
  }
- if((id==='takeBack'||id==='stopTrust')&&mine.trust||id==='trustRound'&&layer==='trustPrompt'&&!mine.trust){
+ if((id==='takeBack'||id==='stopTrust')&&mine.trust||id==='trustRound'&&layer==='trustPrompt'&&currentTrustPrompt(g)){
   return api('trust',{mode:mine.trust?'off':'round',round:g.round,revision:g.trustRevision??0})
  }
  if(id==='manageRoom'&&g.phase==='wait'&&g.host===g.me)return pop('manager')
@@ -59,7 +67,7 @@ function adminDialog(panel,k){
  let title,body
  const close=btn('close',k==='manager'?'返回':'取消')
  if(k==='trustPrompt'){
-  if(!g||!trustSetting(g)||g.players[g.me].trust)return pop('')
+  if(!g||!currentTrustPrompt(g)){bookOrigin='';return pop('')}
   title='开启本局托管？'
   body='<div class="orderText">由中级 AI 代你换牌、定缺、出牌和碰杠胡，坐庄时也会摇骰子。看到「托管中」后就可以关掉网页。</div>'+
    '<small>随时回桌接管。本局结束自动解除，下一局等你本人确认。</small>'+

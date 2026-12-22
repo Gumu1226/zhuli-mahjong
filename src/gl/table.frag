@@ -7,7 +7,7 @@ flat in vec3 keyLocal;
 flat in float face;
 uniform sampler2D atlas,litCloth;
 uniform sampler2DShadow depthMap;
-uniform int shadowTaps;
+uniform int shadowTaps,daylight;
 uniform vec4 camera;
 uniform vec3 lacquer,baize;
 uniform vec2 size;
@@ -43,6 +43,7 @@ vec3 studio(vec3 r){
 #include "porcelain.glsl"
 #include "koi.glsl"
 #include "lantern.glsl"
+#include "keepsakes.glsl"
 void main(){
  vec2 uv=gl_FragCoord.xy/size;
  int material=int(detail.x);
@@ -74,6 +75,10 @@ void main(){
   frag=vec4(koiFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
   return;
  }
+ if(material>=19){
+  frag=vec4(keepsakeFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
+  return;
+ }
  if(material>=15){
   frag=vec4(lanternFinish(material,n,eye,lit,visibility,reflection,fresnel,glint),1.);
   return;
@@ -95,7 +100,13 @@ void main(){
   float pane=1.-smoothstep(.035,.14,abs(uv.y-.89-.008*sin(water)));
   vec3 base=material==3?gold:mix(walnut,gold,.55*knot)+(.065*rim+.019*ridge);
   vec3 gleam=.22*reflection+.41*glint+.18*fresnel+pane*(.059+.02*silk);
-  if(baize.b>.3){
+  if(daylight>0){
+   vec3 rimColor=daylight==1?vec3(1.,.88,.648):vec3(.946,.978,1.);
+   vec3 body=daylight==1?vec3(.82,.46,.235):vec3(.046,.34,.53);
+   base=material==3?rimColor:body*(.67+.32*silk)+.072*ridge;
+   base=mix(base,rimColor,.15*rim);
+   gleam*=.73;
+  }else if(baize.b>.3){
    float cloud=.8+.14*sin(.071*y+.81*sin(.017*y))+.075*sin(.53*x+.081*y);
    vec3 inlay=vec3(.622,.876,.977)*cloud;
    vec3 ebony=vec3(.037,.098,.174)*(.71+silk*.35)+.018*ridge+vec3(.062,.16,.242)*rim;
@@ -114,17 +125,17 @@ void main(){
  float edge=-box(local.xy,vec2(.5,.65),.132);
  float thin=1.-smoothstep(0.,.164,edge);
  vec2 tc=vec2(local.x,local.y/1.3)+.5;
- float cell=local.z<0.||face<0.?27.:face;
- vec2 st=(vec2(mod(cell,7.),floor(cell/7.))+tc)/vec2(7.,4.);
+ float cell=local.z<0.||face<0.?27.+float(daylight):face;
+ vec2 st=(vec2(mod(cell,8.),floor(cell/8.))+tc)/vec2(8.,4.);
  // Neighbouring coverage defines the slope of the two milled walls.
  // The light is expressed in tile coordinates, so the rim swaps sides on a turn.
- vec2 du=vec2(.00174,0.),dv=vec2(0.,.00236);
+ vec2 du=vec2(.00152,0.),dv=vec2(0.,.00236);
  vec4 paint=texture(atlas,st,-.52);
  vec2 slope=vec2(texture(atlas,st+du).a-texture(atlas,st-du).a,
                  texture(atlas,st+dv).a-texture(atlas,st-dv).a);
  float relief=dot(slope,keyLocal.xy)*top;
  float coverage=smoothstep(.022,.978,paint.a)*top;
- vec3 ink=cell<26.5?paint.rgb:vec3(.998,.809,.425);
+ vec3 ink=cell<26.5?paint.rgb:daylight>0?vec3(1.,.965,.825):vec3(.998,.809,.425);
  float faceLight=.948+.053*tc.x-.109*tc.y+.046*ambient.a;
  vec3 bone=vec3(1.,.984,.943)*faceLight;
  vec3 back=lacquer*(.72+.12*tc.x+.16*tc.y+.13*thin);
@@ -161,11 +172,11 @@ void main(){
  float pane=tc.y+.38*tc.x-.417+.54*eye.x-.24*n.y;
  float streak=(1.-smoothstep(.059,.117,abs(pane)))+.55*exp(-sq((pane+.152)*36.));
  color+=(.47*reflection+.26*glint*visibility+.35*fresnel)*coat;
- color+=vec3(.862,.93,1.)*(.079*streak+.082*exp(-sq((pane-.56)*7.)))*top*(1.-.34*coverage);
- color+=(vec3(1.,.976,.88)*bead*.181-vec3(.175,.157,.136)*bevel)*top;
+ color+=vec3(.862,.93,1.)*(.055*streak+.060*exp(-sq((pane-.56)*7.)))*top*(1.-.34*coverage);
+ color+=(vec3(1.,.976,.88)*bead*.146-vec3(.175,.157,.136)*bevel)*top;
  color+=vec3(1.,.971,.875)*(.35*relief-.096*dot(slope,slope)*top);
  color+=vec3(.147,.11,.033)*max(detail.z,0.);
- if(baize.b>.3)color+=vec3(.004,.035,.062)*(.37*thin+side+.35*layer);
+ if(daylight==0&&baize.b>.3)color+=vec3(.004,.035,.062)*(.37*thin+side+.35*layer);
  if(baize.r>.3)color+=vec3(.053,.019,.003)*(.31*thin+side+.44*layer);
  color*=detail.z<-.5?.59:1.;
  vec3 over=max(color-.881,vec3(0.));

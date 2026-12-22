@@ -1,4 +1,4 @@
-const portrait=(i,cls='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}"></i>`
+const portrait=(i,cls='',tag='')=>`<i aria-hidden="true" class="portrait p${i} ${cls}">${tag}</i>`
 const signed = n=>n>0?'+'+n:String(n)
 function netCell(n,label){
  return '<strong class="'+(n<0?'neg':'')+'">'+(label?'<i>'+label+'</i>':'')+signed(n)+'</strong>'
@@ -39,7 +39,7 @@ function roster(g,waiting,title,seats){
  const stage=waiting?(g.rules?g.rules.rounds+' 局 · ':'')+countReady+'/4 已准备':(countReady?countReady+'/4 续局':progress)
  const sub=waiting?title:g.final?(ranked?'本场结算 · 排名':'本场结算 · 单局计分'):g.players.filter(q=>q.won).length>=3?'本局结算 · 三家已胡':'本局结算 · 牌墙已空'
  const stamp=[g.code,g.phase,g.me,g.round||1,skin,g.solo?'solo':'',waiting?g.host:''].join('/')
- const venue=btn('theme',symbol(skinIcons[skin])+tint().title+' '+symbol('M19 11a7 7 0 0 0-12-5L4 9m0 0V4m0 5h5m-4 4a7 7 0 0 0 12 5l3-3m0 0v5m0-5h-5'),'venue')
+ const venue=btn('theme',symbol(skinIcons[skin])+tint().title+symbol('M7 10L12 15L17 10'),'venue')
  const same=$('.summary')?.getAttribute?.('data-room')===stamp
  const cap='<h2>'+(waiting?(g.players.length<4?'等待入座':'等待准备'):sub)+'</h2><small>'+stage+(!waiting&&!cumulative?' · 得分':'')+'</small>'+
    (waiting?'<div class="readyTrack" aria-hidden="true">'+range(4,j=>'<i class="'+(g.players[j]?.ready?'filled':'')+'"></i>')+'</div>':'')

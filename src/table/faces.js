@@ -34,10 +34,10 @@ function dotFace(n){
  if(n===3)return pip(21,21,15.6,ink)+pip(40,51,15.6,red)+pip(59,81,15.6,green)
  if(n<6)return range(4,i=>pip(21+38*(i%2),23+56*(i>>1),15.6,i===0||i===3?green:ink))+
   (n===5?pip(40,51,15.6,red):'')
- if(n===6)return range(6,i=>pip(26+28*(i%2),[19,55,83][i>>1],14.4,i<2?green:red))
+ if(n===6)return range(6,i=>pip(26.35+27.3*(i%2),[19,55.35,82.65][i>>1],14.4,i<2?green:red))
  if(n===7)return range(3,i=>pip(17+23*i,15+9*i,12.6,green))+
-  range(4,i=>pip(27+26*(i%2),58+26*(i>>1),13.4,red))
- if(n===8)return range(8,i=>pip(28.7+22.6*(i%2),17.1+22.6*(i>>1),11.6,ink))
+  range(4,i=>pip(27.3+25.4*(i%2),58.3+25.4*(i>>1),13.4,red))
+ if(n===8)return range(8,i=>pip(28.95+22.1*(i%2),17.95+22.1*(i>>1),11.6,ink))
  return range(9,i=>pip(17+23*(i%3),21+30*Math.floor(i/3),11.7,[green,red,ink][Math.floor(i/3)]))
 }
 function stem(x,y,c=green,width=1,height=1){
@@ -105,5 +105,5 @@ const redWan=
  'M31 72L31.5 75L37 74L37 71Z M43 70.5L43 73L47.5 72L49 69Z'
 function wan(n){
  const carve=(d,fill)=>path(d,fill,edge('url(#cutRim)',1.6)+' fill-rule="evenodd" paint-order="stroke fill"')
- return carve(blackRanks[n-1],ink)+carve(redWan,'url(#lacquerVermilion)')
+ return carve(blackRanks[n-1],ink)+group('translate(0 1.72) scale(1 .96)',carve(redWan,'url(#lacquerVermilion)'))
 }

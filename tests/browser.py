@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess, os
 from playwright.sync_api import sync_playwright, expect
+from layout_checks import choose_theme
 
 def click(p,name):
     p.get_by_role("button",name=name,exact=True).first.tap(timeout=6500)
@@ -195,7 +196,7 @@ def game(browser,fixture):
                 p.on('pageerror',lambda e: errors.append(str(e)))
                 invitation=a.url.replace('/#','/?from=groupmessage#') if i==1 else a.url
                 p.goto(url if i in (0,2) else invitation)
-                p.locator('.foyer [data-ui="look-'+skins[i]+'"]').tap()
+                choose_theme(p, skins[i], '.foyer button[data-ui=theme]')
                 expect(p.locator('#jade')).to_have_attribute('data-skin',skins[i])
                 p.locator('.profileTag').tap()
                 expect(p.locator('button.avatarChoice')).to_have_count(12)
@@ -315,7 +316,7 @@ def game(browser,fixture):
             assert 'dice' not in s and 'direction' not in s
             # Local presentation preferences may change while a live hand is in progress.
             click(b,'设置')
-            b.locator('.choices [data-ui="look-silk"]').tap()
+            choose_theme(b, 'silk')
             click(b,'返回')
             expect(b.locator('#jade')).to_have_attribute('data-skin','silk')
             expect(a.locator('#jade')).to_have_attribute('data-skin','jade')

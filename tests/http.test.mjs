@@ -342,7 +342,7 @@ test("在线样式只按需请求本站的八张带版本图片，离线包保�
   assert(!style.includes('data:image/webp'))
   assert(style.length<80000)
   const names=[...style.matchAll(/url\("(\/art\/[a-f0-9]{24}\.webp)"\)/g)].map(x=>x[1])
-  assert.equal(new Set(names).size,8)
+  assert.equal(new Set(names).size,10)
   for(const path of names){
    const response=await fetch(base+path)
    assert.equal(response.status,200)

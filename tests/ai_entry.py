@@ -75,7 +75,7 @@ def reload_entry(page, url, invited=False):
             edit_profile(page, 11)
         save = "JSON.parse(sessionStorage.getItem('zhuli-solo-v1'))"
         checkpoint = page.evaluate(save)
-        assert checkpoint['format'] == 2
+        assert checkpoint['format'] == 3
         page.reload()
         assert opening(page) == before, f'刷新未恢复原手牌 {url}'
         restored = page.evaluate(save)

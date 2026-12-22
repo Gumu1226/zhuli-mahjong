@@ -244,8 +244,10 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
           if(result==="restart")restartTable(g,deal||deck,reelId);
         }
       } else if (op === "vote") {
-        check(version === g.version, "牌局已更新，请重新确认");
+        check(currentInput(g,p,version), "牌局已更新，请重新确认");
+        const withdrawing=p.again&&body.yes===false;
         vote(g,p,body.yes,deal);
+        if(withdrawing)invalidateInput(g,p);
         if(g.phase==="swap"){g.version++;recordTurn(g,reelId)}
       } else if(op === "leave") {
         check(g.phase==="wait" && version===g.version,"开局后保留座位");
@@ -254,7 +256,7 @@ export function server(deal, roll, clock = Date.now, site = false, release, wait
         g.active=clock();changed(g);
         res.end(JSON.stringify({leftRoom:true}));return;
       } else if (op === "act") {
-        check(version === g.version, "牌局已更新，请重新操作");
+        check(currentInput(g,p,version), "牌局已更新，请重新操作");
         check(!p.trust,"请先接管");
         trustees.play(g,p,action);
       } else check(fresh || op === "state", "未知请求");

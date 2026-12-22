@@ -2,6 +2,7 @@
 import argparse
 
 from playwright.sync_api import expect, sync_playwright
+from layout_checks import choose_theme
 
 from quality import CANVAS, PROBE, board, check_static, choose
 from studio_views import SIZES, controls, local_server, loopback, settle
@@ -84,7 +85,7 @@ def exercise(page, url, size):
     check_steam(page, True)
     for theme in ('moon', 'jade'):
         page.locator('[data-ui=menu]').tap()
-        page.locator(f'.menuBox [data-ui=look-{theme}]').tap()
+        choose_theme(page, theme)
         page.locator('.menuBox [data-ui=close]').tap()
         board(page, 'high')
         expect(tile).to_have_attribute('aria-pressed', 'true')
@@ -109,6 +110,9 @@ def exercise(page, url, size):
             check_steam(page, False)
     tile.tap()
     expect(page.locator('.handKey')).to_have_count(13)
+    # The demo schedules the next turn after the discard settles. That turn
+    # legitimately changes the scene. Measure idle draws after its prompt.
+    expect(page.locator('[data-ui=step], [data-a="胡"]').first).to_be_visible()
     board(page, 'high')
     check_static(page)
     print('PASS', size, '茶盏避让、茶汽、静帧、画质、减弱动态、切桌与出牌', flush=True)

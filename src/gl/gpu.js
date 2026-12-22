@@ -1,5 +1,8 @@
 const glDistance=2240,glSin=.782,glCos=Math.sqrt(1-glSin**2)
+const daySet=()=>skin==='pals'?1:skin==='coast'?2:0
 const glFinish={
+ pals:[[.976,.588,.235],[.209,.558,.471]],
+ coast:[[.028,.537,.734],[.057,.397,.604]],
  jade:[[.025,.54,.371],[.042,.286,.18]],
  moon:[[.105,.39,.79],[.038,.206,.369]],
  silk:[[.874,.34,.065],[.41,.075,.128]]
@@ -30,9 +33,9 @@ function tableGPU(canvas,gl,atlas,refresh){
  gl.uniform1i(gl.getUniformLocation(sun,'sunView'),1)
  gl.useProgram(view)
  const uniforms={}
- for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps','tide'])uniforms[k]=gl.getUniformLocation(view,k)
+ for(const k of ['camera','size','atlas','litCloth','depthMap','lacquer','baize','shadowTaps','tide','daylight'])uniforms[k]=gl.getUniformLocation(view,k)
  const fabric={}
- for(const k of ['camera','size','cloth','hasArt','baize','teaCenter'])fabric[k]=gl.getUniformLocation(textile,k)
+ for(const k of ['camera','size','cloth','hasArt','baize','teaCenter','daylight'])fabric[k]=gl.getUniformLocation(textile,k)
  function texture(unit,source){
   const tex=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit)
@@ -141,7 +144,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   const coarse=level==='low'||level==='balanced'
   const key=scene.kind+(coarse?'-low':'')
   if(!models.has(key)){
-   const make={tea:teaGeometry,koi:koiGeometry,lantern:lanternGeometry}[scene.kind]
+   const make={tea:teaGeometry,koi:koiGeometry,lantern:lanternGeometry,pals:palsGeometry,coast:coastGeometry}[scene.kind]
    models.set(key,make(coarse).map(({mesh,material})=>({obj:batch(mesh),material})))
   }
   ornaments=models.get(key)
@@ -165,6 +168,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.uniform1i(fabric.hasArt,loaded?1:0)
   gl.uniform4f(fabric.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(fabric.size,width,height)
+  gl.uniform1i(fabric.daylight,daySet())
   gl.uniform3fv(fabric.baize,glFinish[skin][1])
   gl.uniform3f(fabric.teaCenter,tea?.wx||0,tea?.wy||0,tea?.radius||0)
   table.draw()
@@ -223,6 +227,7 @@ function tableGPU(canvas,gl,atlas,refresh){
   gl.uniform4f(uniforms.camera,glDistance,glSin,glCos,tableH*.5)
   gl.uniform2f(uniforms.size,canvas.width,canvas.height)
   gl.uniform1i(uniforms.shadowTaps,budget.filter)
+  gl.uniform1i(uniforms.daylight,daySet())
   gl.uniform3fv(uniforms.lacquer,glFinish[skin][0])
   gl.uniform3fv(uniforms.baize,glFinish[skin][1])
   table.draw()

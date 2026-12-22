@@ -6,6 +6,7 @@ function scenery() {
   "{{art:url:jade-lobby}}": "{{art:base64:jade-lobby}}",
   "{{art:url:moon-lobby}}": "{{art:base64:moon-lobby}}",
   "{{art:url:animals}}": "{{art:base64:animals}}",
+  ...matArtwork,
   ...media.scenery
 };
 }

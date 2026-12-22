@@ -78,6 +78,73 @@ describe('无浏览器轮询时的服务端托管', () => {
   before(() => mock.timers.enable({apis: ['setTimeout']}))
   after(() => mock.timers.reset())
 
+  test('一人接管不阻止别人的并发换牌和托管', async t => {
+    const {call, trust, start, advance} = await table(t)
+    await start()
+    const before = await call(1)
+    const swap = {op:'act', version:before.version, action:'换0,1,2'}
+    const first = await trust(0, 'round')
+    await trust(1, 'round')
+    const back = await trust(1, 'off')
+    await call(1, swap, 400)
+    assert.ok((await call(2, swap)).players[2].locked)
+    assert.equal((await call(2)).inputVersion, before.version)
+    assert.ok(back.version > first.version)
+    advance(1)
+    assert.ok((await call(0)).players[0].locked)
+  })
+
+  test('接管后旧标签页的出牌失效，本人仍可正常打牌', async t => {
+    const {call, trust, play} = await table(t)
+    await play()
+    const old = {op:'act', action:'打0', version:(await call(0)).version}
+    // A non-acting seat taking back control must not cancel a drag in progress.
+    await trust(1, 'round')
+    await trust(1, 'off')
+    assert.equal((await call(0)).version, old.version)
+    await trust(0, 'round')
+    const manual = await trust(0, 'off')
+    await call(0, old, 400)
+    assert.deepEqual((await call(0)).players[0].river, [])
+    assert.ok((await call(0, {...old, version:manual.version})).players[0].river.length)
+  })
+
+  for (const timeout of [false, true]) test('续局' + (timeout?'离线过期':'本人撤销') +
+    '后拒绝旧确认，其他三人同版本确认仍有效', async t => {
+    const {call, play, act, advance} = await table(t)
+    await play()
+    await act(0, '打0')
+    await act(1, '胡')
+    await act(2, '自摸')
+    const end = await act(3, '自摸')
+    const yes = {op:'vote', yes:true, version:end.version}
+    await call(0, yes)
+    if (timeout) advance(10)
+    else await call(0, {...yes, yes:false})
+    for (const i of [1,2,3]) await call(i, yes)
+    await call(0, yes, 400)
+    const held = await call(0)
+    assert.equal(held.phase, 'end')
+    assert.deepEqual(held.players.map(q=>q.again), [false,true,true,true])
+    assert.equal((await call(0, {...yes, version:held.version})).round, 2)
+  })
+
+  test('投票者离线 10 秒后即使无人轮询也恢复托管，在线续期不误判', async t => {
+    const {call, start, trust, advance} = await table(t)
+    await start()
+    await trust(0, 'round')
+    const {ballot} = await call(2, {op:'proposal', order:{kind:'dissolve'}})
+    advance(8)
+    await call(2)
+    advance(5)
+    assert.deepEqual((await call(3)).ballot, ballot)
+    advance(6)
+    const resumed = await call(3)
+    assert.ok(!resumed.ballot)
+    assert.ok(resumed.players[0].locked)
+    assert.equal(resumed.players[0].online, false)
+  })
+
   test('托管只认本人和当前授权，接管后旧定时器与迟到的开启请求都不能出牌', async t => {
     const {call, play, act, advance} = await table(t)
     await call(0, command(await call(0), 'round'), 400)

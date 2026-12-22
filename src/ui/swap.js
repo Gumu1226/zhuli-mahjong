@@ -3,7 +3,8 @@ function portraits(g){
   const d=(i-g.me+4)%4,p=g.players[i]
   const turn=i===g.turn&&['play','ask'].includes(g.phase)
   const status=!p.online&&!p.trust?' offline':p.won?' settled':turn?' lit':p.locked||g.phase==='choose'&&p.chosen?' confirmed':''
-  return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status)
+  const care=p.trust&&!p.won&&p.missing!=null?'<b class="careMark">托管</b>':''
+  return portrait(p.avatar??i,'at'+d+(i===(g.dealer??0)?' banker':'')+status,care)
  })+'<button class="selfEdit at0" data-ui="profile" aria-label="我的资料"></button></div>'
 }
 

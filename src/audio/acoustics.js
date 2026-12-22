@@ -73,13 +73,14 @@ function makeFoley(ctx,bus){
  return {hit,stop}
 }
 
-// Air through bamboo, a dark moving pond and the rustle of a lantern street.
+// Air through bamboo, a pond, a lantern street, a meadow and the shore.
 // Render only on request. The ends meet at silence to avoid a loop click.
 function* buildAir(ctx,theme){
  const rate=16000,duration=19,n=rate*duration
  const buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
  const rand=acousticSeed(126+theme.charCodeAt(1)),moon=theme==='moon',silk=theme==='silk'
- let lo=0,mid=0,high=0,breath=0,breeze=.7
+ const pals=theme==='pals',coast=theme==='coast'
+ let lo=0,mid=0,high=0,breath=0,breeze=.7,foam=0
  for(let i=0;i<n;i++){
   const t=i/rate,noise=rand()
   lo+=.009*(noise-lo)
@@ -87,10 +88,32 @@ function* buildAir(ctx,theme){
   high+=.36*(noise-high)
   if(i%38===0)breath=breath*.992+rand()*.008
   const fade=Math.min(1,t*2,(duration-t)*2)
-  if(!(i%64))breeze=.62+.21*Math.sin(t*1.53)+.12*Math.cos(t*.79)+breath
-  out[i]=fade*((moon?.26:.23)*lo+(moon?.069:.033)*(mid-lo)+
+  if(!(i%64)){
+   if(coast){
+    // A low swell reaches the beach before the brighter wash of foam.
+    const phase=1.33*t+.43*Math.sin(.94*t)
+    breeze=.64+.28*Math.sin(phase)+breath
+    foam=(.5+.5*Math.sin(phase-.8))**2
+   }else if(pals)breeze=.65+.19*Math.sin(.83*t)+.09*Math.sin(3.14*t)+breath
+   else breeze=.62+.21*Math.sin(t*1.53)+.12*Math.cos(t*.79)+breath
+  }
+  if(coast)out[i]=fade*(breeze*(.25*lo+.057*(mid-lo))+.028*foam*(high-mid))
+  else if(pals)out[i]=fade*breeze*(.19*lo+.045*(mid-lo)+.023*breeze*(high-mid))
+  else out[i]=fade*((moon?.26:.23)*lo+(moon?.069:.033)*(mid-lo)+
    (high-mid)*(silk?.008:moon?.019:.03)*breeze)*breeze
   if(i%16384===16383)yield
+ }
+ if(coast)return buffer
+ if(pals){
+  // Two distant birds trading short, rounded whistles.
+  for(const [when,hz,bend] of [[3.1,1530,410],[3.35,1920,-480],[8.9,1300,270],[9.22,1560,-210],[15,1530,370]]){
+   const at=Math.round(when*rate)
+   for(let i=0;i<rate*.18;i++){
+    const u=i/(rate*.18)
+    out[at+i]+=.009*Math.sin(Math.PI*u)**2*Math.sin(2*Math.PI*.18*u*(hz+.5*bend*u))
+   }
+  }
+  return buffer
  }
  const count=moon?26:silk?3:5
  for(let j=0;j<count;j++){

@@ -19,6 +19,12 @@
  border-width:1px;border-color:#fff3bc;font:bold 1.39cqw/1 STKaiti,KaiTi,serif
 }
 #jade .boardFaces .portrait.confirmed:before{content:"✓";background:#096653;color:#e1fff1}
+#jade .boardFaces .careMark{
+ position:absolute;top:-.22cqw;right:-.44cqw;padding:.09cqw .32cqw;
+ white-space:nowrap;border-radius:.62cqw;border:1px solid #f7e9bb;
+ background:#15534c;color:#fff5d6;font:700 clamp(8px,1.21cqw,20px)/1.2 sans-serif;
+ box-shadow:0 .1cqw .26cqw #03122682
+}
 #jade .boardFaces .portrait.offline{filter:saturate(.22) brightness(.73)}
 #jade .controls{
  border-color:var(--panel-rim);box-shadow:0 .2cqw .55cqw #01071340;

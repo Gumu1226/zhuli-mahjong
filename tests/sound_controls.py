@@ -10,6 +10,7 @@ import os
 import time
 
 from playwright.sync_api import expect, sync_playwright
+from layout_checks import choose_theme
 
 from studio_views import ROOT, local_server, loopback
 
@@ -198,7 +199,7 @@ def mixer(page, supported):
         assert abs(page.evaluate('audioQA.master.gain.value') - .64 * value / 100) < 1e-6
     page.locator('.audioBox [data-ui=close]').tap()
     for loops, theme in enumerate(('moon', 'silk', 'jade'), 2):
-        page.locator(f'.menuBox [data-ui=look-{theme}]').tap()
+        choose_theme(page, theme)
         wait(page, 'n=>audioQA.loops===n', arg=loops)
     page.evaluate('audioQA.hide(true)')
     wait(page, "audioQA.master.context.state === 'suspended'")

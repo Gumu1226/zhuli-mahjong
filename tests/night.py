@@ -2,6 +2,7 @@
 import argparse
 
 from playwright.sync_api import expect, sync_playwright
+from layout_checks import choose_theme
 
 from quality import CANVAS, PROBE, board, check_static, choose
 from scenery import check_steam, check_tea
@@ -58,7 +59,7 @@ def check_night(page, kind):
 
 def theme(page, name):
     page.locator('[data-ui=menu]').tap()
-    page.locator(f'.menuBox [data-ui=look-{name}]').tap()
+    choose_theme(page, name)
     page.locator('.menuBox [data-ui=close]').tap()
     board(page, 'high')
 
@@ -126,6 +127,9 @@ def exercise(page, origin, size):
     expect(tile).to_have_attribute('aria-pressed', 'true')
     tile.tap()
     expect(page.locator('.handKey')).to_have_count(13)
+    # The demo schedules the next turn after the discard settles. That turn
+    # legitimately changes the scene. Measure idle draws after its prompt.
+    expect(page.locator('[data-ui=step], [data-a="胡"]').first).to_be_visible()
     board(page, 'high')
     check_static(page)
     print('PASS', size, '锦鲤、宫灯、光影、静帧、切桌、回退与出牌', flush=True)

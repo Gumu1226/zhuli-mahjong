@@ -82,6 +82,59 @@ test('回座 A 未完成时点加入 B，房号、地址和后续同步仍指向
  await page.deliver('state')
 })
 
+for(const mode of ['next','restart','queued'])test({
+ next:'另一页续局后，换三张选择和旧托管确认框不能带到下一局',
+ restart:'另一页原班重开后，同为第 1 局也要清理旧托管确认框',
+ queued:'回前台同步中确认托管，旧请求不能套用新场次的版本号',
+}[mode],async t=>{
+ const {open,storage,request}=await localTable(t)
+ const a=await request({op:'create',name:'东',rules:{rounds:mode==='next'?4:1}})
+ const players=[a],seats=[0,1,2,3]
+ for(const name of '南西北')players.push(await request({op:'join',code:a.code,name}))
+ async function cmd(i,op,data){
+  const {code,token}=players[i]
+  const {version}=await request({op:'state',code,token})
+  return request({op,code,token,version,...data})
+ }
+ const act=(i,action)=>cmd(i,'act',{action})
+ for(const i of seats)await act(i,'准备')
+ storage.set('bamboo-'+a.code,a.token)
+ const page=open(a.code)
+ await page.deliver('state')
+ for(const pick of ['4','5','13'])page.tap({pick})
+ assert.ok(page.node('#desk').innerHTML.includes('data-a="换4,5,13"'))
+ page.tap({ui:'menu'})
+ page.tap({ui:'trust'})
+ assert.ok(page.node('#overlay').innerHTML.includes('data-ui="trustRound"'))
+ page.sync(true)
+ // A second tab plays through the hand and confirms the new deal.
+ for(const i of seats)await act(i,'换0,1,2')
+ await act(0,'摇骰子')
+ for(const i of seats)await act(i,i?'缺2':'缺1')
+ await act(0,'打0')
+ await act(1,'胡')
+ await act(2,'自摸')
+ await act(3,'自摸')
+ if(mode==='next'){
+  for(const i of seats)await cmd(i,'vote',{yes:true})
+ }else{
+  const {ballot}=await cmd(0,'proposal',{order:{kind:'restart'}})
+  for(const i of [1,2,3])await cmd(i,'decision',{order:{yes:true,id:ballot.id}})
+ }
+ page.sync()
+ if(mode==='queued')page.tap({ui:'trustRound'})
+ const resumed=await page.deliver('state')
+ assert.equal(resumed.phase,'swap')
+ assert.equal(resumed.round,mode==='next'?2:1)
+ assert.equal(page.pending.length,0)
+ assert.ok(!page.node('#overlay').innerHTML.includes('data-ui="trustRound"'))
+ assert.ok(!page.node('#desk').innerHTML.includes('data-a="换4,5,13"'))
+ page.tap({ui:'menu'})
+ page.tap({ui:'trust'})
+ page.tap({ui:'trustRound'})
+ assert.equal((await page.deliver('trust')).players[0].trust,'round')
+})
+
 const cases=[
  ['版本相同只出一次','send'],
  ['版本已变不出牌','changed'],

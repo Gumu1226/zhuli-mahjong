@@ -30,9 +30,10 @@ function showHand(g,i){
 function openRow(g,i,rank,person,next,scores){
  const p=g.players[i],row=showHand(g,i)
  const caption=(i===g.me?'我 · ':'')+safe(p.name)
- const tags=(p.again?'已确认续局':!p.online&&!g.final?'离线':'')
+ const status=p.again?'已确认续局':!p.online&&!g.final?'离线':''
+ const tags=next&&status?'<b class="nextDealer" aria-label="下局坐庄，'+status+'">庄 · '+(p.again?'已续局':status)+'</b>':next||(status?'<em>'+status+'</em>':'')
  return '<div class="guest" data-seat-index="'+i+'">'+rank+person+
-  '<div class="openName"><b>'+caption+'</b>'+next+(tags?'<em>'+tags+'</em>':'')+'</div>'+
+  '<div class="openName"><b>'+caption+'</b>'+tags+'</div>'+
   '<button class="openCards" data-ui="showSeat'+i+'" aria-label="放大查看'+safe(p.name)+'的牌">'+row.tiles+'</button>'+
   '<div class="winExplain"><b>'+safe(row.method)+'</b>'+(row.pattern?'<em>'+safe(row.pattern)+'</em>':'')+'</div>'+scores+'</div>'
 }

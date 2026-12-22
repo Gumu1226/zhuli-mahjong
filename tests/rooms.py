@@ -1,4 +1,4 @@
-"""Verify the three selectable rooms against the actual entry and demo UI."""
+"""Verify the original three rooms against the actual entry and demo UI."""
 import base64
 import os
 import re
@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 
 photos=Path("screens/rooms")
 photos.mkdir(parents=True,exist_ok=True)
-from layout_checks import overlaps
+from layout_checks import choose_theme, overlaps
 
 issues=[]
 errors=[]
@@ -218,14 +218,13 @@ def check_room(p,origin,skin):
     assert len(set(assets))==2,assets
     p.remove_listener('request',observe)
     print('PASS cold lobby loads exactly two distinct images',flush=True)
-    tab=p.locator('.foyer [data-ui="look-'+skin+'"]')
     expect(p.locator('#name')).to_have_count(0)
     expect(p.locator('.brand input')).to_have_count(1)
     expect(p.locator('#code')).to_be_visible()
     nickname=p.locator('.profileTag small').inner_text()
     assert re.fullmatch('竹友[0-9]{2}',nickname)
-    tab.tap()
-    expect(tab).to_have_attribute('aria-pressed','true')
+    choose_theme(p, skin, '.foyer button[data-ui=theme]')
+    choose_theme(p, entry='.foyer button[data-ui=theme]')
     expect(p.locator('.profileTag small')).to_have_text(nickname)
     p.reload()
     expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
@@ -289,10 +288,9 @@ def check_room(p,origin,skin):
     p.locator('.inviteBox [data-ui=copy]').tap()
     assert p.evaluate('window.copiedText')==p.url
     p.locator('.inviteBox [data-ui=close]').tap()
-    p.locator('.venue').tap()
-    expect(p.locator('#jade')).not_to_have_attribute('data-skin',skin)
-    for _ in range(2):
-        p.locator('.venue').tap()
+    choose_theme(p, entry='.venue[data-ui=theme]')
+    for target in (*[key for key in themes if key != skin], skin):
+        choose_theme(p, target, '.venue[data-ui=theme]')
     expect(p.locator('#jade')).to_have_attribute('data-skin',skin)
     p.locator('[data-ui=leaveConfirm]').tap()
     p.locator('[data-ui=leave]').tap()
@@ -410,10 +408,10 @@ def check_room(p,origin,skin):
     p.locator('[data-pick="13"]').tap()
     expect(p.locator('.discardTile.match')).to_have_count(0)
     p.locator('[data-ui="menu"]').tap()
-    expect(p.locator('.choices [aria-pressed="true"]')).to_have_attribute('data-ui','look-'+skin)
+    choose_theme(p)
     snap(p,skin+'-menu')
     for target in (*themes,skin):
-        p.locator('.choices [data-ui="look-'+target+'"]').tap()
+        choose_theme(p, target)
         expect(p.locator('#jade')).to_have_attribute('data-skin',target)
         expect(p.locator('.handKey[aria-pressed="true"]')).to_have_count(1)
     p.locator('.menu [data-ui="close"]').tap()
@@ -594,7 +592,8 @@ def check_guests(browser,origin):
 
 def await_ready(p):
     expect(p.locator('#create')).to_be_visible()
-    expect(p.locator('.foyer button')).to_have_count(3)
+    expect(p.locator('.foyer button')).to_have_count(1)
+    expect(p.locator('.foyer button[data-ui=theme]')).to_be_visible()
 
 def high_density(browser,origin):
     retina=browser.new_page(viewport=dict(width=852,height=371),is_mobile=True,has_touch=True,device_scale_factor=3,reduced_motion='reduce')

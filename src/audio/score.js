@@ -1,4 +1,4 @@
-// Three chamber pieces. Each digit is a pentatonic step (5 = middle tonic),
+// Each digit is a pentatonic step (5 = middle tonic),
 // a dot lets the string ring or continues the breath, and a space ends a bar.
 function createSalonScore(ctx,bus){
  const samples=new Map(),groups=new Set()
@@ -54,11 +54,31 @@ function createSalonScore(ctx,bus){
  }
  function arrange(name){
   const moon=name==='moon',silk=name==='silk'
-  const bpm=moon?52:silk?90:68,beats=moon?3:4,beat=60/bpm
-  const tonic=moon?57:silk?55:62,mode=moon?[0,3,5,7,10]:[0,2,4,7,9]
+  const pals=name==='pals',coast=name==='coast'
+  const bpm=pals?84:coast?86:moon?52:silk?90:68,beats=moon||pals?3:4,beat=60/bpm
+  const tonic=pals?65:coast?60:moon?57:silk?55:62,mode=moon?[0,3,5,7,10]:[0,2,4,7,9]
   const scale=d=>tonic+12*(Math.floor(d/5)-1)+mode[d%5]
-  const roots=moon?[45,40,43,38,41,36]:silk?[43,50,40,47,48,45]:[50,45,47,42,43,40]
-  const bass=moon?'02534010 23450123 02534010':silk?'04102510 23104310 45023121 04102510':'01234010 45230121 01234510'
+  // Picnic and shore roots in order: I V vi iii IV ii.
+  const roots=pals?[41,48,50,45,46,43]:coast?[48,43,45,40,41,50]:
+   moon?[45,40,43,38,41,36]:silk?[43,50,40,47,48,45]:[50,45,47,42,43,40]
+  const bass=pals?'01234010 45025110 23405110 45024110 01234010':
+   coast?'04235110 23045110 42035110 04235110':
+   moon?'02534010 23450123 02534010':silk?'04102510 23104310 45023121 04102510':'01234010 45230121 01234510'
+  // 奶油野餐 · F 宫. A music-box waltz with short plucked answers.
+  const picnic=[
+   '7..58. 6...3. 4.57.. 7..... 9..75. 8.7... 6..34. 5.....',
+   '5.49.. 6...4. 7..58. 9..... 6.94.. 8...6. 3.46.. 5.....',
+   '9..a9. 7.8... 5..49. a..... 9.6..4 6.8... 8..76. 7.....',
+   '9...a. 9.64.. 5.78.. 7..... 5..49. 8.6... 3..46. 5.....',
+   '7..58. 6...3. 4.57.. 7...8. 9..a9. 8.75.. 6..34. 5.....'
+  ]
+  // 晴空海岸 · C 宫. Offbeat paired strings and a lingering flute.
+  const shore=[
+   '7..8..a9 9...5... .4.57..9 8....... 6..49.6. .3.68... 8..76... 5.......',
+   '9...7..5 7..38... .5.78..a 9.....54 6..9..a9 8...6... 3..46.8. 7.......',
+   'a..9..5. .4.79... 8...7..5 7....... 9..64..6 8..96... .6.38... a.......',
+   '7..8..a9 9...5..4 .4.57..9 8.....7. 6..49.6. .3.68... 6..43.4. 5.......'
+  ]
   // 竹影茶庭 · D 宫. The last eight bars answer the opening higher up.
   const jade=[
    '5..67.8. 6...3..4 5.47..6. 3....... 4..58.7. 6...5..3 4.36..4. 5.......',
@@ -78,7 +98,7 @@ function createSalonScore(ctx,bus){
    'a..9.8.. 6.9..8.. 7..5.35. 4...6..8 9.7..45. 7.8..7.. 9..a9.7. 8.....34',
    '5.78..7. .5.47... 8..6.43. 5.....78 9.79..8. 6.54..5. 4..36.4. 5.......'
   ]
-  const line=(moon?lake:silk?lights:jade).join(' ').split(' ')
+  const line=(pals?picnic:coast?shore:moon?lake:silk?lights:jade).join(' ').split(' ')
   const chords=bass.replaceAll(' ',''),notes=[]
   for(let i=0;i<line.length;i++){
    const root=roots[chords[i]],cadence=i%8===7,bar=line[i]
@@ -87,7 +107,21 @@ function createSalonScore(ctx,bus){
     notes.push({time,id,rate:440*2**((pitch-69)/12)/instruments[id][0],level,length:length*beat})
    }
    add(0,'qin',root,[.37,.28,.32,.265][i%4])
-   if(moon){
+   if(pals){
+    if(!cadence){
+     add(1.03,'pipa',root+12,.2,.74)
+     add(2.04,'pipa',root+19,.15,.66)
+    }
+    if(i%4===3)add(1.46,'zheng',scale(cadence?8:5),.19,1.45)
+   }else if(coast){
+    if(!cadence){
+     add(.53,'pipa',root+12,.18,1.2)
+     add(.56,'pipa',root+19,.14,1.2)
+     add(2.04,'qin',root+7,.2,1.7)
+     if(i%2===0)add(3.51,'pipa',root+12,.15,.6)
+    }
+    if(i%4===3)add(1.32,'xiao',scale(cadence?8:7),.205,2.62)
+   }else if(moon){
     if(bar==='......'){
      const reply=i===2?[6,8,7,6]:[7,9,8,5]
      reply.forEach((d,j)=>add([.25,.74,1,1.97][j],'zheng',scale(d),.3-.027*j))
@@ -115,7 +149,11 @@ function createSalonScore(ctx,bus){
     const degree=parseInt(bar[k],16)+(silk?5:0),pitch=scale(degree)
     const at=k/2+(k%2&&silk?.058:.025)+.012*Math.sin(i*3+k)
     const accent=k===0?1:k%2?.77:.93
-    if(moon){
+    if(pals){
+     add(at,i>=8&&i<24?'zheng':'chime',pitch,.33*accent,2.2)
+    }else if(coast){
+     add(at,'zheng',pitch,.34*accent,2.8)
+    }else if(moon){
      const next=bar.slice(k+1).search(/[^.]/)
      add(at,'xiao',pitch,.31*accent,(next<0?bar.length-k:next+1)*.5+.05)
     }else{

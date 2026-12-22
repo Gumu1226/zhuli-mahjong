@@ -38,7 +38,7 @@ function shader(name,path){
 // The local controller always supplies a seeded deal and exchange direction.
 // Keep Node, the hidden state and the policy in separate lexical scopes.
 function training(){
-  const engine=source('game.mjs')
+  const engine=source('src/game.mjs')
   const imports='import { randomInt } from "node:crypto";'
   const controller=read('ai/match.mjs')
   const header=[
@@ -65,7 +65,7 @@ function client(audio){
   const code=[
     '// '+banner,
     group('table',['faces','material','layout','cloth','racks','river','hand']),
-    scoring(source('game.mjs')),
+    scoring(source('src/game.mjs')),
     sharedModule('avatars'),group('client',['storage','archive','playback']),
     sharedModule('reel'),training(),
     'const voiceAtlas='+JSON.stringify(audio.index),
@@ -75,7 +75,7 @@ function client(audio){
     group('ai',['controller','panels','coach']),
     group('client',['render','gestures','commands']),
     'const rules='+JSON.stringify(source('public/rules.txt').trim()),
-    group('gl',['mesh','atlas','teaware','garden','koi','lantern','night']),
+    group('gl',['mesh','atlas','teaware','garden','koi','lantern','keepsakes','night']),
     shader('tableVertex','table.vert'),
     shader('textileFragment','cloth.frag'),
     shader('tableFragment','table.frag'),
@@ -87,8 +87,8 @@ function client(audio){
 
 function styles(){
   const css=group('styles',['base','profile','layout','gestures','panels','themes','art','room','lobby','gl','quality','garden','calls'],'css')
-  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training','surfaces','dice','wintile','watch','showdown'],'css')
-    .replace('{{ridges}}',encodeURIComponent(source('assets/art/ridges.svg').trim()))
+  const studio=group('styles',['audio','atrium','gather','setup','hud','night','awards','replay','management','signal','training','surfaces','dice','wintile','watch','showdown','picker','holiday'],'css')
+    .replace(/\{\{(ridges|pals-cloth|coast-cloth)\}\}/g,(_,name)=>encodeURIComponent(source('assets/art/'+name+'.svg').trim()).replaceAll('(','%28').replaceAll(')','%29'))
   return renderArt('/* '+banner+' */\n'+css+'\n/* studio styles */\n'+studio+'\n')
 }
 
@@ -103,7 +103,13 @@ function practice(audio){
 
 export function compile(){
   const audio=packVoices()
+  // Only the seven original files ship. Keep the extra image payload on the
+  // server alongside the rules, outside the JS downloaded by the browser.
+  const mats=Object.fromEntries(['jade-cloth','pals-lobby','coast-lobby'].map(id=>[
+    '{{art:url:'+id+'}}','{{art:base64:'+id+'}}'
+  ]))
   const output={
+    'game.mjs':'// '+banner+'\n'+read('game.mjs')+'\n\nexport const matArtwork='+renderArt(JSON.stringify(mats))+'\n',
     'public/app.js':client(audio),
     'public/style.css':styles(),
     'demo.js':practice(audio),

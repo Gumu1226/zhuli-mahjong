@@ -46,7 +46,7 @@ function watchOptions(g){
  const current=watchSeat??g.me
  return '<div class="watchSeats">'+range(4,d=>{
   const i=(g.me+d)%4,p=g.players[i]
-  const status=['自己','下家','对家','上家'][d]+' · '+(p.won?'已胡':p.online?'手牌 '+p.n+' 张':'离线')
+  const status=['自己','下家','对家','上家'][d]+' · '+(p.won?'已胡':p.trust?'托管 · '+p.n+' 张':p.online?'手牌 '+p.n+' 张':'离线')
   return '<button data-ui="watchSeat'+i+'" aria-pressed="'+(current===i)+'">'+portrait(p.avatar??i)+
    '<span>'+safe(p.name)+'<small>'+status+'</small></span>'+(current===i?symbol('M4 12L10 18L20 6'):'')+'</button>'
  })+'</div><small>仅可观战，选择自己即可回到原视角。</small>'

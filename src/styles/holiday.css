@@ -1,0 +1,98 @@
+/* The new daylight sets share an uncluttered modern typeface, not the foil sign. */
+#jade .brand h1 strong,#jade .brand h1 svg.picnicMark,#jade .entryMark .holidayHome{display:none}
+#jade[data-skin=pals]{
+ --cloth:url("data:image/svg+xml,{{pals-cloth}}");
+ --bg:#ffeac0;--ink:#4c9380;--paper:#fff8e8;--muted:#cceadd;--tint:#ffdfa8;
+ --edge:#ffebbb78;--light:#fff1cf;--gold:#f5b877;--text:#5a311e;
+ --window:#234941f7;--surf:#30564ded;--well:#183d37d9;--pop:#b4f0c9;--curve:1.8cqw;
+ --foil:#ffcf80;--silhouette:#623626;--panel-rim:#fff4ce61;
+ --glaze:#406a5d;--deep:#1f433a;--key-low:#edaa58;--key-high:#ffefbb;
+ --fine:#fff8df35;--shell:#fff5c078;--quiet-edge:#fff4d644;
+ --landscape:radial-gradient(circle at 100% 100%,#d5f7d31a,transparent 45%)
+}
+#jade[data-skin=coast]{
+ --cloth:url("data:image/svg+xml,{{coast-cloth}}");
+ --bg:#1785b7;--ink:#14658d;--paper:#f8fcff;--muted:#bddfeb;--tint:#ffdd89;
+ --edge:#c1e6f571;--light:#fffdf5;--gold:#ffbd66;--text:#153952;
+ --window:#0b3653f7;--surf:#18567eed;--well:#082e49cf;--pop:#99f5ed;--curve:1.18cqw;
+ --foil:#ffd180;--silhouette:#052d4a;--panel-rim:#b8eafa75;
+ --glaze:#18577b;--deep:#0b344e;--key-low:#f7b466;--key-high:#fff4cc;
+ --fine:#d6f7ff35;--shell:#ffedcf87;--quiet-edge:#c7ecf34d;
+ --landscape:linear-gradient(155deg,transparent 70%,#3eb4cf16 70%)
+}
+#jade:is([data-skin=pals],[data-skin=coast]){
+ --song:ui-rounded,"PingFang SC","Microsoft YaHei",system-ui,sans-serif
+}
+#jade:is([data-skin=pals],[data-skin=coast]) .floor:not(:has(.fieldLayer)){background-position:19% center}
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .soundspot:before,
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .entryPair button:before,
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .entryEtching,
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .brand h1>svg,
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .entryPair #create .pavilion,
+#jade:is([data-skin=pals],[data-skin=coast]) .courtyard{display:none}
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .brand h1{
+ width:100%;filter:none;line-height:1.26
+}
+#jade:is([data-skin=pals],[data-skin=coast]) .entryMark .holidayHome{display:block}
+#jade[data-skin=coast] .entrance .brand h1 strong{
+ display:block;white-space:nowrap;font:900 clamp(24px,min(7.24cqw,var(--safe-h)*.154),106px)/1.24 var(--song);
+ letter-spacing:.07em;padding-left:.07em;color:#fffef6;
+ text-shadow:0 .034em .014em #125984,0 .08em .22em #03487b5c
+}
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .soundspot{
+ padding:.22cqw .52cqw;background:#0b3754dc;border:1px solid #fff6;border-radius:6cqw;
+ box-shadow:0 .23cqw .9cqw #09274029
+}
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .brand .entryPair :is(button.hot,button.aiEntry){
+ border-radius:var(--curve);letter-spacing:.03em;border:1px solid #fffee9c9;
+ box-shadow:0 .38cqw 0 #12394a55,0 .79cqw 1.48cqw #1237522e
+}
+#jade:is([data-skin=pals],[data-skin=coast]) .entrance .brand .navrow.joincode{
+ border-image:none;border:1px solid #fff9;background:#092e4fbd;border-radius:var(--curve)
+}
+#jade[data-skin=coast] .salon.entrance{
+ background:linear-gradient(90deg,transparent 35%,#04518920 51%,#003c7190 100%),linear-gradient(transparent 58%,#02295b28)
+}
+#jade[data-skin=coast] .entrance .brand .entryPair #create:not(:disabled){
+ color:white;background:linear-gradient(#fb8661,#e15332);text-shadow:0 1px #952b23b3
+}
+#jade[data-skin=coast][data-invited] .entrance .brand .entryPair #create:not(:disabled){background:var(--deep)}
+#jade[data-skin=pals] .salon.entrance{background:linear-gradient(90deg,transparent 46%,#fff1c947 60%,#fff1c955)}
+#jade[data-skin=pals] .entrance .soundspot{background:#593629df;border-color:#fff3d1}
+#jade[data-skin=pals] .foyer button{background:#6a4234;border-color:#fff4c9}
+#jade[data-skin=pals] .entrance .brand h1>svg.picnicMark{
+ display:block;width:92%;margin:auto;filter:drop-shadow(0 .29cqw .03cqw #c57b3e61)
+}
+#jade[data-skin=pals] .entrance .brand .smallline{
+ color:#79452f;text-shadow:none;letter-spacing:.1em
+}
+#jade[data-skin=pals] .entrance .smallline i{background:#c87447;border-radius:50%}
+#jade[data-skin=pals] .entrance .brand .entryPair :is(button.hot,button.aiEntry){
+ border:2px solid #76442c;box-shadow:0 .31cqw #77432b,0 .7cqw 1cqw #92461f25;
+ color:#59311e;text-shadow:none;background:linear-gradient(#ffda83,#ffb457)
+}
+#jade[data-skin=pals] .entrance .brand .entryPair button.aiEntry,
+#jade[data-skin=pals][data-invited] .entrance .brand .entryPair #create{
+ background:linear-gradient(#e2f4cc,#a9dfb6);--entry-glint:#daf0cc
+}
+#jade[data-skin=pals] .entrance .brand .navrow.joincode{
+ background:#fffdf1e8;border:1.6px solid #a67552;box-shadow:0 .28cqw #b87f4836
+}
+#jade[data-skin=pals] .entrance .brand .joincode #code,
+#jade[data-skin=pals] .entrance .brand .joincode #code::placeholder,
+#jade[data-skin=pals] .entrance .brand .joincode #join,
+#jade[data-skin=pals] .entrance .brand .joincode .tiny,
+#jade[data-skin=pals] .entrance .brand .navrow.quickLinks button{
+ color:#6c402b;text-shadow:none
+}
+#jade[data-skin=pals] .entrance .quickLinks .tiny{color:#995232}
+#jade[data-skin=pals] .entrance .quickLinks button+button:before,
+#jade[data-skin=pals] .entrance .brand .joincode #join:before{background:#b88e69b0}
+#jade[data-skin=pals] .entrance .entryPair :is(button.hot,button.aiEntry):active{transform:translateY(.18cqw);box-shadow:0 .12cqw #77432b}
+#jade:is([data-skin=coast],[data-skin=pals]) .move button,
+#jade:is([data-skin=coast],[data-skin=pals]) .panel .menu[role=dialog]{border-radius:var(--curve)}
+#jade:is([data-skin=pals],[data-skin=coast]) .replayDraw{background:var(--deep);color:var(--light);border-color:var(--panel-rim)}
+@media(max-aspect-ratio:5/3){
+ #jade:is([data-skin=pals],[data-skin=coast]) .floor:not(:has(.fieldLayer)){background-size:122% 100%;background-position:17% center}
+ #jade[data-skin=pals] .salon.entrance{background:linear-gradient(90deg,transparent 41%,#fff1c9e6 55%,#fff1c9a1)}
+}

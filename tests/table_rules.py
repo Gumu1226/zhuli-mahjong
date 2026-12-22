@@ -5,6 +5,7 @@ import subprocess
 from playwright.sync_api import expect, sync_playwright
 
 from webgl_rooms import state
+from layout_checks import choose_theme
 
 
 def signed(points):
@@ -53,6 +54,8 @@ def play(browser, origin, output):
         page.set_default_timeout(12000)
         page.goto(origin + ('/?view=3d' if i % 2 == 0 else '/') +
                   ('#' + pages[0].url.split('#')[1] if i else ''))
+        theme = ['pals', 'coast', 'coast', 'pals'][i]
+        choose_theme(page, theme, '.foyer button')
         if i:
             page.locator('#join').tap()
         else:
@@ -61,6 +64,7 @@ def play(browser, origin, output):
             page.screenshot(path=output/'rules.png')
             page.locator('[data-ui=confirmRoom]').tap()
         expect(page.locator('.guest').nth(i)).to_contain_text('（我）')
+        expect(page.locator('#jade')).to_have_attribute('data-skin', theme)
         page.locator('[data-a="准备"]').tap()
 
     bank = [0] * 4
@@ -144,8 +148,37 @@ def play(browser, origin, output):
         first.locator('[data-ui=close]').tap()
         print('PASS', dealer+1, '庄家', dealer, '累计', bank, flush=True)
         if dealer == 0:
-            for page in pages:
+            for page in pages[:3]:
                 page.locator('[data-ui=vote]').tap()
+            # A confirmed next dealer has both labels in a single score row.
+            expect(second.locator('[data-ui=noVote]')).to_be_visible()
+            expect(second.locator('.openName em')).to_have_count(2)
+            original = second.viewport_size
+            for w, h, side, bottom in ((568, 235, 0, 0), (568, 320, 0, 0),
+                                       (844, 283, 59, 19), (1180, 820, 0, 20)):
+                second.set_viewport_size(dict(width=w, height=h))
+                second.locator('#jade').evaluate("""(el,[side,bottom])=>{
+                    for(const k of ['l','r','b'])el.style.setProperty('--safe-'+k,(k==='b'?bottom:side)+'px')
+                }""", [side, bottom])
+                second.wait_for_function("""([side,bottom])=>{
+                    const rect=e=>e.getBoundingClientRect()
+                    return [...document.querySelectorAll('.openName,.winExplain')].every(e=>{
+                        const row=rect(e.closest('.guest')), r=rect(e), tag=e.children[1]
+                        return r.top>=row.top-1 && r.bottom<=row.bottom+1 &&
+                          (!tag || !e.matches('.openName') || tag.scrollWidth<=tag.clientWidth+1)
+                    }) && [...document.querySelectorAll('.showdown button')].every(e=>{
+                        const r=rect(e)
+                        return r.left>=side-1 && r.right<=innerWidth-side+1 && r.bottom<=innerHeight-bottom+1 &&
+                          e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+                    })
+                }""", arg=[side, bottom])
+            second.locator('[data-ui=noVote]').tap()
+            second.locator('#jade').evaluate("""el=>{
+                for(const k of ['l','r','b'])el.style.removeProperty('--safe-'+k)
+            }""")
+            second.set_viewport_size(original)
+            second.locator('[data-ui=vote]').tap()
+            last.locator('[data-ui=vote]').tap()
     assert not errors, errors
 
 

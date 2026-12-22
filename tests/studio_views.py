@@ -22,7 +22,8 @@ from webgl_rooms import check_gl
 ROOT = Path(__file__).resolve().parents[1]
 STUDIO = ROOT / 'screens/studio'
 SIZES = {'phone': (852, 393), 'tablet': (1180, 820)}
-THEMES = {'jade': '竹影茶庭', 'moon': '月下锦鲤', 'silk': '锦城灯火'}
+THEMES = {'jade': '竹影茶庭', 'moon': '月下锦鲤', 'silk': '锦城灯火',
+          'pals': '奶油野餐', 'coast': '晴空海岸'}
 SCENES = {'play': '牌桌', 'hand': '手牌特写', 'menu': '牌桌设置', 'home': '好友大厅',
           'swap': '换三张', 'choose': '定缺', 'ask': '碰胡', 'end': '结算'}
 

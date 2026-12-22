@@ -7,6 +7,12 @@ function waits(g,idx){
   for(const t of q.river)left[t]--
   for(const m of q.meld)if(m.t!=null&&(q===p||m.kind!=='暗杠'))left[m.t]-=m.kind==='碰'?3:4
  }
+ // 点炮和抢杠张已在牌河里，多响也只算一次。自摸亮出的牌仍在胡家手中。
+ for(const row of g.ledger||[]){
+  if(row.kind!=='胡牌'||!row.self||row.winner===g.me)continue
+  const t=g.players[row.winner].winTile
+  if(t!=null)left[t]--
+ }
  // 抢杠待决时，公开的第四张仍在补杠者手里。
  if(g.rob&&g.last.i!==g.me)left[g.last.t]--
  const list=[],candidate={...p,hand}
@@ -62,8 +68,12 @@ function pop(k,keep=false,listening){
  if(prior==='aiSetup'&&k!=='aiSetup'&&!training)trainingURL(false)
  const panel=$('#overlay');panel.hidden=!k
  $('#desk').inert=!!k
- if(demo&&$('.scenes'))$('.scenes').inert=k==='profile'||k==='aiSetup'||!!training
+ if(demo&&$('.scenes'))$('.scenes').inert=k==='themes'||k==='profile'||k==='aiSetup'||!!training
  if(!k){bookOrigin='';panel.innerHTML='';return}
+ if(k==='themes'){
+  if(!keep||prior!==k)themePicker(panel)
+  return
+ }
  if(trainingLayers.includes(k))return trainingDialog(panel,k)
  if(!demo&&adminLayers.includes(k))return adminDialog(panel,k)
  if(k==='archive')return archiveDialog(panel)
@@ -89,7 +99,7 @@ function pop(k,keep=false,listening){
   names[k]=safe(state.players[i].name)+' · 摊牌'
   body=inspectHand(state,i)
  }
- if(k==='menu')body=looks('choices')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
+ if(k==='menu')body=themeEntry('themeSetting')+(use3D?line('画质',btn('quality',qualityLabel())):'')+
   '<div class="tableAids">'+line('自动理牌',switchKey('sort',sortOn))+line('听牌提示',switchKey('hint',hints))+'</div>'+
   (state?.solo?practiceOptions():demo?'':'<div class="networkRow">'+signalPanel()+trustSetting(state)+btn('dissolve','解散投票')+'</div>')+
   '<div class="navrow">'+btn('profile','我的资料')+btn('audio','声音')+btn('rules',state?.rules?'本桌房规':'玩法')+btn('tiles','看牌面')+'</div>'

@@ -117,3 +117,18 @@ test('横屏、小屏和安全区下的亮牌避开头像、手牌与牌河',()=
    }
  }
 })
+
+test('定缺后的托管和掉线保留缺门信息，托管标注随接管清除',()=>{
+ const {board}=desk(),g=game(),p=g.players[1]
+ Object.assign(p,{trust:'round',missing:0,online:false})
+ assert.match(board(g),/aria-label="牌友1 托管 缺万"/)
+ for(const trust of ['round',undefined]){
+  p.trust=trust
+  for(const suit of [0,1,2]){
+   p.missing=suit
+   const view=board(g)
+   assert.ok(view.includes('>缺'+'万筒条'[suit]+'</text>'))
+   assert.equal(view.includes('牌友1 托管'),!!trust)
+  }
+ }
+})

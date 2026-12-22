@@ -14,7 +14,25 @@ function entryMark(room){
   rect(4,6,16,23,3,'none',edge(ink,1.8))+
   group('rotate(15 21 15)',path('M17 3H25Q28 3 28 6V23Q28 26 25 26','none',edge(ink,1.8)))+
   disk(12,17,4.5,'none',edge(ink,1.5))+disk(12,17,2.1,ink)
- return '<svg class="entryMark" viewBox="0 0 32 32" aria-hidden="true">'+art+'</svg>'
+ const home=path('M3 14L14 4Q16 2 18 4L29 14M6 12V26Q6 28 9 28H23Q26 28 26 26V12M16 12V22M11 17H21','none',edge(ink,2.2))
+ return '<svg class="entryMark" viewBox="0 0 32 32" aria-hidden="true">'+
+  (room?group('',art,'class="pavilion"')+group('',home,'class="holidayHome"'):art)+'</svg>'
+}
+// Round ends and a cream keyline keep the picnic lettering legible across devices.
+function picnicMark(){
+ const letters=[
+  'M24 11Q19 31 7 42M19 27H43M30 29L29 86M70 10Q64 29 54 40M64 26H96M82 28L81 79Q81 93 65 87',
+  'M16 16Q50 13 84 16V47Q85 52 79 52H21Q16 52 16 47ZM18 33H83M50 17V87M14 70H86M7 88Q49 86 93 88',
+  'M23 14C24 45 24 68 10 86M52 17Q51 56 52 76M85 10Q83 54 85 89',
+  'M51 7L55 16M95 19Q57 18 18 20Q21 63 7 85M30 43H54M42 32V91M42 46Q35 63 24 74M42 53L53 63M65 42H95M78 31V90M77 45Q70 63 57 77M80 49Q87 67 98 75'
+ ]
+ const ink=(color,extra)=>range(4,i=>group('translate('+(i*114)+' '+[6,0,5,2][i]+') rotate('+[-5,2,-3,4][i]+' 50 50)',
+   path(letters[i],'none',edge(color,[14,12.5,15,11.5][i]+extra))))
+ const pad=group('translate(448 1) rotate(16 17 16)',
+  path('M4 27Q13 7 23 20Q37 36 19 32Q16 31 12 33Q1 35 4 27Z','#ed9653')+
+  range(4,i=>disk([3,10,21,30][i],[15,6,5,13][i],4.1,'#ed9653')))
+ return '<svg class="picnicMark" viewBox="-14 -11 505 126" aria-hidden="true">'+
+  ink('#fffcf0',13)+ink('#6e3925',0)+pad+'</svg>'
 }
 function entryEtching(){
  // Two overlapping mountain ridges and a sprig of bamboo, like a woodcut.
@@ -46,7 +64,7 @@ function lobby(){
   lobbyActions(false)+
   '<div class="navrow">'+btn('play','直达牌桌')+btn('rules','玩法')+btn('tiles','看牌面')+btn('archive','战绩')+'</div>':
   lobbyActions(true)+`<div class="navrow joincode">${symbol(lobbyIcons.code)}<input aria-label="房间码" id="code" maxlength="8" placeholder="8 位房间码" autocomplete="off" inputmode="numeric" enterkeyhint="go" pattern="[1-9][0-9]{7}"><button id="join">加入${symbol('M9 5L16 12L9 19')}</button></div><div class="navrow quickLinks">${btn('rules',symbol(lobbyIcons.book)+'玩法','smallBtn')}${btn('archive',symbol(lobbyIcons.record)+'战绩','smallBtn')}<div id="resume"></div></div>`
- $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${looks('foyer')}<div class="brand"><h1>${wordmark()}</h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}<i aria-hidden="true"></i>血战到底</div>${entry}</div></div>`
+ $('#desk').innerHTML=svg(defs())+`<div class="salon entrance">${salonLight()}<div class="soundspot">${btn('profile',badge(),'profileTag')}${btn('audio',symbol(signs.audio)+'声音')}${demo&&root.dataset?.live?'<a class="backLive" href="/">回好友房</a>':''}${demo?'':viewButton()}</div>${themeEntry('foyer')}<div class="brand"><h1>${wordmark()}${picnicMark()}<strong aria-hidden="true">竹里川麻</strong></h1><div class="smallline">${demo?'牌桌演示':'四人好友房'}<i aria-hidden="true"></i>血战到底</div>${entry}</div></div>`
  if(!demo){
   const input=$('#code')
   input.value=code

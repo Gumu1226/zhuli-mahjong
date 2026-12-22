@@ -42,7 +42,6 @@
 #jade .voter .voted{color:var(--light)}
 #jade[data-short] .menu.menuBox:has(.networkRow){width:72%;padding-block:.74cqw}
 #jade[data-short] .menu.menuBox:has(.networkRow) .line{margin:0;padding-block:.18cqw}
-#jade[data-short] .menu.menuBox:has(.networkRow) .looks{margin:0}
 #jade[data-short] .adminBox .managerSeat{padding-block:.28cqw}
 #jade[data-tight] .adminBox .managerSeat button{min-height:32px;padding-block:.1em}
 #jade[data-tight] .adminBox .portrait{width:3.36cqw}
@@ -59,7 +58,6 @@
 @container (max-width:740px){
  #jade .menu.menuBox:has(.networkRow){width:74%;padding-block:.8cqw}
  #jade .menu.menuBox:has(.networkRow) button:not(.avatarChoice){min-height:38px}
- #jade .menu.menuBox:has(.networkRow) .looks{margin-block:.53cqw}
 }
 
 #jade .networkRow [data-ui=trust],#jade .networkRow [data-ui=stopTrust]{border-color:var(--gold);color:var(--light)}
