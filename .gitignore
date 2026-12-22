@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 /screens/
 /preview.html
+/.mahjong-local/
+/开发记录.md
+/启动本地麻将.cmd
 node_modules/
 .DS_Store
 .env

@@ -1,0 +1,178 @@
+/* Look and feel. The rooms share controls but have original scenery,
+   materials, button silhouettes, highlights and tile orientation. */
+#jade{
+ --bg:#062821;--ink:#163e38;--paper:#fff7e6;--muted:#b1ded0;
+ --tint:#ffdb91;--edge:#eece9566;--light:#fff4c9;--gold:#efb855;--text:#4d2b07;
+ --window:#0a302cfa;--surf:#0c3933dd;--well:#041e1cba;--pop:#d0ffe3;--curve:1.15cqw;
+ --sh:0 .65cqw 1.9cqw #020a1054;
+}
+#jade[data-skin=moon]{
+ --bg:#060f2e;--ink:#20366f;--paper:#f2fbff;--muted:#b5d4ff;--tint:#a3f0ff;--edge:#9adbff75;
+ --light:#d4fdff;--gold:#6abdf9;--text:#132853;--window:#101f4afa;--surf:#172f64dd;--well:#061636ba;--pop:#a7fbff;--curve:4cqw;
+}
+#jade[data-skin=silk]{
+ --bg:#330817;--ink:#5c1d2b;--paper:#fff2da;--muted:#ffd6ad;--tint:#ffdd89;--edge:#f7b95f88;
+ --light:#fff0ac;--gold:#eea348;--text:#62210f;--window:#420f1bfa;--surf:#5a1a23e6;--well:#29080ebe;--pop:#ffdb82;--curve:.54cqw;
+}
+#jade .tiny{width:1.35em;height:1.35em;display:inline-block;vertical-align:-.3em;margin-inline-end:.32em;flex:none}
+#jade .floor{background-color:var(--bg);background-image:var(--lobby);background-size:cover;background-position:center}
+#jade .floor:has(.fieldLayer){background-color:var(--ink);background-image:var(--cloth);background-size:100% 100%;box-shadow:inset 0 0 6cqw #04151b59}
+#jade .floor:has(.fieldLayer):before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0004,transparent 19%,transparent 62%,#01061263)}
+#jade .floor:has(.fieldLayer):after{content:"";position:absolute;inset:auto 0 0;height:var(--guard-b);background:linear-gradient(transparent,#020a1180);pointer-events:none}
+#jade .salon{position:absolute;inset:calc(-1 * var(--safe-t)) 0 calc(-1 * var(--guard-b));padding:var(--safe-t) max(7.3cqw,calc(var(--safe-r) + 2cqw)) var(--guard-b) max(3cqw,var(--safe-l));display:flex;justify-content:flex-end;align-items:center;background:linear-gradient(95deg,#02132600 32%,#020e1711 53%,#000a1755),linear-gradient(0deg,#01060f59,transparent 32%);color:var(--paper)}
+#jade .brand{display:flex;flex-direction:column;align-items:stretch;gap:min(1.2cqw,calc(var(--safe-h)*.022));width:min(37cqw,45%);text-align:center}
+#jade .brand h1{color:var(--light);margin:.36cqw auto 0;line-height:1;position:relative;width:94%;filter:drop-shadow(0 .25cqw .5cqw #0a1019aa)}
+#jade .brand h1 svg{display:block;width:100%;max-height:calc(var(--safe-h)*.21)}
+#jade .brand .smallline{font-size:clamp(12px,1.75cqw,28px);color:var(--paper);letter-spacing:.18em;font-weight:560;text-shadow:0 1px 7px #000;margin-bottom:1cqw;white-space:nowrap}
+#jade .brand .smallline:before,#jade .brand .smallline:after{content:"";display:inline-block;width:2.8cqw;height:1px;vertical-align:middle;background:linear-gradient(90deg,transparent,var(--tint));margin-inline:.72cqw}
+#jade .brand .smallline:after{transform:rotate(180deg)}
+#jade .brand button,#jade .bamboo button{font-weight:650;letter-spacing:.055em}
+#jade .brand input,#jade .brand .joincode button{height:clamp(36px,5.35cqw,80px);min-height:0;border-radius:var(--curve)}
+#jade .brand input{width:100%;text-align:center;background:var(--well);border-color:var(--edge);box-shadow:inset 0 .21cqw .46cqw #020a1044;color:var(--paper)}
+#jade .brand input::placeholder{color:var(--muted);opacity:.93}
+#jade .brand #create,#jade .brand .mainChoice{display:flex;align-items:center;justify-content:center;width:100%;margin:0;position:relative;border:1px solid var(--light);background:linear-gradient(var(--light),var(--gold));border-radius:var(--curve);min-height:clamp(41px,6.6cqw,96px);color:var(--text);font:800 clamp(19px,2.72cqw,42px)/1.25 'Songti SC','Noto Serif CJK SC',serif;letter-spacing:.16em;box-shadow:inset 0 0 0 .24cqw #fffded55,0 .24cqw 0 #170d0966,var(--sh)}
+#jade .brand #create:after,#jade .brand .mainChoice:after{content:"";display:block;width:.5em;height:.5em;border-top:.105em solid currentColor;border-right:.105em solid currentColor;transform:rotate(45deg);position:absolute;right:2.5cqw;opacity:.68}
+#jade .brand .navrow{width:100%;gap:.92cqw;justify-content:center}
+#jade .brand .joincode input{flex:1;width:0}#jade .brand .joincode button{min-width:10.5cqw}
+#jade .brand .navrow:not(.joincode) button{font-size:clamp(12px,1.85cqw,29px);border:0;min-height:max(32px,4.5cqw);color:var(--paper);box-shadow:none;background:var(--well);border-radius:var(--curve);padding-inline:1.76cqw}
+#jade .looks{display:flex;gap:.35cqw;border-radius:calc(var(--curve) + .32cqw);background:#030d19a8;padding:.35cqw;border:1px solid #fff3cf45;isolation:isolate}
+#jade .looks button{display:inline-flex;justify-content:center;align-items:center;gap:.06em;min-height:clamp(34px,4.65cqw,63px);padding:.4cqw 1.12cqw;color:#fff9ec;border-radius:var(--curve);background:none;border:1px solid transparent;box-shadow:none;font-size:clamp(11px,1.64cqw,26px);font-weight:560}
+#jade .looks button[aria-pressed="true"]{color:var(--text);background:linear-gradient(120deg,var(--light),var(--gold));font-weight:750}
+#jade .looks.foyer{position:absolute;bottom:calc(5% + var(--guard-b));left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw))}
+#jade .looks.foyer button{min-width:11.38cqw}
+#jade .looks.choices{width:100%;margin-bottom:.42cqw}
+#jade .looks.choices button{flex:1}
+#jade .choices .feature{display:block;font-size:clamp(10px,1.27cqw,20px);line-height:1.28;font-weight:500;margin-top:.22em}
+#jade .menu .choices button[aria-pressed=true] small{color:var(--text)}
+#jade[data-tight] .choices .feature{display:none}
+#jade .salon .soundspot{display:flex;align-items:center;gap:.75cqw;position:absolute;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));top:calc(4% + var(--safe-t));z-index:1}
+#jade .salon .soundspot button,#jade .salon .soundspot a{background:#03131fba;border:1px solid #fff7da55;box-shadow:0 .15cqw .83cqw #0001;border-radius:var(--curve);color:var(--paper)}
+#jade .salon .soundspot .profileTag{border-radius:3.6cqw}
+#jade .salon .soundspot .profileTag small{color:var(--muted)}
+#jade .salon .soundspot :is(button,a):not(.profileTag){font-size:clamp(12px,1.74cqw,26px);min-height:clamp(34px,5cqw,66px);padding:.45cqw 1.2cqw}
+#jade[data-short] .brand{gap:.74cqw}
+#jade[data-short] .brand .smallline{margin-bottom:.26cqw}
+#jade[data-short] .brand h1{width:81%}
+#jade[data-short] .brand #create{min-height:clamp(38px,5.4cqw,72px)}
+#jade[data-short] .brand input,#jade[data-short] .brand .joincode button{height:max(36px,5cqw)}
+#jade[data-tight] .brand{width:38cqw;gap:.94cqw}
+#jade[data-tight] .brand h1,#jade[data-tight] .brand .smallline{position:absolute;left:calc(var(--safe-l) + 2.25cqw);width:37.5cqw;top:46%;transform:translateY(-50%);margin:0}
+#jade[data-tight] .brand .smallline{top:calc(46% + 6.25cqw)}
+#jade[data-tight] .brand h1 svg{max-height:7.56cqw}
+#jade[data-tight] .salon{background:linear-gradient(90deg,#020d1e68,#03101d34 46%,#020a1569)}
+#jade[data-tight] .looks.foyer{bottom:calc(var(--guard-b) + 2.5%)}
+#jade[data-tight] .looks.foyer button{padding-inline:.7cqw}
+#jade[data-tight] .looks.foyer .tiny{display:none}
+#jade[data-tight] .salon .soundspot{top:calc(var(--safe-t) + 2.5%)}
+#jade[data-tight] .salon .soundspot .profileTag{padding-block:.25cqw}
+#jade[data-tight] .summary .soundspot{flex-direction:row;align-items:center}
+#jade[data-tight] .brand .navrow:not(.joincode) button{font-size:max(11px,1.8cqw);padding-inline:1.25cqw}
+#jade .salon.summary{padding-right:max(5.3cqw,calc(var(--safe-r) + 1.6cqw))}
+#jade .salon .bamboo,#jade .menu,#jade .menu.profileBox{color:var(--paper);background:linear-gradient(136deg,var(--ink),var(--window) 76%);border:1px solid var(--edge);box-shadow:var(--sh),inset 0 0 0 .27cqw #faffff08;border-radius:min(2cqw,var(--curve))}
+#jade .bamboo .cap h2,#jade .menu .menuCap h3,#jade .profileBox h3,#jade .guest strong,#jade .line b{color:var(--tint)}
+#jade .salon .bamboo .cap small,#jade .bamboo .guest small,#jade .menu small,#jade .menu label{color:var(--muted)}
+#jade .salon .bamboo .guest .good{color:var(--pop)}
+#jade .salon .guest strong.neg{color:#ffae99}
+#jade .menu #profileName{background:var(--well);border-color:var(--edge);color:var(--paper)}
+#jade .salon.summary button.venue{position:absolute;bottom:calc(3.4% + var(--guard-b));left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw));display:flex;align-items:center;gap:.42em;padding:.4cqw 1.5cqw;border-radius:var(--curve);color:var(--paper);border-color:var(--edge);background:#03131fc9;font-size:clamp(12px,1.76cqw,27px);min-height:clamp(36px,4.8cqw,70px)}
+#jade .salon .venue .tiny{color:var(--tint);margin:0}
+#jade .bamboo .guest.empty{position:relative;color:var(--muted)}
+#jade .salon .bamboo .guest.empty .openSeat{display:flex;align-items:center;gap:.9cqw;width:100%;height:100%;min-height:0;background:none;border:0;box-shadow:none;color:var(--muted);font-size:max(11px,2cqw);padding:0}
+#jade .bamboo .guest .openSeat span{flex:1;text-align:left}
+#jade .bamboo .guest .openSeat small{color:var(--tint);font-size:clamp(11px,1.58cqw,25px)}
+#jade .bamboo .guest .openSeat:active,#jade .menu.riverBox .zoomSeat:active{background:#ffffff14}
+#jade .menu .invitation button.codeCopy{display:inline-flex;align-items:center;gap:.8cqw;background:none;box-shadow:none;padding:0;border:0;color:var(--tint);min-height:0}
+#jade .invitation button.codeCopy b{color:inherit}
+#jade .salon .guest .vacant{background:var(--well);border-color:var(--edge);color:var(--muted)}
+#jade .salon .guestList .guest{border-color:#fff8d624}
+#jade .menu .line{border-color:#fff6ce24}
+#jade .menu button:not(.hot,.avatarChoice,.win,.waitTile),#jade .bamboo button:not(.guestFace,.hot),#jade .brand .joincode button:not(#join:active):not(.hot){background:var(--well);color:var(--paper);border:1px solid var(--edge);border-radius:var(--curve);box-shadow:none}
+#jade .menu .looks button:not(.hot){background:none;border:1px solid transparent}
+#jade .menu .looks button[aria-pressed="true"]{background:linear-gradient(120deg,var(--light),var(--gold));color:var(--text)}
+#jade button.hot:not(.handKey),#jade[data-invited] .brand .joincode #join{color:var(--text);background:linear-gradient(145deg,var(--light),var(--gold));border:1px solid var(--light);border-radius:var(--curve);box-shadow:0 .23cqw .58cqw #020a1138}
+#jade[data-invited] .brand #create{background:var(--well);color:var(--paper);border-color:var(--edge);box-shadow:none}
+#jade[data-invited] .brand #code{color:var(--light);border-color:var(--tint)}
+#jade .rotate{color:var(--paper);background-color:var(--bg)}
+#jade .boardFaces .portrait{border-color:var(--light);box-shadow:0 .15cqw .7cqw #01060b88}
+#jade .boardFaces .portrait:is(.at1,.at3){width:var(--side-face,var(--portrait));height:var(--side-face,var(--portrait))}
+#jade .boardFaces .portrait.lit{box-shadow:0 0 0 .16cqw var(--tint),0 0 1.48cqw .18cqw var(--tint)}
+#jade .boardFaces .banker:after{left:-.69cqw;bottom:-.18cqw}
+#jade .controls{padding:0;border-radius:var(--curve);background:var(--well);border:1px solid #fff9d92e;gap:0}
+#jade .controls button{display:inline-flex;align-items:center;justify-content:center;padding:0 1.2cqw;font-size:clamp(12px,1.68cqw,27px);font-weight:570;letter-spacing:.035em;background:none;border:0;box-shadow:none;color:var(--paper);border-radius:var(--curve)}
+#jade .controls button .tiny{color:var(--tint)}
+#jade .controls:before{content:"";width:1px;height:2.22cqw;position:absolute;left:50%;background:#fff4}
+#jade .stat{border:0;background:linear-gradient(90deg,transparent,var(--well) 21%,var(--well) 92%,transparent);color:var(--paper);padding:.66cqw 1.55cqw .66cqw 3.65cqw;letter-spacing:.045em;font-size:clamp(12px,1.72cqw,29px)}
+#jade .move button{border-radius:var(--curve);border:1px solid var(--edge);color:var(--paper);background:linear-gradient(var(--ink),var(--bg));box-shadow:0 .27cqw 0 #080d1870,0 .33cqw .66cqw #070c1761}
+#jade .move button.win{color:#fffce4;background:linear-gradient(140deg,#ff9159,#de361e 70%);border-color:#ffdc95}
+#jade .move button:disabled{background:var(--well);color:var(--muted)}
+#jade .move.askMoves button{min-width:max(40px,5.92cqw);padding:.4cqw 1.22cqw;font-size:clamp(18px,2.8cqw,48px)}
+#jade .move.fourMoves.askMoves button{min-width:0;padding-inline:0}
+#jade .tips{color:var(--tint);border:1px solid var(--edge);border-radius:var(--curve);background:var(--well)}
+#jade .boardFaces .selfEdit{border-radius:50%}
+#jade .panel{background:linear-gradient(#0108159e,#020c19be)}
+#jade .swapTray text{paint-order:stroke;stroke:#04142055;stroke-width:3px}
+#jade .publicRow b,#jade .publicRow span{color:var(--paper)}
+#jade .scenes{background:var(--bg);border-top-color:var(--edge)}
+#jade .scenes button:not(.hot){color:var(--muted)}
+#jade .sceneSwitch{position:absolute;min-height:0;top:0;left:max(.6cqw,var(--safe-l));height:max(33px,4.66cqw);width:16.2cqw;border:0;box-shadow:none;border-radius:var(--curve);background:none}
+#jade .sceneSwitch:focus-visible{outline:2px solid var(--light)}
+#jade .scenes button[data-ui=theme]{color:var(--tint);border-color:var(--edge);border-radius:var(--curve)}
+#jade .scenes button{padding-inline:.56cqw}
+#jade .dragHint[hidden]{display:none}
+#jade[data-dragging] .moveLayer :is(.move,.tips,.stat:not(.dragHint)){visibility:hidden}
+#jade[data-drag-edge=left] :is(.at0,[data-seat="0"]){opacity:0;pointer-events:none}
+#jade .stat.dragHint{font-weight:700;color:var(--paper);border:1px solid var(--edge);background:var(--well);padding:.7cqw 1.35cqw;white-space:nowrap}
+#jade[data-drag-edge=right] .stat.dragHint{right:auto;left:max(17cqw,calc(var(--safe-l) + 14cqw));white-space:pre-line;line-height:1.16;padding:.52cqw .88cqw;justify-content:center}
+#jade[data-drag-edge] .handKey:enabled:active{box-shadow:none;background:none}
+#jade[data-drag-edge] .handKey:enabled:active:after{position:absolute;content:"";inset:7% 5%;border-radius:.7cqw;border:1px dashed #fff6;background:#040e261f}
+#jade[data-dragging=release] .stat.dragHint{color:#fff1b7;border-color:#ffc260;background:#231a12f0}
+#jade .controls button:hover,#jade .looks button[aria-pressed=false]:hover{color:var(--tint)}
+#jade .readRiver:active{background:#fff6ad1c}
+#jade .riverCard{pointer-events:all;cursor:zoom-in;touch-action:manipulation}
+#jade .discardTile .echo{opacity:0}
+#jade .discardTile.match .echo{opacity:1}
+#jade .menu.riverBox .publicRow{position:relative}
+#jade .menu.riverBox .riverView:not(.oneSeat) .publicRow>div:first-child{padding-right:11.2cqw}
+#jade .menu.riverBox .zoomSeat{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-end;min-height:0;width:100%;height:100%;cursor:zoom-in;line-height:1.15;border:0;background:transparent;color:var(--tint);box-shadow:none;padding:.72cqw .7cqw 0;font-size:clamp(11px,1.59cqw,24px)}
+#jade .menu .riverView.oneSeat{display:block}
+#jade .oneSeat .publicTiles{padding:1cqw .4cqw;gap:.6cqw}
+#jade .oneSeat .publicTiles svg{width:10.35%;max-width:108px}
+#jade .oneSeat .publicRow>div:first-child,#jade .oneSeat .publicRow .shownSets{font-size:clamp(14px,2.2cqw,30px)}
+#jade[data-inset] .controls button .tiny{display:none}
+#jade[data-inset] .controls button{padding-inline:.74cqw;width:5.8cqw;min-width:0}
+#jade[data-inset] .controls{right:calc(var(--safe-r) + .24cqw)}
+#jade .publicRow .shownSets{color:var(--tint)}
+#jade .publicTiles .newest{outline-color:var(--tint)}
+#jade .waitTile{background:var(--well);border-radius:min(var(--curve),1.2cqw);border-color:var(--edge);color:var(--paper)}
+#jade .menu .waitTile.hot{border-radius:min(var(--curve),1.2cqw)}
+#jade .menu .waitTile b{color:inherit}
+#jade[data-short] .controls button{min-height:clamp(33px,4.28cqw,63px)}
+#jade[data-short] .salon .bamboo{padding-block:min(.82cqw,calc(var(--safe-h)*.024))}
+#jade[data-short] .controls{top:.59cqw}
+#jade[data-short] .controls button .tiny{display:none}
+#jade[data-short] .controls button{padding-inline:1.25cqw;min-width:5.9cqw}
+#jade[data-tight] .panel .menu{padding-block:.86cqw}
+#jade[data-tight] .menu .looks button{min-height:max(30px,3.92cqw)}
+#jade[data-tight] .salon .soundspot a{padding-inline:.76cqw}
+#jade[data-tight] .salon .soundspot button .tiny{display:none}
+#jade[data-tight] .controls button{min-width:5.36cqw}
+@media (orientation:portrait){
+ #jade .rotate{background:linear-gradient(#0004,#060e19d9),var(--lobby) 28% center/cover}
+}
+@media(max-width:680px){
+ #jade .controls button .tiny,#jade .salon .soundspot .tiny{display:none}
+ #jade .looks.foyer button{padding-inline:.67cqw}
+ #jade .looks.choices button{padding-inline:.15cqw}
+ #jade .looks .tiny{display:none}
+ #jade .brand .navrow:not(.joincode) button{padding-inline:1.32cqw}
+ #jade .scenes{gap:.15cqw}
+ #jade .scenes button{font-size:10px;padding-inline:.34cqw}
+}
+@media(prefers-reduced-motion:no-preference){
+ #jade .looks button,#jade .controls button{transition:color .13s,box-shadow .15s}
+ #jade .salon .brand h1{animation:brush-in .44s ease-out both}
+ @keyframes brush-in{from{opacity:0;filter:blur(4px);translate:0 .65cqw}}
+ #jade .discarding{animation-duration:.225s}
+ #jade .toss0{transform-origin:0 0}
+ #jade .tileLift{animation-timing-function:cubic-bezier(.15,.68,.35,1.23)}
+}

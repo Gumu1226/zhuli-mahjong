@@ -1,0 +1,51 @@
+const skinIcons={
+ jade:'M3 21Q11 14 12 4Q3 5 6 14M8 19Q12 10 22 9Q19 19 8 19',
+ moon:'M20 16A9 9 0 0 1 8 3A9.7 9.7 0 1 0 20 16M16 3V9M13 6H19',
+ silk:'M12 2C7 6 7 14 12 19C17 14 17 6 12 2M12 20C4 20 2 13 2 8C8 9 9 11 12 20C20 20 22 13 22 8C16 9 15 11 12 20Z'
+}
+const signs={
+ book:'M5 4H18A2 2 0 0 1 20 6V20H6A2 2 0 0 1 4 18V6A2 2 0 0 1 6 4M8 3V7M16 3V7M8 11H16M8 15H13',
+ menu:'M3 6H7M11 6H21M3 18H13M17 18H21M7 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M3 12H21',
+ audio:'M4 9H8L13 4V20L8 15H4V9M16 8Q20 12 16 16M19 5Q25 12 19 19',
+ back:'M5 12H20M11 5L4 12L11 19'
+}
+function symbol(s){
+ return '<svg class="tiny" viewBox="0 0 24 24" aria-hidden="true">'+path(s,'none',edge('currentColor',1.9))+'</svg>'
+}
+function looks(place){
+ return '<div class="looks '+place+'" role="group" aria-label="牌桌风格">'+
+  Object.entries(themes).map(([id,q])=>'<button type="button" data-ui="look-'+id+'" title="'+q.note+'" aria-pressed="'+(skin===id)+'">'+symbol(skinIcons[id])+'<span>'+q.title+(place==='choices'?'<small class="feature">'+q.note.split(' · ')[1]+'</small>':'')+'</span></button>').join('')+'</div>'
+}
+function setLook(key,redraw=true){
+ if(!Object.hasOwn(themes,key))return
+ skin=key
+ root.setAttribute?.('data-skin',skin)
+ document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content',tint().dim)
+ for(const b of root.querySelectorAll?.('[data-ui^="look-"]')||[])b.setAttribute('aria-pressed',String(b.dataset.ui==='look-'+skin))
+ if(!redraw)return
+ persist('zhuli-look',skin)
+ cancelStroke()
+ const zone=arena()
+ root.style.setProperty('--hub-w',zone.hubW/16+'cqw')
+ root.style.setProperty('--hub-h',zone.hubH/16+'cqw')
+ positionSeats()
+ if(state)render()
+}
+function loadLook(){
+ let old
+ try{old=JSON.parse(stored('bamboo-prefs')||'{}')?.night}catch{}
+ const key=stored('zhuli-look')
+ setLook(Object.hasOwn(themes,key)?key:old?'moon':defaultSkin,false)
+}
+function wordmark(){
+ // Four original brush silhouettes, kept in the page for the same title on
+ // iOS, Windows and Android even when none of the Chinese serif fonts match.
+ const strokes=[
+ 'M23 5Q29 3 38 11L28 27L40 24Q48 21 51 30Q43 32 35 33L33 89Q28 97 25 88L24 35L21 36Q13 47 3 51Q19 27 23 5M61 1Q71 3 75 10L67 25Q80 24 90 20Q99 21 99 29L80 32Q84 34 82 42L82 79Q82 94 72 98Q63 87 55 83Q71 85 70 79L71 33L62 34Q55 44 45 48Q59 23 61 1',
+ 'M14 11Q20 9 26 13L70 8L78 5Q86 6 91 14L83 51Q80 59 74 54L56 55L55 66L74 64Q82 62 86 70L55 74L55 85L88 82Q95 83 98 92Q61 89 13 96Q5 95 3 87L44 85L44 75L22 78Q15 77 13 70L44 67L44 56L29 57Q22 62 20 52ZM27 21L28 32L44 30V19ZM55 18L56 29L74 27L75 16ZM29 39L30 50L44 49V38ZM56 37V48L72 46L73 35Z',
+ 'M16 11Q24 10 30 17Q31 73 3 91Q21 62 16 11M44 14Q53 13 58 20L55 78Q47 87 45 73ZM75 3Q87 3 90 12L89 90Q81 103 78 86Z',
+ 'M46 3Q55 -1 63 13L59 17L84 14Q94 12 98 21L25 27Q26 76 3 91Q17 60 13 17L22 20L51 18ZM35 29Q43 28 48 33L47 46L53 44Q60 47 58 52L47 53V56Q61 62 58 71Q53 72 46 63L46 92Q42 100 37 92L37 69Q30 80 18 84Q31 67 34 55L27 56L22 49L37 47ZM65 26Q74 25 78 30L77 43L87 41Q96 41 96 49L79 51Q88 70 103 76L93 84Q85 81 76 60L76 93Q70 101 67 93L68 65Q62 80 50 85Q62 68 65 53L60 53L57 46L68 44Z'
+ ]
+ return '<svg viewBox="-4 -4 500 113" aria-hidden="true">'+range(4,i=>group('translate('+i*114+' 0) skewX(-4)',path(strokes[i],'currentColor','fill-rule="evenodd"')))+
+  group('translate(453 14) rotate(6)',rect(0,0,41,43,6,'#bd3021',edge('#ffe7a3',1.8))+txt(20.5,32,'蜀',28,'#fff3cd',serif,700))+'</svg><span class="announce">竹里川麻</span>'
+}

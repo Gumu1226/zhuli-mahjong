@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { listenLoopback } from "./loopback.mjs";
 import { server } from "../server.mjs";
 import { deck } from "../game.mjs";
 export function fixture() {
@@ -33,7 +34,8 @@ function prepare(start){
   const packets=final.map((h,i)=>h.splice(i===0?1:0,3))
   return final.flatMap((h,i)=>packets[(i+1)%4].concat(h)).concat(start,rest);
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)server(process.argv[2]==='rob'?robFixture:fixture,()=>1).listen(0, "127.0.0.1", function () {
-  console.log(this.address().port);
-});
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const app = await listenLoopback(() => server(process.argv[2]==='rob'?robFixture:fixture,()=>1));
+  console.log(app.address().port);
+}
 

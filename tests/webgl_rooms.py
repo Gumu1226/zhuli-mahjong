@@ -1,7 +1,17 @@
 """Run from the project root with Node and Playwright's full Chromium."""
+from contextlib import contextmanager
 import subprocess
 
 from playwright.sync_api import expect, sync_playwright
+
+
+@contextmanager
+def loopback():
+    with subprocess.Popen(['node', 'tests/loopback.mjs'], stdout=subprocess.PIPE) as proc:
+        try:
+            yield 'http://127.0.0.1:' + str(int(proc.stdout.readline()))
+        finally:
+            proc.terminate()
 
 
 def check_gl(page):
@@ -130,21 +140,12 @@ def play(browser, origin):
 
 
 def main():
-    # Ask the OS for a free loopback port on the real HTTP server.
-    launch = """import {server} from './server.mjs'
-        const app = server()
-        app.listen(0, '127.0.0.1', () => console.log(app.address().port))"""
-    with subprocess.Popen(['node', '--input-type=module', '-e', launch], stdout=subprocess.PIPE) as proc:
+    with loopback() as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(channel='chromium')
         try:
-            origin = 'http://127.0.0.1:' + str(int(proc.stdout.readline()))
-            with sync_playwright() as pw:
-                browser = pw.chromium.launch(channel='chromium')
-                try:
-                    play(browser, origin)
-                finally:
-                    browser.close()
+            play(browser, origin)
         finally:
-            proc.terminate()
+            browser.close()
 
 
 if __name__ == '__main__':

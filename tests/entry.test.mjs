@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { once } from "node:events";
+import { listenLoopback } from "./loopback.mjs";
 import { request } from "node:http";
 import test from "node:test";
 import { server } from "../server.mjs";
@@ -11,9 +11,7 @@ const auth = ({code,token}) => ({code,token});
 
 async function table(t) {
   let now = 0, paused = false;
-  const app = server(fixture, () => 1, () => now, true, {paused: () => paused});
-  app.listen(0, "127.0.0.1");
-  await once(app, "listening");
+  const app = await listenLoopback(() => server(fixture, () => 1, () => now, true, {paused: () => paused}));
   t.after(() => { app.closeAllConnections(); app.close(); });
   const headers = {
     host:"mahjong.acgncards.com", origin:"https://mahjong.acgncards.com",

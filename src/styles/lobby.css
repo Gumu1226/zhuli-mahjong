@@ -1,0 +1,60 @@
+/* Lobby only. The theme picker precedes the wordmark and room actions. */
+#jade .salon:has(> .foyer){
+ background:radial-gradient(ellipse 33% 55% at 76% 26%,#02081245,transparent),
+ linear-gradient(95deg,transparent 34%,#0109170a 55%,#01061748),
+ linear-gradient(0deg,#01061065,transparent 30%);
+}
+#jade .foyer + .brand h1{
+ filter:drop-shadow(0 1px 1px #0009) drop-shadow(.18cqw .35cqw .62cqw #01061580);
+}
+#jade .foyer + .brand .smallline{text-shadow:0 1px 2px #000,0 .2cqw .65cqw #0009}
+#jade .looks.foyer{
+ box-shadow:inset 0 1px #fff1,0 .35cqw .95cqw #01051250;
+}
+#jade:not([data-invited]) .foyer + .brand :is(#create,.mainChoice),
+#jade[data-invited] .foyer + .brand .joincode #join,
+#jade .looks.foyer button[aria-pressed=true]{
+ background:radial-gradient(ellipse 68% 105% at 18% 0%,#ffffff80,transparent 85%),
+ linear-gradient(174deg,var(--light),var(--gold) 90%);
+ border-color:var(--light);
+ text-shadow:0 1px #ffffff70;
+ box-shadow:inset 1px 1px 1px #ffffffe0,inset -1px -1px 2px #361b1140,
+ inset 0 -.44cqw .74cqw #50201014,0 .2cqw .2cqw #02081159,var(--sh);
+}
+#jade:not([data-invited]) .foyer + .brand :is(#create,.mainChoice)::before{
+ content:"";position:absolute;inset:.31cqw;pointer-events:none;
+ border-radius:calc(var(--curve) - .31cqw);border:1px solid #ffffff82;
+ border-top-color:#ffffffc4;box-shadow:0 1px 1px #421f0c21;
+}
+#jade .foyer + .brand .navrow:not(.joincode) button,
+#jade:not([data-invited]) .foyer + .brand .joincode #join{
+ background:linear-gradient(155deg,#ffffff14,transparent 64%),var(--well);
+ box-shadow:inset 0 1px #ffffff29,0 .18cqw .36cqw #01081638;
+}
+#jade .looks.foyer button:enabled:active,
+#jade .foyer + .brand button:enabled:active{filter:brightness(.94)}
+
+/* Raised lacquer keys. The specular edge moves inwards on a press. */
+#jade .controls,#jade .tips{
+ background:linear-gradient(156deg,#ffffff16,transparent 64%),var(--well);
+ box-shadow:inset 0 1px #ffffff26,0 .24cqw .45cqw #02081448;
+}
+#jade .move button:enabled{
+ background:radial-gradient(ellipse 82% 62% at 27% 0,#e3fcff31,transparent),linear-gradient(157deg,var(--ink),var(--bg));
+ box-shadow:inset 0 1px #fffffc69,inset 0 -.2cqw .4cqw #08081030,0 .26cqw #0208179e,0 .53cqw .78cqw #01061769;
+ text-shadow:0 .12cqw .2cqw #0006;
+}
+#jade .move button.hot:enabled{
+ background:radial-gradient(ellipse 70% 56% at 28% 0,#fff9,transparent),
+  linear-gradient(164deg,var(--light),var(--gold) 82%,var(--light) 130%);
+ color:var(--text);text-shadow:0 1px #ffffff70;
+}
+#jade .move button.win:enabled{
+ color:#fff9de;text-shadow:0 .12cqw .16cqw #6a160aa3;
+ background:radial-gradient(ellipse 68% 62% at 30% 4%,#ffcf8c96,transparent),
+  linear-gradient(155deg,#ff924e,#cd241b 64%,#861222);
+ box-shadow:inset 0 1px #fff7c1d4,inset 0 -.2cqw .35cqw #ffb76e4f,0 .26cqw #621615,0 .48cqw .62cqw #11020677,0 0 1.18cqw #ff7d265e;
+}
+#jade .move button:enabled:active{
+ filter:brightness(.98);box-shadow:inset 0 .18cqw .42cqw #28161066,0 1px #f9f2da6e;
+}

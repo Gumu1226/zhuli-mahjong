@@ -1,0 +1,75 @@
+root.addEventListener('click',e=>{
+ if(swallowed&&e.detail){swallowed=false;e.preventDefault();return}
+ const b=e.target.closest('button')
+ if(!b){
+  const hit=e.target.closest?.('.riverCard[data-side]')
+  if(hit&&state&&!layer)pop('river'+hit.dataset.side)
+  return
+ }
+ if(b.disabled)return
+ if(['sound','music','softer','louder'].includes(b.dataset.ui))return toggle(b.dataset.ui)
+ if(audioCtx&&audioCtx.state!=='running'&&(sound||music))audioReady()
+ if(!demo&&(queued||busy&&busy!=='state')&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave','undo'].includes(b.dataset.ui)))return
+ if(broken&&(b.dataset.pick!=null||b.dataset.a||['vote','noVote','leave'].includes(b.dataset.ui)))return toast('正在重连，请稍候')
+ if(b.dataset.pick!=null)clickTile()
+ if(b.dataset.pick!=null){pick(+b.dataset.pick);return}
+ if(b.dataset.a){
+  if(layer==='chooseKong')pop('')
+  if(b.dataset.a.startsWith('打')&&selected!=null)return submitTile(selected)
+  send(b.dataset.a);return
+ }
+ const id=b.dataset.ui
+ if(!id)return
+ if(id==='view3d')return setView(!use3D)
+ if(id==='replayDraw')return table3D?.replay()
+ if(layer==='setup'&&!demo){
+  if(busy)return
+  if(id==='confirmRoom')return api('create',chosenRules(draftRoom))
+  if(id.startsWith('cfg-'))return setRoomOption(id)
+ }
+ if(savingProfile&&layer==='profile')return
+ if(layer==='profile'&&/^avatar[0-3]$/.test(id)){
+  draftFace=+id.at(-1)
+  const options=$('#avatarOptions')
+  if(options.children?.length===4)Array.from(options.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===draftFace)))
+  else drawChoices()
+  return
+ }
+ if(id==='saveProfile')return saveProfile()
+ if(id==='resetSwap'){picks=[];return render()}
+ if(id==='close'){const back=bookOrigin;bookOrigin='';return pop(back)}
+ if(id==='history'&&layer==='ledger')bookOrigin='ledger'
+ if(id==='river'&&layer==='book')bookOrigin='book'
+ if(layer==='river'&&/^river[0-3]$/.test(id))return pop(id)
+ if(layer==='menu'&&['rules','audio','tiles','profile'].includes(id))bookOrigin='menu'
+ if(id==='openSeat'&&!demo&&state?.phase==='wait')return pop('invite')
+ if(layer==='invite'&&['copy','share','copyCode'].includes(id))return change(id)
+ if(['rules','menu','book','river','chooseKong','tiles','waiting','leaveConfirm','audio','ledger','history','invite','device','profile'].includes(id))return pop(id)
+ if(demo&&id==='toggleScenes'){
+  const bar=$('.scenes')
+  bar.hidden=!bar.hidden
+  geometry=''
+  fitTable()
+  return
+ }
+ if(id==='theme'){
+  setLook(({jade:'moon',moon:'silk',silk:'jade'})[skin])
+  return toast(tint().title+' · '+tint().note.split(' · ')[1])
+ }
+ if(id.startsWith('look-'))return setLook(id.slice(5))
+ if(id==='sort')sortOn=!sortOn
+ else if(id==='hint')hints=!hints
+ else if(id==='undo')selected=undefined
+ else return change(id)
+ if(!demo)persist('bamboo-prefs',JSON.stringify({sortOn,hints}))
+ render()
+})
+
+root.addEventListener('keydown',e=>{
+ if(layer==='profile'&&e.key==='Enter'&&e.target?.id==='profileName'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();return saveProfile()}
+ if(e.key==='Escape'&&layer&&!savingProfile){bookOrigin='';return pop('')}
+ if(e.key==='Escape'&&!layer&&selected!=null){selected=undefined;return render()}
+ if(e.key==='Enter'&&!layer&&!demo&&e.target?.id==='code'&&!e.isComposing&&e.keyCode!==229){
+  e.preventDefault();$('#join').click()
+ }
+})

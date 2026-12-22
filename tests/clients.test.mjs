@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import { readFileSync } from 'node:fs'
 import {server} from '../server.mjs'
 import {fixture} from './fixture.mjs'
+import {listenLoopback} from './loopback.mjs'
 
 // Lightweight DOM event harness. tests/browser.py separately tests browser layout.
 function demoHarness(src,options={}) {
@@ -121,8 +122,7 @@ const proxyFetch=(path,options={})=>new Promise((ok,no)=>{
 })
 for(const site of [false,true])test((site?'网站代理头':'本机 HTTP')+'与四套独立客户端，断线、凭据、续局',async()=>{
  const fetch=site?proxyFetch:globalThis.fetch
- const app=server(fixture,()=>1,Date.now,site)
- await new Promise(done=>app.listen(0,'127.0.0.1',done))
+ const app=await listenLoopback(()=>server(fixture,()=>1,Date.now,site))
  const endpoint='http://127.0.0.1:'+app.address().port+'/api'
  try{
   const httpBase=endpoint.slice(0,-4)

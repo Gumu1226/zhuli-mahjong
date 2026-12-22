@@ -1,0 +1,13 @@
+/* Original WebP illustrations, also used by the offline preview. */
+#jade[data-skin=jade]{
+ --lobby:url("{{art:url:jade-lobby}}");
+ --cloth:url("data:image/webp;base64,{{art:base64:jade-cloth}}");
+}
+#jade[data-skin=moon]{
+ --lobby:url("{{art:url:moon-lobby}}");
+ --cloth:url("{{art:url:moon-cloth}}");
+}
+#jade[data-skin=silk]{
+ --lobby:url("data:image/webp;base64,{{art:base64:silk-lobby}}");
+ --cloth:url("{{art:url:silk-cloth}}");
+}

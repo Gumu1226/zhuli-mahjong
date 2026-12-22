@@ -1,10 +1,9 @@
 """Check physical animation poses, mobile controls and WebGL fallback locally."""
 from pathlib import Path
-import subprocess
 
 from playwright.sync_api import expect, sync_playwright
 
-from webgl_rooms import check_gl
+from webgl_rooms import check_gl, loopback
 
 photos = Path('screens/webgl')
 photos.mkdir(parents=True, exist_ok=True)
@@ -259,22 +258,14 @@ def run(browser, origin, name):
 
 
 def main():
-    launch = """import {server} from './server.mjs'
-        const app = server()
-        app.listen(0, '127.0.0.1', () => console.log(app.address().port))"""
-    with subprocess.Popen(['node','--input-type=module','-e',launch],stdout=subprocess.PIPE) as proc:
-        try:
-            origin = 'http://127.0.0.1:'+str(int(proc.stdout.readline()))
-            with sync_playwright() as pw:
-                for name in ('chromium','webkit'):
-                    options = {'channel': 'chromium'} if name=='chromium' else {}
-                    browser = getattr(pw,name).launch(**options)
-                    try:
-                        run(browser,origin,name)
-                    finally:
-                        browser.close()
-        finally:
-            proc.terminate()
+    with loopback() as origin, sync_playwright() as pw:
+        for name in ('chromium','webkit'):
+            options = {'channel': 'chromium'} if name=='chromium' else {}
+            browser = getattr(pw,name).launch(**options)
+            try:
+                run(browser,origin,name)
+            finally:
+                browser.close()
 
 
 if __name__ == '__main__':

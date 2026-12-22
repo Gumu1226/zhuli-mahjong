@@ -1,0 +1,70 @@
+/* Keep the felt full-bleed while the controls avoid the iPhone cutout. */
+html,body{margin:0;padding:0;background:#092b2e;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;min-height:100vh;min-height:100dvh}
+#jade{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--visible-h:100vh;--demo-h:0px;--foot:0px;--guard-b:var(--safe-b);--action-y:12.8cqw;width:100%;max-width:none;isolation:isolate}
+@supports(height:100dvh){#jade{--visible-h:100dvh}}
+#jade:has(.scenes:not([hidden])){--demo-h:clamp(34px,6.45cqw,74px);--foot:var(--safe-b);--guard-b:0px}
+#jade .floor{width:100%;height:calc(var(--visible-h) - var(--demo-h) - var(--foot));aspect-ratio:auto;padding:var(--safe-t) var(--safe-r) var(--guard-b) var(--safe-l);background-size:cover}
+#jade #desk{position:absolute;inset:var(--safe-t) 0 var(--guard-b)}
+#jade .scenes{position:relative;flex-wrap:nowrap;min-height:0;height:calc(var(--demo-h) + var(--foot));padding:.3cqw max(1cqw,var(--safe-r)) calc(.3cqw + var(--foot)) max(1cqw,var(--safe-l));gap:.4cqw}
+#jade .scenes button{min-height:0;height:100%;padding:.25cqw .7cqw;font-size:clamp(10px,1.62cqw,22px)}
+#jade .line span{overflow-wrap:anywhere}#jade .line b{text-align:right;overflow-wrap:anywhere}
+#jade .at0{left:var(--sx0)}#jade .at1{left:var(--sx1)}#jade .at2{left:var(--sx2)}#jade .at3{left:var(--sx3)}
+#jade .controls{top:1.22cqw;right:max(1.8cqw,calc(var(--safe-r) + .5cqw));gap:.75cqw}
+#jade .controls button{min-height:clamp(34px,5cqw,70px);padding:.35cqw 1.15cqw;font-size:clamp(12px,1.78cqw,26px);border-color:#dbc07ba1}
+#jade .move,#jade .stat{bottom:var(--action-y);right:max(2.1cqw,calc(var(--safe-r) + .7cqw))}
+#jade .move{gap:.86cqw;z-index:2}
+#jade .move button{min-height:clamp(38px,5.7cqw,88px);min-width:7.1cqw;padding:.35cqw 1.55cqw;font-size:clamp(16px,2.36cqw,36px);line-height:1.15}
+#jade .tips{left:max(17cqw,calc(var(--safe-l) + 14cqw));bottom:var(--action-y);max-width:19.2cqw;font-size:clamp(11px,1.72cqw,24px)}
+#jade .stat{max-width:27cqw;font-size:clamp(12px,1.98cqw,29px);padding:.65cqw 1.25cqw}
+#jade .handKey{bottom:var(--hit-base);height:var(--hit-size);width:var(--step)}
+#jade .handKey[aria-pressed=true]{height:calc(var(--hit-size) + var(--lift))}
+#jade .handKey:enabled:active{background:#f6ba311f;box-shadow:inset 0 -4px #ffd269}
+#jade .handKey:focus-visible{box-shadow:inset 0 0 0 .3cqw #ffd269}
+#jade .panel{inset:0;padding:var(--safe-t) var(--safe-r) var(--guard-b) var(--safe-l)}
+#jade .menu{max-height:96%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#jade .read{max-height:min(27cqw,calc(var(--safe-h) - 15cqw))}
+#jade .soundspot{top:3.5%;left:max(2.35cqw,calc(var(--safe-l) + 1.05cqw))}
+#jade .soundspot{top:calc(3% + var(--safe-t))}
+#jade .brand input{font-size:max(16px,2cqw);height:max(36px,5.1cqw)}
+#jade .brand .joincode button{height:max(36px,5.1cqw)}
+#jade .brand .mainChoice,#jade .brand #create{min-height:max(40px,6cqw);letter-spacing:.13em}
+#jade .brand .smallBtn{min-height:max(32px,4.4cqw);font-size:clamp(13px,1.85cqw,32px)}
+#jade .summary .soundspot{max-width:32cqw;display:flex;flex-wrap:wrap}
+#jade .toast{max-width:72%;line-height:1.4;text-align:center}
+@media(orientation:portrait){
+ #jade .floor,#jade .scenes{display:none!important}
+ #jade .rotate{display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:.8em;min-height:var(--visible-h);background:radial-gradient(circle at 42% 30%,#21645d,#0c2d31 80%);font-size:15px}
+ #jade .rotate:before{content:"";display:block;width:74px;height:36px;border:3px solid #efcf84;border-radius:9px;box-shadow:0 0 0 9px #0a29293b,inset -8px 0 #efcf8450;margin-bottom:12px;transform:rotate(-12deg)}
+}
+@media(orientation:landscape){
+ #jade .floor{display:block}#jade .rotate{display:none}
+}
+
+#jade[data-short] .summary .bamboo{padding:1.05cqw 2.2cqw;width:61%;max-height:98%;overflow:auto}
+#jade[data-short] .summary .cap{padding-bottom:.38cqw}
+#jade[data-short] .summary .cap h2{font-size:clamp(15px,min(2.4cqw,var(--safe-h)*.095),36px);line-height:1.15}
+#jade[data-short] .summary .soundspot{max-width:29cqw;gap:1cqw}
+#jade[data-short] .summary .guest{height:clamp(28px,calc((var(--safe-h) - 13cqw)/4),6.4cqw)}
+#jade[data-short] .summary .guest .portrait{width:clamp(26px,calc((var(--safe-h) - 16cqw)/4),4.85cqw);height:auto;aspect-ratio:1}
+#jade[data-short] .summary .navrow{margin-top:.65cqw;min-height:0}
+#jade[data-short] .bamboo .navrow button{min-height:max(36px,min(4.7cqw,var(--safe-h)*.18))}
+#jade[data-short] .menu{padding-block:1cqw}
+#jade[data-short] .menu .navrow{margin-top:.6cqw}
+#jade[data-short] .menu h3{font-size:max(15px,2.4cqw);margin-bottom:.7cqw}
+#jade[data-short] .menu .line{padding-block:.35cqw}
+#jade[data-short] .profileBox{width:60%;padding:1.25cqw 2.8cqw}
+#jade[data-short] #avatarOptions{margin-block:.85cqw}
+#jade[data-short] .avatarChoice .portrait{width:max(44px,min(7.4cqw,calc(var(--safe-h)*.245)));height:auto;aspect-ratio:1}
+#jade[data-short] .qr{width:min(25cqw,calc(var(--safe-h) - 12cqw));height:auto}
+#jade[data-short] .controls{top:.85cqw}
+#jade[data-short] .controls button{font-size:max(12px,1.65cqw);min-height:max(30px,4.5cqw)}
+#jade[data-short] .move button{min-height:max(35px,5.1cqw);padding-inline:1.35cqw}
+#jade[data-short] .move button:disabled{opacity:.78}
+#jade[data-tight] .menu{width:68%}
+#jade[data-tight] .menu .line button,#jade[data-tight] .menu .navrow button{min-height:max(30px,4.25cqw);padding-block:.3cqw}
+#jade[data-tight] .profileBox .navrow button{min-height:max(33px,4.6cqw)}
+#jade[data-tight] .profileBox h3{display:none}
+#jade[data-tight] .profileBox input{padding-block:.45cqw}
+#jade[data-tight] .stat{font-size:max(11px,1.85cqw)}
+#jade[data-tight] .move button{font-size:max(15px,2.25cqw)}

@@ -81,7 +81,21 @@
 
 牌身使用预先渲染的 WebP，万、筒、条的图案用 SVG 绘制。各主题共享投影，单独使用自己的牌面和牌背。浏览器直接读取 `public/app.js` 里的成品，运行游戏、生成离线预览和发布都不需要编译器。
 
-只有调整牌型外观、倒角、材质反射或灯光时才需要重新渲染。修改 [牌身模型](tools/bake-tiles.cpp) 后，在有 Node、g++ 和 libwebp.so.7 的 Linux 环境运行 `node tools/bake-tiles.mjs`。脚本在临时目录编译，仅重写 `public/app.js` 中的 `TILE MATERIALS` 区段。检查差异后重新执行 `node build.mjs` 并重启本地预览，复测三种主题、选牌、上滑、弃牌放大和高分屏。重新渲染时保留所有矢量牌面与原有触控区域。
+只有调整普通桌的牌型外观、倒角、材质反射或灯光时才需要重新烘焙。修改 [牌身模型](tools/bake-tiles.cpp) 后，在有 Node、g++ 和 libwebp.so.7 的 Linux 环境运行 `node tools/bake-tiles.mjs`。脚本在临时目录编译，只更新 [牌体资源](assets/art) 中有变化的文件。检查差异后重新执行 `node build.mjs` 并重启本地预览，复测三种主题、选牌、上滑、弃牌放大和高分屏。WebGL 模型和着色器在 [src/gl](src/gl) 中维护。
+
+## 开发与构建
+
+修改源码后执行 `node build.mjs --sizes`，再启动本地预览。提交前用 `node build.mjs --check` 只读校验构建一致性。直接编辑生成文件会在下次构建时被覆盖。各子目录按 [打包清单](tools/pack.mjs) 的顺序组合进原有模块作用域，发布无新增运行依赖。
+
+| 维护位置 | 负责内容 |
+| --- | --- |
+| `game.mjs`、`public/rules.txt`、`public/index.html` | 权威游戏逻辑、桌规与页面骨架。构建时从游戏逻辑取同一份判型和基础房规，给前端听牌与演示使用。 |
+| `src/table`、`src/gl`、`src/styles` | 矢量牌面、热区布局、WebGL 模型与独立 GLSL 文件、主题和横屏样式。 |
+| `src/client`、`src/ui`、`src/audio` | 操作、渲染与交互组件、声音。 |
+| `src/online`、`src/server`、`src/practice.js` | 联机客户端、服务端路由与同步、固定练习牌局。 |
+| `assets/art`、`tools/art.mjs` | 独立 WebP、内容地址和资源展开。 |
+
+`public/app.js`、`public/style.css`、`demo.js`、`server.mjs` 四个生成文件与前三个直接维护的运行文件一起进入原有发布流程。预览 `preview.html` 仅在本机生成。测试使用与发布一致的生成文件，运行 `node --test tests/*.test.mjs` 时也会核对它们是否与源码一致。
 
 ## 发布与复测
 
@@ -94,7 +108,7 @@ node --test tests/*.test.mjs
 python3 -B -m unittest discover -s tests -p '*_test.py'
 ```
 
-场景图使用 WebP。为兼容原安装器的文件大小限制，图像分放在 `public/style.css` 和 `server.mjs` 末尾的 `scenery()` 中。替换后者的图片时要同步改对应的样式路径。文件名为原图 SHA-256 的前 24 位十六进制数加 `.webp`。服务器启动时会核对路径。在线样式只引用带版本的本地图片，构建离线版时将图片原样嵌回。
+场景图使用 WebP。构建工具将媒体分配到原安装器支持的文件，逐个校验字节上限。服务启动时解析 `demo.js` 末尾独立的媒体数据，练习脚本响应不含这段数据。图片路径根据原图 SHA-256 的前 24 位十六进制数加 `.webp` 自动生成。在线样式只引用带版本的本地图片，构建离线版时将图片原样嵌回。
 
 覆盖规则、随机整局、资料编辑、换牌、动作校验、断线与回座、四个隔离客户端、计分、续局、更新保护和失败恢复。受控发牌只在 tests/fixture.mjs 中使用，正式入口随机洗牌。
 

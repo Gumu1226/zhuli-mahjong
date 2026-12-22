@@ -1,0 +1,54 @@
+#jade button[data-ui=view3d]{
+ display:inline-flex;align-items:center;gap:.55em;white-space:nowrap;font-weight:600
+}
+#jade button[data-ui=view3d]::after{
+ content:"";width:1.68em;height:1em;border-radius:1em;border:1px solid #fff6;
+ background:radial-gradient(circle at .5em 50%,var(--paper) .33em,transparent .38em),#03132388
+}
+#jade button[data-ui=view3d][aria-pressed=true]::after{
+ background:radial-gradient(circle at calc(100% - .5em) 50%,var(--text) .33em,transparent .38em),linear-gradient(var(--light),var(--gold));
+ border-color:var(--light)
+}
+/* Preserve the accessible SVG/HTML controls until a complete GL frame exists. */
+#jade .table3d{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden}
+#jade[data-gl] .table3d[data-ready="true"]{visibility:visible}
+#jade[data-gl] .table3d.partial{width:2px;height:2px}
+#jade .tableSurface{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#jade[data-gl] :is(.matArt,.handLayer,.tileLayer){opacity:0}
+#jade[data-gl] :is(.newFace,.discarding,.handLayer *){animation:none}
+#jade[data-gl] .floor:has(.table3d){background-image:none;box-shadow:none}
+#jade[data-gl] .floor:has(.table3d):before{display:none}
+#jade[data-gl] .table3d:is([data-motion=draw],[data-motion=cast])~.moveLayer .stat:not(.dragHint){opacity:0}
+#jade[data-gl] .stat:not(.dragHint){transition:opacity .09s}
+#jade .replayDraw{display:none}
+#jade[data-gl] .replayDraw{
+ display:block;position:absolute;left:calc(var(--safe-l) + 18cqw);top:1.1cqw;pointer-events:auto;
+ background:linear-gradient(#123c39ea,#06272cf2);color:#ffe9b8;border:1px solid #d7b87499;
+ padding:.54cqw 1cqw;font-size:1.52cqw;font-weight:600;line-height:1.25;border-radius:2cqw;min-height:max(30px,3.45cqw)
+}
+@media(prefers-reduced-motion:reduce){#jade[data-gl] [data-ui=replayDraw]{display:none}}
+/* Show the interactive practice table in a narrow desktop preview pane.
+   Touch devices retain their full-size landscape controls. */
+@media(orientation:portrait) and (hover:hover) and (min-width:420px){
+ #jade:has(.scenes):has(.table3d){
+  display:flex;flex-direction:column;justify-content:center;min-height:var(--visible-h);
+  background:linear-gradient(#07191d70,#041c1ff0 62%,#031316e8),var(--lobby) center/cover
+ }
+ #jade:has(.scenes):has(.table3d):before{
+  content:"竹里川麻";color:#ffefc6;text-align:center;letter-spacing:.23em;text-indent:.23em;
+  font:700 clamp(30px,8vw,48px)/1.3 KaiTi,"STKaiti",serif;margin-bottom:min(6vw,5vh);
+  text-shadow:0 1px 0 #8f622d,0 4px 15px #000
+ }
+ #jade:has(.scenes):has(.table3d):after{
+  content:"3D 练习桌　·　拉宽窗口可全屏试玩";color:#ffedc5eb;
+  margin-top:min(6vw,5vh);font-size:clamp(13px,2.6vw,18px);text-align:center;letter-spacing:.06em
+ }
+ #jade:has(.scenes):has(.table3d) .rotate{display:none!important}
+ #jade:has(.scenes):has(.table3d) .floor{
+  display:block!important;height:70vw;box-shadow:0 0 0 1px #d6ac6e9c,0 12px 42px #0008
+ }
+ #jade:has(.table3d) .scenes:not([hidden]){display:flex!important;overflow-x:auto}
+ #jade:has(.scenes):has(.table3d) .controls button{min-width:5.7cqw;min-height:5.5cqw;font-size:2cqw}
+ #jade:has(.scenes):has(.table3d) .controls .tiny{display:none}
+ #jade:has(.scenes):has(.table3d) .replayDraw{font-size:1.8cqw;min-height:5cqw}
+}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
+import { listenLoopback } from "./loopback.mjs";
 import test from "node:test";
 import { expireConsents, project } from "../game.mjs";
 import { server } from "../server.mjs";
@@ -36,9 +36,7 @@ test("对局中和末局结算不撤回确认", () => {
 
 test("HTTP 首席离线后，第四人无法单凭旧确认开局或续局，原座回桌可重新确认", async t => {
   let now = 0;
-  const app = server(fixture, () => 1, () => now);
-  app.listen(0, "127.0.0.1");
-  await once(app, "listening");
+  const app = await listenLoopback(() => server(fixture, () => 1, () => now));
   t.after(() => { app.closeAllConnections(); app.close(); });
   const seats = [];
   let version;

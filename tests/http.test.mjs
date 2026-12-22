@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { once } from "node:events";
+import { listenLoopback } from "./loopback.mjs";
 import { readFileSync } from 'node:fs';
 import { server,chooseHost,inlineArtwork } from "../server.mjs";
 import { fixture } from "./fixture.mjs";
 
 async function serve(run,controlled=true,clock=Date.now) {
- const app=controlled?server(fixture,()=>1,clock):server();
- app.listen(0,"127.0.0.1");
- await once(app,"listening");
+ const app=await listenLoopback(()=>controlled?server(fixture,()=>1,clock):server());
  try{
   const base="http://127.0.0.1:"+app.address().port;
   const call=async(body,headers={})=>{
@@ -246,8 +244,7 @@ test('胡后改名，点炮、胡牌记录跟随座位，已胡者仍然只能�
 })
 
 test("网站模式限定反向代理、来源、健康检查和独立访客的建房上限",async()=>{
- const svc=server(undefined,undefined,Date.now,true)
- svc.listen(0,'127.0.0.1');await once(svc,'listening')
+ const svc=await listenLoopback(()=>server(undefined,undefined,Date.now,true))
  try{
   const {request}=await import('node:http')
   const post=(path,payload,custom={})=>new Promise((ok,no)=>{

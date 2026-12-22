@@ -5,12 +5,12 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {server} from '../server.mjs'
 import {fixture} from './fixture.mjs'
+import {listenLoopback} from './loopback.mjs'
 
 const client=new vm.Script(readFileSync(new URL('../public/app.js',import.meta.url),'utf8'))
 
 async function localTable(t){
- const app=server(fixture,()=>1)
- await new Promise(ok=>app.listen(0,'127.0.0.1',ok))
+ const app=await listenLoopback(()=>server(fixture,()=>1))
  t.after(()=>{app.closeAllConnections();app.close()})
  const origin='http://127.0.0.1:'+app.address().port
  async function request(body,expectedError){

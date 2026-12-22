@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { listenLoopback } from './loopback.mjs';
 import { request } from 'node:http';
 import { publication, server } from '../server.mjs';
 
 const sha='a'.repeat(40);
 async function session(fn) {
   let now=100000, pause=false;
-  const instance=server(undefined,undefined,()=>now,true,{sha,paused:()=>pause});
-  instance.listen(0,"127.0.0.1");
-  await once(instance,"listening");
+  const instance=await listenLoopback(()=>server(undefined,undefined,()=>now,true,{sha,paused:()=>pause}));
   function http(path="/healthz",body=null,proxied=false,hold=false) {
     const payload=body?Buffer.from(JSON.stringify(body)):null;
     const headers={host:'mahjong.acgncards.com'};
@@ -91,8 +89,7 @@ test('切换时拦住已经开始发送的建房请求，离席后放行',async(
 
 async function withWatch(fn){
  let time=100
- const app=server(undefined,undefined,()=>time,false,undefined,750)
- app.listen(0,'127.0.0.1');await once(app,'listening')
+ const app=await listenLoopback(()=>server(undefined,undefined,()=>time,false,undefined,750))
  const url='http://127.0.0.1:'+app.address().port+'/api'
  const call=async(data,options={})=>{
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),...options})
@@ -146,9 +143,7 @@ test('等待时退出、房间到期、请求被终止都不会把座位交给�
 
 import {brotliDecompressSync,gunzipSync} from 'node:zlib'
 test('首屏资源按浏览器能力压缩，解压逐字节相同，私有牌局不参与',async()=>{
- const app=server()
- app.listen(0,'127.0.0.1')
- await once(app,'listening')
+ const app=await listenLoopback(server)
  const send=(path,encoding,body)=>new Promise((resolve,reject)=>{
   const headers={'Accept-Encoding':encoding,'Content-Type':'application/json'}
   if(body)headers['Content-Length']=Buffer.byteLength(body)
